@@ -1,0 +1,104 @@
+{
+  "blockers": [],
+  "build_failed_checks": [],
+  "cloud": {
+    "checkpoints": {},
+    "container_live": true,
+    "contracts_valid": false,
+    "endpoint": "https://youtube-uploader-qbs4.onrender.com/one-roof",
+    "missing_checkpoints": [
+      "cloud_worker_templates_and_healthcheck_wired",
+      "drive_automated_cloud_sync_wired",
+      "drive_mapping_and_security_verified",
+      "dropbox_automated_cloud_sync_wired",
+      "dropbox_sync_and_security_verified",
+      "github_ch1_and_notifier_workflows",
+      "github_one_roof_and_ch2_workflows",
+      "live_cloud_host_heartbeat_attested",
+      "telegram_gates_and_notifiers_wired"
+    ],
+    "observed_at_utc": "2026-12-07T18:50:14.189980Z",
+    "passed": 1,
+    "state": "NOT_PACKAGED_IN_CONTAINER",
+    "total": 10
+  },
+  "generated_at_utc": "2026-12-07T20:02:44+00:00",
+  "lanes": [
+    {
+      "evidence": "approved=22 pending=0 rejected=0",
+      "label": "YouTube \u2014 unfortunately human",
+      "lane": "CH1",
+      "live_state": "OWNER_PROTECTED_STATUS_ONLY",
+      "publish_authorized": false,
+      "reason": "",
+      "state_file": "state/ch1-publish-approvals.json"
+    },
+    {
+      "evidence": "stage=render_dedup at 2026-12-06T14:45:03.222554+00:00",
+      "label": "YouTube \u2014 Toonbaazi",
+      "lane": "CH2",
+      "live_state": "NOT_PACKAGED",
+      "publish_authorized": false,
+      "reason": "duplicate_script_and_base_image_reuse",
+      "state_file": "state/ch2-autopilot-state.json"
+    },
+    {
+      "evidence": "status=CH3_TOPIC_ROTATION_V1",
+      "label": "YouTube \u2014 CH3 shorts",
+      "lane": "CH3",
+      "live_state": "NOT_PACKAGED",
+      "publish_authorized": false,
+      "reason": "",
+      "state_file": "state/ch3-topic-rotation.json"
+    },
+    {
+      "evidence": "status=ARMED_24X7_FAIL_CLOSED",
+      "label": "Facebook",
+      "lane": "FACEBOOK",
+      "live_state": "NOT_PACKAGED",
+      "publish_authorized": false,
+      "reason": "",
+      "state_file": "state/facebook-autopilot-state.json"
+    },
+    {
+      "evidence": "status=INSTAGRAM_TOPIC_ROTATION_V1",
+      "label": "Instagram",
+      "lane": "INSTAGRAM",
+      "live_state": "NOT_PACKAGED",
+      "publish_authorized": false,
+      "reason": "",
+      "state_file": "state/instagram-topic-rotation.json"
+    },
+    {
+      "evidence": "token=BOT_ALIVE at 2026-12-07T08:50:59+00:00",
+      "label": "Telegram approval gate",
+      "lane": "TELEGRAM",
+      "live_state": "GATE_TOKEN_ALIVE",
+      "publish_authorized": false,
+      "reason": "",
+      "state_file": "state/token-lifecycle-status.json"
+    }
+  ],
+  "lanes_live": 2,
+  "lanes_total": 6,
+  "meaning": {
+    "build": "Is the code, gates and test suite healthy?",
+    "live_24x7": "Is the cloud system running the right image and able to work without a laptop?",
+    "mission": "Is the business goal actually achieved (published, released, paid)?"
+  },
+  "mission_breakdown": {},
+  "numbers": {
+    "build_percent": 56,
+    "live_24x7_percent": 10.0,
+    "mission_percent": 35
+  },
+  "numbers_stale_from": {
+    "build_percent": "2026-12-07T20:02:13+00:00",
+    "mission_percent": "2026-12-07T20:02:13+00:00"
+  },
+  "publish_authorized": false,
+  "schema": "PRODUCTION_SCOREBOARD_V1",
+  "title": "KHATTRI EMPIRE \u2014 production scoreboard",
+  "truth": "Every number is copied from a committed verifier or state file. A missing input is UNKNOWN, never green. This file never authorizes publishing and performs no uploads.",
+  "uploads_performed": 0
+}

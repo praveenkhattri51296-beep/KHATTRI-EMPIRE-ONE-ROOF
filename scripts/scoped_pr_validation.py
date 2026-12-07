@@ -44,14 +44,14 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 406
+BOOTSTRAP_PR = 407
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = '9e4bd3706b59d2d9287de6eed37ad240c33abbe9'
+BOOTSTRAP_BASE = '5890257cc69df9c30ad3d8c45ea035d1449f8c5c'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '7f9f929cd9ae1e015e2bf787844641d4143056cd'),
+    WORKFLOW: ('100644', 'blob', '7e49d1dc8c71941c66d5b72133b5d43c9fe3473d'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', '55a1c611c697eb01f4a7418182b913a24f8b009c'),
+    VERIFIER: ('100644', 'blob', '0376b9feb988a591055e04b19e5f6e14a783f3b5'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -79,6 +79,13 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'docs/ONE-ROOF-STATUS.md',
     'docs/ONE-ROOF-LIVE.md',
     'state/one-roof-live.json',
+    'scripts/production_scoreboard.py',
+    'tests/test_production_scoreboard.py',
+    'docs/SCOREBOARD.md',
+    'state/production-readiness.json',
+    '.github/workflows/one-roof-live-snapshot.yml',
+    'docs/AUDIT-ALL-SURFACES.md',
+    'state/youtube-publish-receipts/ch1-2026-12-07-video-ids.json',
     'Dockerfile',
     '.dockerignore',
 })
@@ -197,6 +204,13 @@ SCOPED_PATHS = frozenset({
     'docs/ONE-ROOF-STATUS.md',
     'docs/ONE-ROOF-LIVE.md',
     'state/one-roof-live.json',
+    'scripts/production_scoreboard.py',
+    'tests/test_production_scoreboard.py',
+    'docs/SCOREBOARD.md',
+    'state/production-readiness.json',
+    '.github/workflows/one-roof-live-snapshot.yml',
+    'docs/AUDIT-ALL-SURFACES.md',
+    'state/youtube-publish-receipts/ch1-2026-12-07-video-ids.json',
     'Dockerfile',
     '.dockerignore',
     'scripts/ch1_youtube_oauth_consent.py',

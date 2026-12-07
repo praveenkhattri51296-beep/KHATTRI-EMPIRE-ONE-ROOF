@@ -37,16 +37,23 @@ jobs:
             --out state/one-roof-live.json \
             --markdown-out docs/ONE-ROOF-LIVE.md
 
+      - name: Rebuild the owner scoreboard from the same checkout
+        run: |
+          set -euo pipefail
+          python3 scripts/production_scoreboard.py
+
       - name: Commit only real state changes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- state/one-roof-live.json docs/ONE-ROOF-LIVE.md 2>/dev/null; then
+          if git diff --quiet -- state/one-roof-live.json docs/ONE-ROOF-LIVE.md \
+               state/production-readiness.json docs/SCOREBOARD.md 2>/dev/null; then
             echo "no change in tracked state; nothing to commit"
             exit 0
           fi
           python3 scripts/git_persist_state.py \
             --branch main \
             --message "Record One Roof live truth snapshot [skip ci]" \
-            --files "state/one-roof-live.json" "docs/ONE-ROOF-LIVE.md"
+            --files "state/one-roof-live.json" "docs/ONE-ROOF-LIVE.md" \
+              "state/production-readiness.json" "docs/SCOREBOARD.md"

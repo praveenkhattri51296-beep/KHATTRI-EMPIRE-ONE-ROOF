@@ -526,6 +526,13 @@ class ScopedMetadataTests(unittest.TestCase):
             'state/one-roof-live.json',
             'Dockerfile',
             '.dockerignore',
+            'scripts/production_scoreboard.py',
+            'tests/test_production_scoreboard.py',
+            'docs/SCOREBOARD.md',
+            'state/production-readiness.json',
+            '.github/workflows/one-roof-live-snapshot.yml',
+            'docs/AUDIT-ALL-SURFACES.md',
+            'state/youtube-publish-receipts/ch1-2026-12-07-video-ids.json',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

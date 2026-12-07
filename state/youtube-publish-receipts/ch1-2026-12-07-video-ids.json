@@ -1,0 +1,57 @@
+{
+  "schema": "CH1_PUBLISH_RECEIPT_V1",
+  "recorded_at_utc": "2026-12-07T16:20:00Z",
+  "recorded_by": "or3-agent",
+  "evidence_kind": "owner/auditor-supplied video IDs, independently re-verified by public fetch",
+  "verification": {
+    "method": "fetch_page https://www.youtube.com/watch?v=<id>",
+    "channel": "@unfortunatelyhuman_",
+    "visibility_all": "Public",
+    "upload_date_all": "2026-12-07"
+  },
+  "truth": "Public page = video exists and is public. It does NOT prove which workflow published it, nor that the audio is kokoro_onnx:am_onyx. Title matching an approval record is strong correlation, not proof of authorship; run logs/artifacts were not retrievable here.",
+  "videos": [
+    {
+      "video_id": "qMh-RtQNG7k",
+      "url": "https://www.youtube.com/watch?v=qMh-RtQNG7k",
+      "title": "Anchoring Bias: Why the first number you see changes every number you see after it",
+      "visibility": "public",
+      "upload_date_utc": "2026-12-07",
+      "duration_seconds": 105,
+      "views_at_check": 0,
+      "approval_record_sha256_match": true,
+      "approval_record_sha256": [
+        "ee692e61057d8c2a336860643022d410bd2d93c7a953c2480ab060cc939560fb"
+      ],
+      "approval_status": [
+        "approved"
+      ],
+      "approval_consumed": [
+        true
+      ],
+      "am_onyx_audio_receipt": "NOT_PROVEN",
+      "publishing_workflow_attributed": "UNVERIFIED"
+    },
+    {
+      "video_id": "8l4Uoz1_65Y",
+      "url": "https://www.youtube.com/watch?v=8l4Uoz1_65Y",
+      "title": "The Dunning-Kruger Effect: Why the least competent people are often the most confident.",
+      "visibility": "public",
+      "upload_date_utc": "2026-12-07",
+      "duration_seconds": 108,
+      "views_at_check": 1,
+      "approval_record_sha256_match": true,
+      "approval_record_sha256": [
+        "e27f6dc067e45b2db79a2918db6fd28c2d0e5289c0db5f277802574f03098fec"
+      ],
+      "approval_status": [
+        "approved"
+      ],
+      "approval_consumed": [
+        true
+      ],
+      "am_onyx_audio_receipt": "NOT_PROVEN",
+      "publishing_workflow_attributed": "UNVERIFIED"
+    }
+  ]
+}

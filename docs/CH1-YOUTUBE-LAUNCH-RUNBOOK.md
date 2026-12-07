@@ -850,3 +850,28 @@ stale-manifest scenario (consumed ledger record -> skipped, never re-attempted,
 run stays green)) -- 51/51 green locally across those two modules, 79/79
 across the six CH1 publish-path modules, full-discover failure/error counts
 identical to the pre-change baseline.
+
+---
+
+## CH1 publish receipt — 2026-12-07 (video IDs, web-verified)
+
+Recorded by the OR3 engineer after the owner reported the IDs; every line below was
+re-checked by fetching the public watch page, not taken on trust.
+
+| video ID | title | visible state | uploaded | length | views at check | approval record |
+|---|---|---|---|---|---|---|
+| `qMh-RtQNG7k` | Anchoring Bias: Why the first number you see changes every | public | 2026-12-07 | 105s | 0 | approved + consumed (`ee692e61057d`…) |
+| `8l4Uoz1_65Y` | The Dunning-Kruger Effect: Why the least competent people  | public | 2026-12-07 | 108s | 1 | approved + consumed (`e27f6dc067e4`…) |
+
+Evidence boundary, deliberately stated:
+
+- Public page proves the video exists, is public, and was uploaded on 2026-12-07.
+- The title matches a `state/ch1-publish-approvals.json` record that is `approved` and
+  `consumed`, so the poller's ledger did record these byte-identities as published.
+- It does **not** prove which workflow run produced the upload, and it does **not** prove
+  the audio is `kokoro_onnx:am_onyx`. Run logs and artifact downloads were not retrievable
+  from this environment (runner blob endpoint returned EOF), so no `am_onyx` audio log is claimed.
+- Therefore `am_onyx_audio_receipt` stays `NOT_PROVEN` and `publishing_workflow_attributed`
+  stays `UNVERIFIED`: machine publishing is **observed**, its exact path is **not attributed**.
+
+Machine copy: `state/youtube-publish-receipts/ch1-2026-12-07-video-ids.json`.

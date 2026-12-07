@@ -1,9 +1,9 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-06T20:37:25+00:00",
+  "updated_at_utc": "2026-12-07T08:22:46+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 1,
+  "tracked_videos": 3,
   "total_video_views": 0,
   "total_likes": 0,
   "channels": {
@@ -36,19 +36,22 @@
     },
     "Instagram": {
       "status": "OK",
-      "tracked_videos": 1,
+      "tracked_videos": 3,
       "channel_views": 0,
       "subscribers": 0,
-      "top_video_title": "How to make free neural voices sound clean, punchy, and broadcast-ready on mobile.",
+      "top_video_title": "How we keep a 24/7 publishing pipeline fail-closed, deduplicated, and self-healing.",
       "top_video_views": 0
     }
   },
   "self_improve": {
-    "evaluated_count": 1,
+    "evaluated_count": 3,
     "masterpieces": 0,
     "underperformer_unlist_candidates": 0,
     "measured_for_quorum": 0,
-    "quorum_unlist_candidates": 0
+    "quorum_unlist_candidates": 0,
+    "would_unlist_in_dry_run": 0,
+    "auto_unlisted_by_200_team": 0,
+    "quorum_mode": "DRY_RUN_ONLY"
   },
   "honesty_boundaries": {
     "read_only": true,

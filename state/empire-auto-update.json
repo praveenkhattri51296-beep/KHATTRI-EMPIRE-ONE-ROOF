@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-06T20:37:28+00:00",
+  "updated_at_utc": "2026-12-07T08:23:07+00:00",
   "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -8,7 +8,7 @@
     "overall_pct": 96,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "96% L4 AUTO-PRO \u2022 239 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "96% L4 AUTO-PRO \u2022 266 PASS \u2022 75/75 Sync \u2022 CI 11/11",
   "render_probe": {
     "ok": true,
     "skipped": false,
@@ -22,7 +22,7 @@
   "auto_test": {
     "ok": true,
     "skipped": false,
-    "tests_ran": 239,
+    "tests_ran": 266,
     "returncode": 0
   },
   "ci_contract_audit": {
@@ -43,7 +43,7 @@
   "growth_channels_wired": 5,
   "repaired_count": 0,
   "purged_count": 0,
-  "ig_topic_count": 30,
+  "ig_topic_count": 31,
   "ch3_feed_count": 7,
   "free_gpu_mode": "CACHED_GPU_KEYFRAMES",
   "token_lifecycle": {
@@ -53,22 +53,22 @@
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 1,
+    "tracked_videos": 3,
     "total_video_views": 0
   },
   "live_signal_count": 7,
   "top_live_signals": [
     {
       "source": "NASA Breaking",
-      "title": "APOD: 2026 December 6: Parker: Sounds of the Solar Wind"
+      "title": "APOD: 2026 December 7 \u2013 Deep Andromeda"
     },
     {
       "source": "BBC Technology",
-      "title": "Hits, misses and hidden gems - the games that made 2026"
+      "title": "India wants to be a chip powerhouse. What's standing in its way?"
     },
     {
       "source": "Hacker News",
-      "title": "Cracking the cryptogram in a Z\u00fcrich law firm's window"
+      "title": "Pelican Ride \u2013 a 3D ASCII pelican on a bicycle, rendered in a single"
     },
     {
       "source": "MIT News AI & Tech",
@@ -84,7 +84,7 @@
     },
     {
       "source": "NASA Breaking",
-      "title": "APOD: 2026 December 5 \u2013 MESSENGER\u2019s First Day"
+      "title": "A Greener Anatahan"
     }
   ],
   "honesty_boundaries": {

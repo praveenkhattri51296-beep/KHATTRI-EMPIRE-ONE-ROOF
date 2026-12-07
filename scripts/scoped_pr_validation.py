@@ -66,7 +66,6 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'config/pipeline-registry.json',
     'scripts/ch1_youtube_oauth_consent.py',
     'tests/test_ch1_youtube_oauth_consent.py',
-    'config/integrations.json',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -176,7 +175,6 @@ SCOPED_PATHS = frozenset({
     'docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md',
     'scripts/ch1_youtube_oauth_consent.py',
     'tests/test_ch1_youtube_oauth_consent.py',
-    'config/integrations.json',
     'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
     'docs/CONTINUE-HERE.md',
     'docs/DISASTER-RECOVERY-DRILL.md',

@@ -60,7 +60,9 @@ class OperatorCommandGate:
     def allowed_actions(self) -> tuple[str, ...]:
         return tuple(sorted(_ALLOWED_ACTIONS))
 
-    def claim(self, envelope: Any, *, now: datetime | None = None) -> dict[str, Any]:
+    @staticmethod
+    def validate_envelope(envelope: Any) -> tuple[str, str, datetime, datetime]:
+        """Validate immutable command fields without claiming the command ID."""
         if not isinstance(envelope, dict):
             raise CommandRejected("JSON object required")
         allowed_fields = {"id", "action", "issued_at", "expires_at", "expected", "payload"}
@@ -89,6 +91,10 @@ class OperatorCommandGate:
         payload = envelope.get("payload")
         if not isinstance(payload, dict) or payload:
             raise CommandRejected("safe_cycle accepts no payload")
+        return command_id, action, issued, expires
+
+    def claim(self, envelope: Any, *, now: datetime | None = None) -> dict[str, Any]:
+        command_id, action, issued, expires = self.validate_envelope(envelope)
 
         with self._lock:
             # Sample while holding the lock so normal concurrent request ordering

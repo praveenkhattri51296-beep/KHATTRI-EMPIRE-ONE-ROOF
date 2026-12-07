@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -15,11 +16,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from scripts import ch1_daily_autopilot as autopilot
 from scripts import ch1_telegram_publish_gate as approval_gate
 from scripts import ch1_youtube_publish as publisher
+from scripts import owner_voice_theme_heal as voice_theme_heal
 
 
 SAMPLE_TOPIC = {
@@ -37,10 +40,15 @@ SAMPLE_TOPIC = {
 
 
 class FakeVoiceover:
-    def synthesize_to_file(self, text, out_path, voice=None):
+    def synthesize_to_file(self, text, out_path, voice=None, *, exact_voice_id=None):
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_bytes(b"FAKE-AUDIO")
-        return {"ok": True, "path": str(out_path)}
+        return {
+            "ok": True,
+            "path": str(out_path),
+            "actual_voice_id": exact_voice_id,
+            "provider": exact_voice_id,
+        }
 
 
 class FakeVideoAssembler:
@@ -66,6 +74,9 @@ class ProduceTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
         _write_bank(self.root, [SAMPLE_TOPIC])
+        lock_path = self.root / voice_theme_heal.PREFERENCES_REL
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / voice_theme_heal.PREFERENCES_REL, lock_path)
 
         self._patches = [
             mock.patch.object(autopilot, "ROOT", self.root),
@@ -141,6 +152,36 @@ class ProduceTests(unittest.TestCase):
         manifest = json.loads(autopilot.MANIFEST_PATH.read_text(encoding="utf-8"))
         for entry in manifest["pending"].values():
             self.assertTrue((autopilot.ROOT / entry["video_path"]).exists())
+            self.assertEqual(entry["actual_voice_id"], "kokoro_onnx:am_onyx")
+            self.assertTrue((autopilot.ROOT / entry["voice_receipt_path"]).is_file())
+
+    def test_locked_render_retries_only_with_exact_voice_and_logs_repair(self):
+        class FlakyVoice:
+            def __init__(self):
+                self.calls = 0
+
+            def synthesize_to_file(self, text, out_path, voice=None, *, exact_voice_id=None):
+                self.calls += 1
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_bytes(b"FAKE-AUDIO")
+                observed = "kokoro_onnx:am_michael" if self.calls == 1 else exact_voice_id
+                return {"ok": True, "provider": observed, "actual_voice_id": observed}
+
+        voice = FlakyVoice()
+        audio_path = autopilot.AUDIO_DIR / "retry.mp3"
+        video_path = autopilot.VIDEO_DIR / "retry.mp4"
+        with mock.patch.object(autopilot, "ROOT", self.root):
+            _assembly, actual, receipt = autopilot._render_ch1_locked(
+                voice, FakeVideoAssembler(), "A locked test narration.", audio_path, video_path,
+                size=FakeVideoAssembler.SHORT_SIZE,
+            )
+        self.assertEqual(voice.calls, 2)
+        self.assertEqual(actual, "kokoro_onnx:am_onyx")
+        self.assertTrue(receipt.is_file())
+        log = json.loads((self.root / voice_theme_heal.HEAL_LOG_REL).read_text(encoding="utf-8"))
+        self.assertEqual(log["events"][0]["attempt"], 1)
+        self.assertEqual(log["events"][0]["outcome"], "EXACT_VOICE_RENDER_RETRY_VoiceThemeLockError")
+        self.assertEqual(log["events"][1]["outcome"], "HEALED_EXACT_OWNER_VOICE")
 
     def test_forced_topic_id_is_used(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
@@ -167,6 +208,12 @@ class PublishApprovedTests(unittest.TestCase):
 
         self.video_path = self.root / "video.mp4"
         self.video_path.write_bytes(b"fake video bytes")
+        lock_path = self.root / voice_theme_heal.PREFERENCES_REL
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / voice_theme_heal.PREFERENCES_REL, lock_path)
+        voice_theme_heal.write_voice_render_receipt(
+            "CH1", self.video_path, "kokoro_onnx:am_onyx", root=self.root
+        )
         manifest = {
             "pending": {
                 "abc123": {

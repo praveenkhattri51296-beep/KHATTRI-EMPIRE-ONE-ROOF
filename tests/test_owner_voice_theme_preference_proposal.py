@@ -13,29 +13,40 @@ def _lock() -> dict:
     return json.loads(LOCK_PATH.read_text(encoding="utf-8"))
 
 
-def test_voice_theme_lock_stays_pending_until_explicit_owner_approval() -> None:
+def test_partial_owner_lock_is_bound_to_ch1_and_ch3_only() -> None:
     lock = _lock()
-    assert lock["approval_state"] == "PENDING_OWNER_APPROVAL"
-    assert lock["owner_approval"]["approved"] is False
-    assert lock["owner_approval"]["approved_by"] is None
-    assert lock["owner_approval"]["approval_digest"] is None
-    assert lock["automation_proposal"]["effective_auto_heal_enabled_now"] is False
-    assert lock["automation_proposal"]["effective_auto_publish_enabled_now"] is False
-    assert lock["automation_proposal"]["publishing_authorized_now"] is False
+    assert lock["approval_state"] == "PARTIAL_OWNER_LOCK"
+    assert lock["owner_approval"]["approved"] is True
+    assert lock["owner_approval"]["approved_channels"] == ["CH1", "CH3"]
+    assert lock["channels"]["CH1"]["voice"]["owner_approved_voice_id"] == "kokoro_onnx:am_onyx"
+    assert lock["channels"]["CH3"]["voice"]["owner_approved_voice_id"] == "kokoro_onnx:am_michael"
+    assert lock["channels"]["Instagram"]["voice"]["approval_state"] == "PENDING_OWNER_APPROVAL"
+    assert lock["channels"]["Instagram"]["voice"]["owner_approved_voice_id"] is None
+
+    automation = lock["automation_proposal"]
+    assert automation["effective_auto_heal_enabled_now"] is False
+    assert automation["effective_auto_publish_enabled_now"] is False
+    assert automation["publishing_authorized_now"] is False
+    assert automation["effective_auto_heal_channels_now"] == ["CH1", "CH3"]
+    assert automation["effective_auto_publish_channels_now"] == ["CH1", "CH3"]
+    assert automation["publishing_authorized_channels_now"] == ["CH1", "CH3"]
 
 
 def test_rejected_voice_ids_are_never_proposed_as_channel_candidates() -> None:
     lock = _lock()
     rejected = set(lock["rejected_voice_ids"])
     assert rejected == {f"voice-{number:02d}" for number in range(6, 12)}
-    for channel in lock["channels"].values():
+    for name, channel in lock["channels"].items():
         voice = channel["voice"]
-        assert voice["owner_approved_voice_id"] is None
         candidates = [
             voice["proposed_voice_id_for_owner_review"],
             *voice["alternative_voice_ids_for_owner_review"],
         ]
         assert not rejected.intersection(candidates)
+        if name == "Instagram":
+            assert voice["owner_approved_voice_id"] is None
+        else:
+            assert voice["owner_approved_voice_id"] not in rejected
 
 
 def test_requested_channels_have_distinct_typography_layout_and_motion() -> None:

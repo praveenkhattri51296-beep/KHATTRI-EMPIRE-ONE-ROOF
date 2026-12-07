@@ -17,6 +17,7 @@ from scripts import (
     ch3_asset_render_engine,
     ch3_live_feed,
     ch3_youtube_publish,
+    owner_voice_theme_heal,
     facebook_graph_publish,
     instagram_asset_render_engine,
     instagram_content_pipeline,
@@ -98,6 +99,7 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                 "ch3-voice-identity.json",
                 "ch3-asset-rights-ledger.json",
                 "owner-khattri-priority-loyalty-charter.json",
+                "owner-voice-theme-preferences.json",
                 "instagram-persona-strategy.json",
             ):
                 (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
@@ -143,6 +145,9 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
             )
             bad_video = root / "bad.mp4"
             bad_video.write_bytes(b"corrupt-tiny-video")
+            owner_voice_theme_heal.write_voice_render_receipt(
+                "CH3", bad_video, "kokoro_onnx:am_michael", root=root
+            )
 
             # 1. Strict media QC refuses corrupt MP4 by default
             with mock.patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "true"}, clear=False):
@@ -306,6 +311,10 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
         import inspect
 
         sig = inspect.signature(empire_studio_assets.synthesize_studio_speech)
+        self.assertIn("exact_provider_id", sig.parameters)
+        ch3_src = inspect.getsource(ch3_asset_render_engine._ch3_synthesize_audio)
+        self.assertIn("exact_provider_id=exact_voice_id", ch3_src)
+        self.assertIn("provider != exact_voice_id", ch3_src)
         for ch_mod, fn_name in (
             (ch3_asset_render_engine, "_ch3_synthesize_audio"),
             (instagram_asset_render_engine, "_synthesize_reel_audio"),
@@ -327,12 +336,16 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                 (ROOT / "config" / "ch1-topic-bank.json").read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
+            (root / "config" / "owner-voice-theme-preferences.json").write_text(
+                (ROOT / "config" / "owner-voice-theme-preferences.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
 
             class _StubVoice:
-                def synthesize_to_file(self, text: str, out_path: Path, voice=None):
+                def synthesize_to_file(self, text: str, out_path: Path, voice=None, *, exact_voice_id=None):
                     out_path.parent.mkdir(parents=True, exist_ok=True)
                     out_path.write_bytes(b"FAKE-AUDIO")
-                    return {"ok": True}
+                    return {"ok": True, "actual_voice_id": exact_voice_id, "provider": exact_voice_id}
 
             class _StubVideo:
                 LONG_SIZE = (1920, 1080)

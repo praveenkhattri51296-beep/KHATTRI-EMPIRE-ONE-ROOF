@@ -29,6 +29,11 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         self.addCleanup(self._tmpdir.cleanup)
         self.video = Path(self._tmpdir.name) / "ep01.mp4"
         self.video.write_bytes(b"fake video bytes")
+        voice_verify = mock.patch.object(
+            pub.voice_theme_heal, "verify_voice_render", return_value=self.video
+        )
+        voice_verify.start()
+        self.addCleanup(voice_verify.stop)
 
     def test_refuses_when_control_gate_not_green(self):
         with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_failing_gate()):
@@ -41,6 +46,19 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
             with self.assertRaises(pub.PublishRefused) as ctx:
                 pub.publish(self.video, title="Ep 1", description="d", tags=[])
         self.assertIn("approval", str(ctx.exception))
+
+    def test_refuses_exact_voice_mismatch_even_when_every_publish_gate_is_approved(self):
+        error = pub.voice_theme_heal.VoiceThemeLockError(
+            "RENDERED_VOICE_MISMATCH", "wrong provider"
+        )
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(pub.voice_theme_heal, "verify_voice_render", side_effect=error), \
+             mock.patch.object(pub, "_refresh_access_token") as refresh:
+            with self.assertRaises(pub.PublishRefused) as ctx:
+                pub.publish(self.video, title="Ep 1", description="d", tags=[])
+        self.assertIn("voice-lock", str(ctx.exception))
+        refresh.assert_not_called()
 
     def test_refuses_without_oauth_env_vars_even_when_approved(self):
         with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \

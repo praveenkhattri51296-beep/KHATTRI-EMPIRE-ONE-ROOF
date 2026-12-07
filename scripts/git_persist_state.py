@@ -106,6 +106,22 @@ def _merge_json(rel_path: str, remote_raw: bytes | None, local_raw: bytes) -> by
         out["edition_index"] = max(int(remote_doc.get("edition_index") or 0), int(local_doc.get("edition_index") or 0))
         return (json.dumps(out, indent=2) + "\n").encode("utf-8")
 
+    if name == "voice-theme-heal-log.json":
+        events: dict[str, dict[str, Any]] = {}
+        for row in list(remote_doc.get("events") or []) + list(local_doc.get("events") or []):
+            if not isinstance(row, dict):
+                continue
+            key = json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            events[key] = row
+        merged_events = sorted(
+            events.values(), key=lambda row: str(row.get("at_utc") or "")
+        )[-1000:]
+        out = {
+            "schema": str(local_doc.get("schema") or remote_doc.get("schema") or "OWNER_VOICE_THEME_HEAL_LOG_V1"),
+            "events": merged_events,
+        }
+        return (json.dumps(out, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
+
     if name == "premium-audit.json":
         # Concurrent produce runs (CH1/CH3/IG) each record gate entries; the
         # audit is an append-only history, so union both sides by channel +

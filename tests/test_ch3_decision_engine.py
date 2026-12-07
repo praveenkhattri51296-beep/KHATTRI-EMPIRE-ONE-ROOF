@@ -18,8 +18,8 @@ def _write_direction(root: Path, **overrides) -> None:
 def _write_voice_identity(root: Path, **overrides) -> None:
     doc = {
         "host_name": "CH3 RESEARCH DESK",
-        "voice_id": "voice-09",
-        "identity_state": "SYSTEM_SELECTED",
+        "voice_id": "kokoro_onnx:am_michael",
+        "identity_state": "OWNER_CONFIRMED_LOCKED",
     }
     doc.update(overrides)
     (root / "config" / "ch3-voice-identity.json").write_text(json.dumps(doc))

@@ -70,8 +70,8 @@ def _passing_draft(slot_id="CH3-TEST-PASS", n_shots=6):
 def _locked_voice_identity():
     return {
         "host_name": "CH3 RESEARCH DESK",
-        "voice_id": "voice-09",
-        "identity_state": "SYSTEM_SELECTED",
+        "voice_id": "kokoro_onnx:am_michael",
+        "identity_state": "OWNER_CONFIRMED_LOCKED",
     }
 
 

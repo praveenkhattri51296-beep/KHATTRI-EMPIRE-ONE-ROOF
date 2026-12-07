@@ -3,7 +3,7 @@ name: CH3 Shorts daily autopilot (fail-closed)
 # 24/7 end-to-end DeepTrace (CH3) Shorts pipeline:
 #   1. ch3_live_feed.py (fetches real primary-source RSS item + SHA-256 snapshot evidence)
 #   2. ch3_readiness_gate.py + ch3_fact_check_gate.py + ch3_quality_gate.py
-#   3. ch3_asset_render_engine.py --cinema (1080x1920 24fps + Edge-TTS documentary narration)
+#   3. ch3_asset_render_engine.py --cinema (1080x1920 24fps + exact owner-locked Kokoro narration)
 #   4. ch3_publish_authority_gate.py + ch3_youtube_publish.py (resumable YouTube upload)
 
 on:
@@ -97,7 +97,7 @@ jobs:
           python3 scripts/empire_free_gpu_bridge.py --prepare --channel ch3 --draft "$DRAFT_PATH" > runtime/ch3-autopilot/gpu-bridge.json
           cat runtime/ch3-autopilot/gpu-bridge.json
 
-      - name: Render 1080x1920 24fps DeepTrace Short with Edge-TTS narration (self-heal retry + strict QC + dedup)
+      - name: Render 1080x1920 24fps DeepTrace Short with exact locked narration (self-heal retry + strict QC + dedup)
         id: render_dedup
         if: steps.gates.outputs.ready == 'true'
         run: |
@@ -148,7 +148,8 @@ jobs:
         run: |
           python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" --privacy public > runtime/ch3-autopilot/publish-result.json
           cat runtime/ch3-autopilot/publish-result.json
-          python3 scripts/telegram_render_dedup.py --record --channel ch3 --video "$VIDEO_PATH" --draft "$DRAFT_PATH" --quality-verdict "PASS"
+          UPLOADED_VIDEO_PATH="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8")).get("uploaded_video_path") or sys.argv[2])' runtime/ch3-autopilot/publish-result.json "$VIDEO_PATH")"
+          python3 scripts/telegram_render_dedup.py --record --channel ch3 --video "$UPLOADED_VIDEO_PATH" --draft "$DRAFT_PATH" --quality-verdict "PASS"
           python3 scripts/empire_event_notifier.py --lane "CH3 (DeepTrace)" --event "24x7 Short Auto-Published" --summary "Bhai DeepTrace ka naya sourced Short auto-upload ho gaya!" --status OK
 
       - name: Notify owner immediately on CH3 pipeline error
@@ -172,7 +173,7 @@ jobs:
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
             --message "CH3 autopilot: persist topic rotation & dedup state [skip ci]" \
-            --files state/ch3-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json
+            --files state/ch3-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json state/voice-theme-heal-log.json
 
       # Premium audit entries MUST reach main even on dry-run dispatches; without
       # this the gate scores recorded by the preflight step die on the runner.
@@ -185,7 +186,7 @@ jobs:
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
             --message "CH3 autopilot: persist premium audit [skip ci]" \
-            --files state/premium-audit.json
+            --files state/premium-audit.json state/voice-theme-heal-log.json
 
       - name: Upload CH3 autopilot artifacts
         if: always()
@@ -195,5 +196,6 @@ jobs:
           path: |
             runtime/ch3-autopilot/
             ch3/production/rendered/
+            state/voice-theme-heal-log.json
           retention-days: 14
           if-no-files-found: ignore

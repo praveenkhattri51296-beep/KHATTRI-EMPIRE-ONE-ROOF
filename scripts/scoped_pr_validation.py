@@ -33,34 +33,34 @@ ENVCHECK_WORKFLOW = '.github/workflows/envcheck.yml'
 UPLOAD_WORKFLOW = '.github/workflows/upload.yml'
 VERIFIER = 'scripts/scoped_pr_validation.py'
 SCANNER_REQUIREMENTS = 'config/ci-secret-scan-requirements.txt'
+TEST_SUPPORT_CATALOG = 'config/scoped-pr-test-support.json'
 CONTROL_PATHS = frozenset({
     WORKFLOW,
     ENVCHECK_WORKFLOW,
     UPLOAD_WORKFLOW,
     VERIFIER,
     SCANNER_REQUIREMENTS,
+    TEST_SUPPORT_CATALOG,
 })
-# Dedicated bootstrap branch originating strictly from main (PR #86 merge).
-# Only this exact pull_request identity may add the CH1 live YouTube setup,
-# unlist-before-schedule contract, fail-closed validator, tests, and runbook
-# to SCOPED_PATHS while verifying live base control blobs.
-BOOTSTRAP_PR = 87
-BOOTSTRAP_BRANCH = 'arena/6046d4c0-youtube-uploader'
-BOOTSTRAP_BASE = '33d349fdba5b91347ce1add917ea1ad66f637fc8'
+# Single-use reviewed bootstrap for the 23 scoped paths from merged PR #391.
+# Only this exact pull_request identity may update the scoped controls; its
+# five-file change ceiling and these pinned base control blobs are deliberate.
+BOOTSTRAP_PR = 392
+BOOTSTRAP_BRANCH = 'arena/03c7b6b6-youtube-uploader'
+BOOTSTRAP_BASE = '9a701048c54191ba0023f205b01b9c8f06b5a29b'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'c87fd19af147f084dab5d0e7c6bb14e1ab667583'),
-    ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
-    UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
-    VERIFIER: ('100644', 'blob', 'f99d95a1530dda74261a46b86412825447c0f138'),
-    SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
+    WORKFLOW: ('100644', 'blob', 'bfb3ddfec9fbea658f745c81c5914259b83f192b'),
+    ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
+    UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
+    VERIFIER: ('100644', 'blob', 'c6343a1af9ed76f6fe3cedec5b81149a0dfe7a37'),
+    SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     WORKFLOW,
     VERIFIER,
-    'config/ch1-youtube-launch-schedule.json',
-    'docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md',
-    'scripts/ch1_launch_schedule_gate.py',
-    'tests/test_ch1_launch_schedule_gate.py',
+    'docs/scoped-pr-validation.md',
+    'tests/test_scoped_pr_validation.py',
+    TEST_SUPPORT_CATALOG,
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -85,6 +85,8 @@ MAX_HISTORY_PAGES = 10
 # bootstrap; the normal pull_request_target lane requires controls to match
 # trusted main.
 SCOPED_PATHS = frozenset({
+    '.github/workflows/ch1-daily-produce.yml',
+    '.github/workflows/ch3-daily-produce.yml',
     '.github/workflows/control-plane.yml',
     '.github/workflows/envcheck.yml',
     '.github/workflows/upload.yml',
@@ -125,11 +127,14 @@ SCOPED_PATHS = frozenset({
     'config/ch1-control-contract.json',
     'config/ch1-selected-assets.json',
     'config/ch1-youtube-launch-schedule.json',
+    'config/ch3-voice-identity.json',
     'config/ci-secret-scan-requirements.txt',
     'config/disaster-recovery-plan.json',
     'config/laptop-owner-approval-bridge-contract.json',
     'config/laptop-wipe-readiness-contract.json',
     'config/operator-command-contract.json',
+    'config/owner-voice-theme-preferences.json',
+    'config/scoped-pr-test-support.json',
     'config/unattended-safety-contract.json',
     'dashboard/access.js',
     'dashboard/animatic-review.html',
@@ -204,14 +209,21 @@ SCOPED_PATHS = frozenset({
     'scripts/build_ep01_rough_timing_player.py',
     'scripts/build_rights_intake_board.py',
     'scripts/ch1_continuity.py',
+    'scripts/ch1_daily_autopilot.py',
     'scripts/ch1_launch_schedule_gate.py',
     'scripts/ch1_owner_receipt_gate.py',
     'scripts/ch1_provider_observations.py',
     'scripts/ch1_session_observer.py',
+    'scripts/ch1_voiceover.py',
+    'scripts/ch1_youtube_publish.py',
+    'scripts/ch3_asset_render_engine.py',
+    'scripts/ch3_youtube_publish.py',
     'scripts/ci_artifact_secret_gate.py',
     'scripts/ci_digest_evidence.py',
     'scripts/control_plane_coverage_gate.py',
     'scripts/disaster_recovery_drill.py',
+    'scripts/empire_studio_assets.py',
+    'scripts/git_persist_state.py',
     'scripts/laptop_bridge_contract_gate.py',
     'scripts/laptop_secret_candidates.py',
     'scripts/laptop_wipe_readiness_gate.py',
@@ -219,6 +231,7 @@ SCOPED_PATHS = frozenset({
     'scripts/main_scoped_audit.py',
     'scripts/owner_doctor.py',
     'scripts/owner_validation_authorization.py',
+    'scripts/owner_voice_theme_heal.py',
     'scripts/pr_change_metadata.py',
     'scripts/protected_checkout_scope.py',
     'scripts/release_gate.py',
@@ -233,6 +246,7 @@ SCOPED_PATHS = frozenset({
     'scripts/validate_project.py',
     'scripts/vault_control.py',
     'tests/test_ch1_continuity.py',
+    'tests/test_ch1_daily_autopilot.py',
     'tests/test_ch1_launch_schedule_gate.py',
     'tests/test_ch1_owner_receipt_gate.py',
     'tests/test_ch1_policy_diagnostic.py',
@@ -241,18 +255,26 @@ SCOPED_PATHS = frozenset({
     'tests/test_ch1_session_observer.py',
     'tests/test_ch1_verifier.py',
     'tests/test_ch1_verifier_v10.py',
+    'tests/test_ch1_voiceover.py',
+    'tests/test_ch1_youtube_publish.py',
     'tests/test_ch2_plan_continuity.py',
+    'tests/test_ch3_asset_render_engine.py',
+    'tests/test_ch3_decision_engine.py',
+    'tests/test_ch3_live_feed_and_publish.py',
+    'tests/test_ch3_quality_gate.py',
     'tests/test_ci_checkout_scope.py',
     'tests/test_command_gate.py',
     'tests/test_config_safety.py',
     'tests/test_control_plane.py',
     'tests/test_control_plane_coverage_gate.py',
     'tests/test_core_supervisor_autoheal.py',
+    'tests/test_cross_channel_quality_and_dedup.py',
     'tests/test_cycle_process_safety.py',
     'tests/test_dashboard_ch1_quickstart.py',
     'tests/test_dashboard_cycle_regressions.py',
     'tests/test_disaster_recovery_drill.py',
     'tests/test_fail_closed_regressions.py',
+    'tests/test_git_persist_state.py',
     'tests/test_guardian_fixture_runner.py',
     'tests/test_guardian_probe.py',
     'tests/test_guardian_retry_policy.py',
@@ -272,6 +294,8 @@ SCOPED_PATHS = frozenset({
     'tests/test_owner_safe_archive.py',
     'tests/test_owner_safe_archive_resilience.py',
     'tests/test_owner_validation_authorization.py',
+    'tests/test_owner_voice_theme_heal.py',
+    'tests/test_owner_voice_theme_preference_proposal.py',
     'tests/test_personal_vault.py',
     'tests/test_project_registry.py',
     'tests/test_rights_intake_board.py',
@@ -392,6 +416,54 @@ def _valid_path(path: object) -> bool:
         and not WINDOWS_RESERVED.fullmatch(part)
         for part in parts
     )
+
+
+def _load_test_support_catalog() -> tuple[frozenset[str], str]:
+    """Read the bounded data-only catalog as one plain, unlinked regular file."""
+    override = os.environ.get('SCOPED_TEST_SUPPORT_CATALOG')
+    path = Path(override) if override else Path(__file__).resolve().parents[1] / TEST_SUPPORT_CATALOG
+    try:
+        if path.is_symlink() or path.parent.is_symlink():
+            raise ValueError
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0))
+        with os.fdopen(fd, 'rb') as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > 16_384:
+                raise ValueError
+            raw = stream.read(16_385)
+            after = os.fstat(stream.fileno())
+            if len(raw) != before.st_size or (before.st_dev, before.st_ino, before.st_size,
+                    before.st_mtime_ns, before.st_ctime_ns) != (after.st_dev, after.st_ino,
+                    after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                raise ValueError
+        def unique(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError
+                result[key] = value
+            return result
+        doc = json.loads(raw.decode('utf-8'), object_pairs_hook=unique)
+        expected_purpose = ('Read-only source and fixture coverage required by the unchanged scoped regression '
+                            'selection. Catalog entries are materialized and hash-bound but are never eligible PR changes.')
+        if (type(doc) is not dict or set(doc) != {'schema', 'purpose', 'paths'}
+                or doc['schema'] != 'SCOPED_PR_TEST_SUPPORT_V1' or doc['purpose'] != expected_purpose
+                or type(doc['paths']) is not list or not 0 < len(doc['paths']) <= 192
+                or any(type(path) is not str for path in doc['paths'])
+                or doc['paths'] != sorted(doc['paths'])
+                or len({path.casefold() for path in doc['paths']}) != len(doc['paths'])
+                or any(not _valid_path(path) or FORBIDDEN_NAMES.search(path)
+                       or path.lower().endswith(ARCHIVE_SUFFIXES)
+                       or path in EXCLUDED_PATHS or path in SCOPED_PATHS for path in doc['paths'])):
+            raise ValueError
+        return frozenset(doc['paths']), hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+    except (OSError, ValueError, UnicodeError, RecursionError, TypeError, KeyError):
+        raise ScopeError('test support catalog unavailable') from None
+
+
+TEST_SUPPORT_PATHS, TEST_SUPPORT_CATALOG_BLOB_SHA1 = _load_test_support_catalog()
+SCOPED_PATHS = SCOPED_PATHS | TEST_SUPPORT_PATHS
+CONTROL_PATHS = CONTROL_PATHS | TEST_SUPPORT_PATHS
 
 
 def _validate_scope_policy() -> None:
@@ -735,6 +807,15 @@ def _parse_tree_entries(tree: object) -> dict[str, dict]:
     return out
 
 
+def validate_test_support_catalog_tree(tree: object) -> None:
+    """Bind the loaded catalog bytes to the exact tracked HEAD blob metadata."""
+    entries = _parse_tree_entries(tree)
+    row = entries.get(TEST_SUPPORT_CATALOG)
+    if (row is None or row.get('mode') != '100644' or row.get('type') != 'blob'
+            or row.get('sha') != TEST_SUPPORT_CATALOG_BLOB_SHA1):
+        raise ScopeError('test support catalog changed')
+
+
 def validate_tree(tree: object, reference: object, *, check_controls: bool = True,
                   check_excluded_unchanged: bool = False) -> None:
     """Check HEAD tree metadata, protected aliases and reference control identity."""
@@ -769,9 +850,14 @@ def validate_tree(tree: object, reference: object, *, check_controls: bool = Tru
 
 
 def validate_bootstrap_base_tree(tree: object, base: object) -> None:
-    """Verify the bootstrap PR base still matches the pinned main control blobs."""
+    """Verify pinned controls and require every read-only support blob to be unchanged."""
     validate_tree(tree, base, check_controls=False, check_excluded_unchanged=True)
-    base_entries = _parse_tree_entries(base)
+    head_entries, base_entries = _parse_tree_entries(tree), _parse_tree_entries(base)
+    for path in TEST_SUPPORT_PATHS:
+        head_row, base_row = head_entries.get(path), base_entries.get(path)
+        if (head_row is None or base_row is None
+                or any(head_row.get(key) != base_row.get(key) for key in ('mode', 'type', 'sha'))):
+            raise ScopeError('read-only test support changed')
     for path, expected_meta in BOOTSTRAP_BASE_CONTROL_BLOBS.items():
         row = base_entries.get(path)
         if row is None or (row.get('mode'), row.get('type'), row.get('sha')) != expected_meta:
@@ -824,6 +910,7 @@ def verify_live(identity: Identity, token: str, fetch=github_request) -> None:
     allowed_changes = BOOTSTRAP_ALLOWED_CHANGES if bootstrap else (SCOPED_PATHS - CONTROL_PATHS)
     before = collect_live_snapshot(identity, token, fetch, allowed_changes)
     tree = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.head}?recursive=1', token)
+    validate_test_support_catalog_tree(tree)
     running = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.workflow_sha}?recursive=1', token)
     validate_tree(tree, running, check_controls=True, check_excluded_unchanged=True)
     base = (running if identity.workflow_sha == identity.base else

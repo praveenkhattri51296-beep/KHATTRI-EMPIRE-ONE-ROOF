@@ -1580,13 +1580,15 @@ jobs:
               failed = next((line for line in reversed(lines)
                              if re.fullmatch(r'FAILED(?: \([A-Za-z0-9_=, ]{1,120}\))?', line)), 'failure counts unavailable')
               cases = []
-              for line in lines:
-                  match = re.fullmatch(r'(?:FAIL|ERROR): (test_[A-Za-z0-9_]+(?: \([A-Za-z0-9_. ]{1,100}\))?)', line)
+              marker_lines = [line for line in lines if line.startswith(('FAIL:', 'ERROR:'))]
+              for line in marker_lines:
+                  match = re.search(r'\b(test_[A-Za-z0-9_]{1,160})\b', line)
                   if match and match.group(1) not in cases:
                       cases.append(match.group(1))
               print('Sanitized scoped-test summary; full log passed offline secret scan.')
               print(ran)
               print(failed)
+              print(f'failure marker lines: {len(marker_lines)}')
               for case in cases[:20]:
                   print('case: ' + case)
               if len(cases) > 20:

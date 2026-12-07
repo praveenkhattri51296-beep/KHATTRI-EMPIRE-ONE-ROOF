@@ -1,0 +1,3777 @@
+{
+  "publish_authorized": false,
+  "readonly": true,
+  "rows": [
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "agent_guard.py",
+      "purpose": "Exact allowlist guard for current and retired agent families.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_agent_guard.py",
+        "test_check_known_failures.py",
+        "test_owner_doctor.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "agent_hiring_board.py",
+      "purpose": "Strict Fail-Closed Agent Vetting & Workload-Driven Hiring Board.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_agent_hiring_board.py",
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Analytics + self-improvement",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "analytics_import.py",
+      "purpose": "Import an explicitly selected YouTube Analytics CSV without network access.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_analytics_import_safety.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "animatic_preflight.py",
+      "purpose": "Validate the EP01 animatic blueprint and build its rights-honest asset manifest.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_animatic_preflight.py",
+        "test_ultimate_status_safety.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "animatic_qc_review_gate.py",
+      "purpose": "Validate rendered, human-observed exact-candidate animatic QC evidence.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_animatic_qc_review_gate.py",
+        "test_production_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "archive_provenance_gate.py",
+      "purpose": "Check a historical archive receipt without accessing Drive or asserting a restore.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_archive_provenance_gate.py",
+        "test_owner_status_view.py"
+      ]
+    },
+    {
+      "category": "Analytics + self-improvement",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "autocut.py",
+      "purpose": "Conservatively tighten a video with auto-editor.",
+      "scheduled_by": [],
+      "status": "DESIGNED",
+      "tests": []
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "autonomous_unlist_quorum.py",
+      "purpose": "200-Team Unlist-vs-Keep quorum evaluator \u2014 dry-run only.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "autonomy_control_gate.py",
+      "purpose": "Verify adopted autonomy controls and evidence-based deferrals fail closed.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_autonomy_control_gate.py",
+        "test_v1_release_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_active_animatic_review.py",
+      "purpose": "Build the active Selected-Version-B no-asset EP01 review surface.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_active_animatic_review.py",
+        "test_ch2_plan_continuity.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_active_table_read.py",
+      "purpose": "Build a consent-gated table-read packet for active Selected Version B.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_active_table_read.py",
+        "test_ch2_plan_continuity.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_animatic_retention_packet.py",
+      "purpose": "Build an exact-input, fail-closed EP01 animatic retention review packet.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_animatic_retention_packet.py",
+        "test_ch2_plan_continuity.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_animatic_review.py",
+      "purpose": "Build a self-contained, no-asset EP01 animatic review surface.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_animatic_preflight.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_asset_board.py",
+      "purpose": "Build a deterministic EP01 asset-production board from the shot blueprint.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_animatic_preflight.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_ch2_prevoice_board.py",
+      "purpose": "Build the line-wise CH2 blueprint-to-voice-entry truth board.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_prevoice_board.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_dialogue_timing.py",
+      "purpose": "Build deterministic scratch timing for every EP01 dialogue cue.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_animatic_preflight.py",
+        "test_nonarchive_verification.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_ep01_active_package.py",
+      "purpose": "Build production revision 4 for the selected EP01 Version B script.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_plan_continuity.py",
+        "test_ep01_active_preflight.py",
+        "test_ep01_step_by_step_master_status.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_ep01_cues.py",
+      "purpose": "Build deterministic recording cues from the current approved-for-review EP01 script.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_toonbaazi.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_ep01_rough_timing_player.py",
+      "purpose": "Build a browser-playable rough timing board without claiming a rendered animatic.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_plan_continuity.py",
+        "test_ep01_rough_timing_player.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_master_workboard.py",
+      "purpose": "Build one line-wise, evidence-scoped Toonbaazi project/team/backend workboard.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_master_workboard.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_owner_control_pages.py",
+      "purpose": "Build read-only owner control pages from repository truth.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_owner_control_pages.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_rights_intake_board.py",
+      "purpose": "Build exact-candidate rights-intake routing without manufacturing clearance.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch2_plan_continuity.py",
+        "test_rights_intake_board.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_scratch_subtitles.py",
+      "purpose": "Build review-only Hinglish subtitles from deterministic scratch dialogue timing.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_animatic_preflight.py",
+        "test_nonarchive_verification.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "build_ultimate_workboard.py",
+      "purpose": "Build the parent-project workboard across CH1, CH2, backend and recovery.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ultimate_workboard.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "canon_continuity_gate.py",
+      "purpose": "Validate the canonical continuity index against existing authority, without activating work.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_canon_continuity_gate.py",
+        "test_check_known_failures.py",
+        "test_owner_status_view.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_continuity.py",
+      "purpose": "Local-only CH1 continuity checks. No cloud access, mutation, or publishing.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch1_ch2_worker.py",
+        "test_ch1_continuity.py",
+        "test_ch1_observer_context.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch1_youtube_publish.py"
+      ],
+      "module": "ch1_control_gate.py",
+      "purpose": "Read-only CH1 owner-control readiness gate.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_control_gate.py",
+        "test_ch1_youtube_publish.py",
+        "test_one_roof_lane_status.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_stage1_autorun.py"
+      ],
+      "module": "ch1_ctr_doctor.py",
+      "purpose": "3-Hour CTR Auto-Rescue Doctor for CH1 (YouTube) \u2014 Stage 1 prep, report-only.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": []
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "ch1-daily-produce.yml",
+        "ch1-produce-diag.yml",
+        "ch1-publish-approved.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_daily_autopilot.py",
+      "purpose": "CH1 daily autopilot -- the only thing that chains script -> voice ->",
+      "scheduled_by": [
+        "ch1-daily-produce.yml",
+        "ch1-publish-approved.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_daily_autopilot.py",
+        "test_ch1_telegram_publish_gate.py",
+        "test_cross_channel_quality_and_dedup.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_dispatch_continuity_gate.py",
+      "purpose": "Compare staged copies of both CH1 journals without discovering live paths.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch1_dispatch_continuity_gate.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_stage1_autorun.py"
+      ],
+      "module": "ch1_exif_scrubber.py",
+      "purpose": "EXIF / Owner-leak scrubber + False-Strike SHA-256 counter-proof \u2014 Stage 1.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": []
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_stage1_autorun.py"
+      ],
+      "module": "ch1_igfb_prep.py",
+      "purpose": "IG / FB God-Tier Pre-GO Prep \u2014 Stage 1 prep, report-only.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": []
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_launch_schedule_gate.py",
+      "purpose": "Fail-closed validator for CH1 live YouTube setup, unlist & schedule config.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_launch_schedule_gate.py",
+        "test_ch3_asset_render_engine.py",
+        "test_instagram_asset_render_engine.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "ch1-publish-approved.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_materialize_owner_state.py",
+      "purpose": "Materialize the CH1 owner-control state files from GitHub Actions secrets.",
+      "scheduled_by": [
+        "ch1-publish-approved.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_materialize_owner_state.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py"
+      ],
+      "module": "ch1_metadata_builder.py",
+      "purpose": "CH1 metadata builder -- topic + script -> YouTube title/description/tags.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_metadata_builder.py",
+        "test_cross_channel_quality_and_dedup.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_owner_receipt_gate.py",
+      "purpose": "Validate privacy-minimal CH1 read-only owner-control evidence without OAuth access.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_control_gate.py",
+        "test_ch1_owner_receipt_gate.py",
+        "test_ch1_receipt_path_safety.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_stage1_autorun.py"
+      ],
+      "module": "ch1_pillar_package.py",
+      "purpose": "3-Word Idea -> 10x Pillar Package generator \u2014 Stage 1 prep, report-only.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": []
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_policy_result.py",
+      "purpose": "Strictly ingest or verify privacy-minimal CH1 Policy Diagnostic V1 output.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_policy_result.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_provider_observations.py",
+      "purpose": "Compare caller-supplied CH1 provider metadata with the local selection pins.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch1_provider_observations.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py"
+      ],
+      "module": "ch1_publish_quota.py",
+      "purpose": "CH1 YouTube Data API daily-quota guard.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_daily_autopilot.py",
+        "test_ch1_publish_quota.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py"
+      ],
+      "module": "ch1_script_writer.py",
+      "purpose": "CH1 script writer -- turns one topic-bank entry into real narration text.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_daily_autopilot.py",
+        "test_ch1_metadata_builder.py",
+        "test_ch1_script_writer.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_secrets_dropbox_sync.py",
+      "purpose": "Push CH1 secret files from a local folder into GitHub Actions secrets.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch1_secrets_dropbox_sync.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_session_observer.py",
+      "purpose": "Session-only observer for the existing read-only CH1 local watcher.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch1_observer_context.py",
+        "test_ch1_session_observer.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py"
+      ],
+      "module": "ch1_stage1_autorun.py",
+      "purpose": "CH1 Stage-1 autorun -- runs every --produce cycle automatically, zero gate.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_stage1_autorun.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py",
+        "ch1_youtube_publish.py"
+      ],
+      "module": "ch1_telegram_publish_gate.py",
+      "purpose": "Per-video Telegram approval gate for CH1 publishing.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_daily_autopilot.py",
+        "test_ch1_telegram_publish_gate.py",
+        "test_ch1_youtube_publish.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_telegram_unlist_gate.py",
+      "purpose": "Telegram 1-Tap Unlist Approval Gate for Underperforming Videos.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_v10_package_gate.py",
+      "purpose": "Verify portable CH1 V10 package safety and deterministic preflight.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": []
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py",
+        "empire_premium_grade_gate.py"
+      ],
+      "module": "ch1_video_assembler.py",
+      "purpose": "CH1 video assembler -- studio voice audio + dark-psychology script -> cinematic MP4.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_video_assembler.py",
+        "test_cross_channel_quality_and_dedup.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py"
+      ],
+      "module": "ch1_voiceover.py",
+      "purpose": "CH1 voiceover synthesis -- narration_text -> studio-mastered mp3.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_voiceover.py",
+        "test_cross_channel_quality_and_dedup.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_workflow_status.py",
+      "purpose": "Read allowlisted CH1 GitHub Actions run metadata without touching CH1 data.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch1_workflow_status.py",
+        "test_master_control_panel_gate.py",
+        "test_one_roof_ch1_isolation.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch1_youtube_oauth_consent.py",
+      "purpose": "One-time, owner-run helper to get a YouTube upload refresh token --",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch1_youtube_oauth_consent.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py"
+      ],
+      "module": "ch1_youtube_publish.py",
+      "purpose": "The ONLY script in this repository that may call YouTube's upload endpoint.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_daily_autopilot.py",
+        "test_ch1_youtube_publish.py",
+        "test_full_inventory.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_video_assembler.py"
+      ],
+      "module": "ch2_2d_rig_engine.py",
+      "purpose": "CH2 Toonbaazi 2.5D Keyframe Motion-Comic Fallback Engine (V2, Honest CPU Tier).",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_video_assembler.py",
+        "test_cross_channel_quality_and_dedup.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_video_assembler.py"
+      ],
+      "module": "ch2_3d_blender_rig.py",
+      "purpose": "CH2 Toonbaazi Blender 3D & Blender+Cutout Rig Engine (V3).",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_video_assembler.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch2_asset_provenance_ledger.py",
+      "purpose": "Automated provenance ledger for assets generated INSIDE this tool's own",
+      "scheduled_by": [],
+      "status": "DESIGNED",
+      "tests": []
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_quality_gate_runner.py"
+      ],
+      "module": "ch2_automated_animatic_qc.py",
+      "purpose": "Deterministic CH2 EP01 automated animatic blueprint & timing QC.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_automated_animatic_qc.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_quality_gate_runner.py"
+      ],
+      "module": "ch2_automated_table_read.py",
+      "purpose": "Automated (non-human) table-read timing QC for a CH2 episode.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": []
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_daily_autopilot.py",
+        "ch2_youtube_publish.py"
+      ],
+      "module": "ch2_control_gate.py",
+      "purpose": "Read-only CH2 (Toonbaazi) owner-control / autonomy readiness gate.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_one_roof_workflow_contract.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_quality_gate_runner.py",
+        "ch2_video_assembler.py"
+      ],
+      "module": "ch2_daily_autopilot.py",
+      "purpose": "CH2 (Toonbaazi) autopilot -- chains the pieces of the publish pipeline",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_ch2_render_technical_qc.py",
+        "test_ch2_video_assembler.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_daily_autopilot.py"
+      ],
+      "module": "ch2_metadata_builder.py",
+      "purpose": "CH2 (Toonbaazi) metadata builder -- episode package -> title/description/tags",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_metadata_builder_caption_seo.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_quality_gate_runner.py"
+      ],
+      "module": "ch2_neural_animate.py",
+      "purpose": "CH2 Toonbaazi Neural Face / Lip-Sync Animation Engine (LivePortrait + MuseTalk + RIFE).",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_flap2d_lipsync.py",
+        "test_ch2_video_assembler.py",
+        "test_one_roof_wiring_and_publishers.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch2_prevoice_board_gate.py",
+      "purpose": "Verify the line-wise CH2 blueprint-to-voice board without score inflation.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_prevoice_board.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch2_publish_authority_gate.py",
+      "purpose": "Fail-closed CH2 publishing authority check for this local gate only.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch2_publish_authority_gate.py",
+        "test_one_roof_workflow_contract.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "ch2-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch2_quality_gate_runner.py",
+      "purpose": "Self-healing CH2 fresh-episode renderer + strict pre-Telegram quality gate.",
+      "scheduled_by": [
+        "ch2-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_ch2_flap2d_lipsync.py",
+        "test_ch2_video_assembler.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "ch3-daily-produce.yml",
+        "instagram-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch1_daily_autopilot.py",
+        "ch2_daily_autopilot.py",
+        "ch2_quality_gate_runner.py",
+        "ch2_telegram_clip_gate.py",
+        "ch2_video_assembler.py",
+        "ch3_youtube_publish.py",
+        "empire_premium_grade_gate.py",
+        "facebook_graph_publish.py",
+        "instagram_graph_publish.py"
+      ],
+      "module": "ch2_render_technical_qc.py",
+      "purpose": "Deterministic CH2 render technical QC.",
+      "scheduled_by": [
+        "ch3-daily-produce.yml",
+        "instagram-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_ch2_render_technical_qc.py",
+        "test_cross_channel_quality_and_dedup.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch2_review_board.py",
+      "purpose": "Read-only CH2 review board: counts and pending checks from the episode review file.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch2_review_board.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch2_shorts_extractor.py",
+      "purpose": "CH2 Toonbaazi Vertical 9:16 Shorts Extractor & Canon Lock Validator.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch2_video_assembler.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_control_gate.py",
+        "ch2_daily_autopilot.py",
+        "ch2_telegram_publish_gate.py"
+      ],
+      "module": "ch2_telegram_clip_gate.py",
+      "purpose": "One-time CH2 sample-clip Telegram approval gate -> permanent autonomy switch.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_daily_autopilot.py",
+        "ch2_youtube_publish.py"
+      ],
+      "module": "ch2_telegram_publish_gate.py",
+      "purpose": "CH2 per-episode publish-approval record, for episodes AFTER the one-time",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": []
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_daily_autopilot.py"
+      ],
+      "module": "ch2_upload_scheduler.py",
+      "purpose": "Deterministic best-time-to-upload scheduler for CH2 (Toonbaazi).",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_upload_scheduler.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_3d_blender_rig.py",
+        "ch2_neural_animate.py",
+        "ch2_quality_gate_runner.py"
+      ],
+      "module": "ch2_video_assembler.py",
+      "purpose": "CH2 Toonbaazi cinema motion-comic & animatic MP4 assembler (V5).",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_ch2_flap2d_lipsync.py",
+        "test_ch2_video_assembler.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_daily_autopilot.py"
+      ],
+      "module": "ch2_youtube_publish.py",
+      "purpose": "The ONLY script in this repository that may call YouTube's upload endpoint",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_one_roof_wiring_and_publishers.py",
+        "test_one_roof_workflow_contract.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch3_youtube_publish.py"
+      ],
+      "module": "ch3_asset_render_engine.py",
+      "purpose": "CH3's real, end-to-end asset render engine: script draft -> playable MP4.",
+      "scheduled_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch3_asset_render_engine.py",
+        "test_ch3_asset_render_integration.py",
+        "test_ch3_live_feed_and_publish.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch3_decision_engine.py",
+      "purpose": "CH3 decision engine \u2014 turns the already-decided content direction into a",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch3_asset_render_integration.py",
+        "test_ch3_decision_engine.py",
+        "test_ch3_live_feed_and_publish.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch3_live_feed.py",
+        "ch3_youtube_publish.py",
+        "empire_premium_grade_gate.py"
+      ],
+      "module": "ch3_fact_check_gate.py",
+      "purpose": "CH3 source-evidence and citation-coverage gate (not a truth oracle).",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch3_asset_render_engine.py",
+        "test_ch3_fact_check_gate.py",
+        "test_ch3_live_feed_and_publish.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch3_independent_review_handoff.py",
+      "purpose": "Prepare a claim-to-source packet for an independent CH3 fact reviewer.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch3_independent_review_handoff.py",
+        "test_supreme_v1_system_audit.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch3_live_feed.py",
+      "purpose": "CH3 (DeepTrace) live primary-source RSS/API fetcher & daily Short draft builder.",
+      "scheduled_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch3_live_feed_and_publish.py",
+        "test_cross_channel_quality_and_dedup.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch3_publish_authority_gate.py",
+      "purpose": "Read-only guard that keeps CH3 publishing disabled until real setup exists.",
+      "scheduled_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch3_publish_authority_gate.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch3_live_feed.py",
+        "ch3_youtube_publish.py",
+        "empire_premium_grade_gate.py"
+      ],
+      "module": "ch3_quality_gate.py",
+      "purpose": "CH3 automated quality gate \u2014 rejects low-quality/desi-cheap drafts before",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch3_asset_render_engine.py",
+        "test_ch3_live_feed_and_publish.py",
+        "test_ch3_quality_gate.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch3_youtube_publish.py"
+      ],
+      "module": "ch3_readiness_gate.py",
+      "purpose": "CH3 readiness gate \u2014 independent, evidence-only score out of 100.",
+      "scheduled_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch3_live_feed_and_publish.py",
+        "test_ch3_readiness_gate.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch3_trend_research.py",
+      "purpose": "CH3 trend-research engine \u2014 ranks whatever real trend signal exists.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch3_live_feed_and_publish.py",
+        "test_ch3_readiness_gate.py",
+        "test_ch3_trend_research.py"
+      ]
+    },
+    {
+      "category": "CH3 \u00b7 DeepTrace / Research Desk",
+      "executed_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ch3_youtube_publish.py",
+      "purpose": "Fail-closed YouTube Shorts publisher for CH3 (Research Desk).",
+      "scheduled_by": [
+        "ch3-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch3_live_feed_and_publish.py",
+        "test_cross_channel_quality_and_dedup.py",
+        "test_empire_free_gpu_and_notifier.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "channel_kit_lane_gate.py",
+      "purpose": "Read-only lane gate for one non-CH1 channel kit (Facebook, CH2, CH3, Instagram).",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_one_roof_ch1_isolation.py",
+        "test_one_roof_lane_status.py",
+        "test_one_roof_workflow_contract.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "channel_kit_operations_gate.py",
+      "purpose": "Read-only operations gate for the non-CH1 channel kits.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_channel_kit_operations_gate.py",
+        "test_master_control_panel_gate.py",
+        "test_one_roof_ch1_isolation.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "unattended_safety_gate.py"
+      ],
+      "module": "ci_artifact_secret_gate.py",
+      "purpose": "Scan exact job-controlled status inputs; never print candidate material.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_analytics_import_safety.py",
+        "test_ci_artifact_secret_gate.py",
+        "test_ci_digest_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ci_billing_recovery_watch.py",
+      "purpose": "Read-only observation of historical billing-blocked pull_request CI for PR184.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ci_billing_recovery_watch.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ci_artifact_secret_gate.py"
+      ],
+      "module": "ci_digest_evidence.py",
+      "purpose": "Independent, bounded derivations for exact job-controlled agent-report digests.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ci_digest_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "content_safety_checks.py",
+      "purpose": "Pure, channel-neutral text checks shared by the content quality gates.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_content_safety_checks.py",
+        "test_one_roof_ch1_isolation.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "control_plane_coverage_gate.py",
+      "purpose": "Meta-audit the scheduled workflow and bounded verifier queue.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_control_plane_coverage_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "creative_lineage_preflight.py",
+      "purpose": "Validate score scopes, lineage totals and active-candidate honesty.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": []
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "design_brief_preflight.py",
+      "purpose": "Validate EP01 P0 design briefs against the derived production board.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_design_brief_preflight.py",
+        "test_ultimate_status_safety.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "disaster_recovery_drill.py",
+      "purpose": "Owner-gated Disaster-Recovery (DR) plan validator and isolated synthetic drill.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_disaster_recovery_drill.py",
+        "test_main_scoped_audit.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "disaster_recovery_gate.py",
+      "purpose": "Validate the owner-gated isolated disaster-recovery rehearsal plan.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_disaster_recovery_drill.py",
+        "test_disaster_recovery_gate.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_10x_quality_audit.py",
+      "purpose": "10X Theme-Matched Quality Auditor across CH1, CH2, CH3, Instagram, and Facebook.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "empire-24x7-watchdog.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "empire_auto_updater.py",
+        "empire_token_lifecycle.py",
+        "one_roof_gmail_notifier.py"
+      ],
+      "module": "empire_24x7_watchdog.py",
+      "purpose": "Khattri Empire 24/7 Auto-Heal Watchdog & Sci-Fi Sovereign HUD Notifier.",
+      "scheduled_by": [
+        "empire-24x7-watchdog.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_agent_hiring_board.py",
+        "test_empire_24x7_watchdog.py",
+        "test_empire_free_gpu_and_notifier.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_analytics_sync.py",
+      "purpose": "Read-only Multi-Channel Performance Collector & Self-Improvement Bridge.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_empire_analytics_sync.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_auto_advance_engine.py",
+      "purpose": "All-5-Channel Overall Improvement & Auto-Advance Orchestrator.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "empire-auto-update.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_auto_updater.py",
+      "purpose": "Khattri Empire 24/7 Autonomous Auto-Clean + Auto-Test + Auto-Audit + Auto-Update Engine.",
+      "scheduled_by": [
+        "empire-auto-update.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_empire_auto_updater.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "ch1-daily-produce.yml",
+        "ch3-daily-produce.yml",
+        "empire-auto-update.yml",
+        "facebook-daily-produce.yml",
+        "instagram-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch3_youtube_publish.py",
+        "empire_token_lifecycle.py",
+        "facebook_graph_publish.py",
+        "instagram_graph_publish.py"
+      ],
+      "module": "empire_event_notifier.py",
+      "purpose": "Dual-Channel Instant Empire Event Notifier (Telegram + Gmail).",
+      "scheduled_by": [
+        "ch1-daily-produce.yml",
+        "ch3-daily-produce.yml",
+        "empire-auto-update.yml",
+        "facebook-daily-produce.yml",
+        "instagram-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_empire_free_gpu_and_notifier.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "ch3-daily-produce.yml",
+        "instagram-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_free_gpu_bridge.py",
+      "purpose": "Unified Free GPU Auto-Wire Bridge (All 5 Channels).",
+      "scheduled_by": [
+        "ch3-daily-produce.yml",
+        "instagram-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_free_gpu_and_notifier.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_full_sync_audit.py",
+      "purpose": "Strict Fail-Closed Full Tight-Sync Auditor across ALL 5 Channels.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_growth_self_repair_loop.py",
+      "purpose": "Khattri Empire 5-Channel Growth/Retention QC + Auto-Repair & Trash-Purge Loop.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_empire_growth_self_repair_loop.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py",
+        "ch2_daily_autopilot.py",
+        "ch2_video_assembler.py",
+        "ch3_youtube_publish.py"
+      ],
+      "module": "empire_premium_grade_gate.py",
+      "purpose": "Premium Grade Gate -- the LAST auto quality step before any channel video",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_daily_autopilot.py",
+        "test_ch2_video_assembler.py",
+        "test_ch3_live_feed_and_publish.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_video_assembler.py",
+        "ch1_voiceover.py",
+        "ch2_video_assembler.py",
+        "ch3_asset_render_engine.py"
+      ],
+      "module": "empire_studio_assets.py",
+      "purpose": "Unified Studio Visuals, Local Neural Voice (Kokoro-ONNX + Edge-TTS) & Viral Captions.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_cross_channel_quality_and_dedup.py",
+        "test_owner_voice_theme_heal.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_supermax_gpu_team.py",
+      "purpose": "Supermax Fast GPU Render & Publish-Progression Team Pod (All 5 Channels).",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "empire-token-lifecycle.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch2_youtube_publish.py",
+        "ch3_youtube_publish.py"
+      ],
+      "module": "empire_token_lifecycle.py",
+      "purpose": "24/7 Lifetime Token Auto-Renewal & Multi-Platform Health Heartbeat.",
+      "scheduled_by": [
+        "empire-token-lifecycle.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_token_lifecycle.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ep01_active_preflight.py",
+      "purpose": "Fail-closed validation for the active EP01 selected-Version-B package.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ep01_active_preflight.py",
+        "test_ultimate_status_safety.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ep01_stage3_preflight.py",
+      "purpose": "Deterministic internal originality and policy preflight for active EP01.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ep01_stage3_preflight.py"
+      ]
+    },
+    {
+      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ep01_stage_score.py",
+      "purpose": "Verify EP01 exact-candidate page scores and fail-closed stage state.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ep01_stage_score.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "evidence_readiness.py",
+      "purpose": "Validate active EP01 evidence packets without turning preparation into approval.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_evidence_readiness.py",
+        "test_owner_doctor.py",
+        "test_ultimate_status_safety.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "exact_head_control_review.py",
+      "purpose": "Fail-closed consistency review of candidate source and control metadata.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_exact_head_control_review.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "facebook_asset_render_engine.py",
+      "purpose": "Render a CH2 clip into a distinct Facebook-native vertical variant.",
+      "scheduled_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_facebook_asset_render_engine.py",
+        "test_facebook_asset_render_integration.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "facebook_content_pipeline.py",
+      "purpose": "Facebook content pipeline \u2014 turns the already-decided cross-post strategy",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_facebook_content_pipeline.py",
+        "test_facebook_readiness_gate.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "facebook_asset_render_engine.py",
+        "facebook_graph_publish.py"
+      ],
+      "module": "facebook_crosspost_engine.py",
+      "purpose": "Read-only verifier for Facebook's separately released CH2 source assets.",
+      "scheduled_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_cross_channel_quality_and_dedup.py",
+        "test_empire_24x7_watchdog.py",
+        "test_facebook_asset_render_engine.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "facebook_graph_publish.py",
+      "purpose": "Fail-closed Meta Facebook Page Graph API Video/Reels publisher.",
+      "scheduled_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_cross_channel_quality_and_dedup.py",
+        "test_empire_free_gpu_and_notifier.py",
+        "test_facebook_graph_publish.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "facebook_graph_publish.py"
+      ],
+      "module": "facebook_posting_automation.py",
+      "purpose": "Fail-closed local queue for Facebook-native variants.",
+      "scheduled_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_cross_channel_quality_and_dedup.py",
+        "test_facebook_graph_publish.py",
+        "test_facebook_posting_automation.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "empire_premium_grade_gate.py",
+        "facebook_asset_render_engine.py"
+      ],
+      "module": "facebook_quality_gate.py",
+      "purpose": "Facebook automated quality gate \u2014 rejects low-quality or non-compliant",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_facebook_posting_automation.py",
+        "test_facebook_quality_gate.py",
+        "test_facebook_readiness_gate.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "facebook_graph_publish.py"
+      ],
+      "module": "facebook_readiness_gate.py",
+      "purpose": "Facebook readiness gate \u2014 independent, evidence-only score out of 100.",
+      "scheduled_by": [
+        "facebook-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_facebook_graph_publish.py",
+        "test_facebook_readiness_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "free_local_preflight.py",
+      "purpose": "Run curated offline-safe tests and one local, publish-locked worker cycle.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_free_local_preflight.py",
+        "test_v1_release_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "full_inventory.py",
+      "purpose": "Full inventory: every module, every workflow, and an honest status per row.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_full_inventory.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "ch1-daily-produce.yml",
+        "ch1-produce-diag.yml",
+        "ch1-publish-approved.yml",
+        "ch2-daily-produce.yml",
+        "ch3-daily-produce.yml",
+        "empire-24x7-watchdog.yml",
+        "empire-auto-update.yml",
+        "empire-token-lifecycle.yml",
+        "facebook-daily-produce.yml",
+        "instagram-daily-produce.yml",
+        "one-roof-live-snapshot.yml",
+        "unlist-approval.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "git_persist_state.py",
+      "purpose": "Conflict-safe cross-run state persistence with JSON union merging.",
+      "scheduled_by": [
+        "ch1-daily-produce.yml",
+        "ch1-publish-approved.yml",
+        "ch2-daily-produce.yml",
+        "ch3-daily-produce.yml",
+        "empire-24x7-watchdog.yml",
+        "empire-auto-update.yml",
+        "empire-token-lifecycle.yml",
+        "facebook-daily-produce.yml",
+        "instagram-daily-produce.yml",
+        "one-roof-live-snapshot.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_git_persist_state.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "git_transport_preflight.py",
+      "purpose": "Bounded protocol-v2 capability preflight; never fetch Git objects.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_git_transport_preflight.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "heartbeat_watchdog.py",
+      "purpose": "Legacy read-only heartbeat observation; not V1 KeepAlive authority.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_heartbeat_watchdog_v1140.py",
+        "test_kit_v1123_loop.py",
+        "test_v1_release_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "hygiene_gate.py",
+      "purpose": "Fail-closed repository retention gate.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_owner_doctor.py",
+        "test_repository_hygiene.py",
+        "test_storage_hygiene_gate.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "instagram_asset_render_engine.py",
+      "purpose": "Instagram's real, end-to-end asset render engine: draft -> playable MP4.",
+      "scheduled_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_channel_readiness_notifier.py",
+        "test_cross_channel_quality_and_dedup.py",
+        "test_instagram_asset_render_engine.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "instagram_content_pipeline.py",
+      "purpose": "Instagram content pipeline \u2014 turns the already-decided persona strategy",
+      "scheduled_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_cross_channel_quality_and_dedup.py",
+        "test_instagram_asset_render_engine.py",
+        "test_instagram_asset_render_integration.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "instagram_graph_publish.py",
+      "purpose": "Fail-closed Meta Instagram Graph API Reels publisher (RULE 15 Air-Gapped).",
+      "scheduled_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_cross_channel_quality_and_dedup.py",
+        "test_empire_free_gpu_and_notifier.py",
+        "test_instagram_cinema_and_resumable.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "instagram_posting_automation.py",
+      "purpose": "Instagram posting-automation engine \u2014 queues QC-passed drafts locally;",
+      "scheduled_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_cross_channel_quality_and_dedup.py",
+        "test_instagram_cinema_and_resumable.py",
+        "test_instagram_posting_automation.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "empire_premium_grade_gate.py",
+        "instagram_graph_publish.py"
+      ],
+      "module": "instagram_quality_gate.py",
+      "purpose": "Instagram automated quality gate \u2014 rejects low-quality or non-compliant",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_cross_channel_quality_and_dedup.py",
+        "test_instagram_asset_render_engine.py",
+        "test_instagram_cinema_and_resumable.py"
+      ]
+    },
+    {
+      "category": "Instagram + Facebook (Meta)",
+      "executed_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "instagram_graph_publish.py"
+      ],
+      "module": "instagram_readiness_gate.py",
+      "purpose": "Instagram readiness gate \u2014 independent, evidence-only score out of 100.",
+      "scheduled_by": [
+        "instagram-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_instagram_cinema_and_resumable.py",
+        "test_instagram_readiness_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "laptop_bridge_contract_gate.py",
+      "purpose": "Fail closed on laptop-bridge backdoor, secret, persistence, and deletion drift.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_guardian_fixture_runner.py",
+        "test_laptop_bridge_contract.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "laptop_secret_candidates.py",
+      "purpose": "HELD prototype for owner-local filename inventory; not a laptop connection.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_agent_guard.py",
+        "test_ch1_ch2_worker.py",
+        "test_guardian_fixture_runner.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "laptop_wipe_readiness_gate.py",
+      "purpose": "Evaluate wipe prerequisites without implementing any wipe operation.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_guardian_fixture_runner.py",
+        "test_laptop_wipe_readiness_gate.py",
+        "test_owner_status_view.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "legacy_package_verifier.py",
+      "purpose": "Bounded reconstruction for synthetic legacy-package fixtures.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch1_policy_diagnostic.py",
+        "test_ch1_verifier.py",
+        "test_ch1_verifier_v10.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "locked_work_ledger.py",
+      "purpose": "Verify permanent locked-work recall and pending-chain integrity.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_dashboard_cycle_regressions.py",
+        "test_locked_work_ledger.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "main_scoped_audit.py",
+      "purpose": "Fail-closed verifier for the shallow, sparse ``scoped_main`` push audit lane.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_main_scoped_audit.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "master_control_panel_gate.py",
+      "purpose": "Read-only integrity gate for the KHATTRI SUPREME V1 One Roof panel.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_master_control_panel_gate.py",
+        "test_one_roof_ch1_isolation.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "next_episode_autopilot.py",
+      "purpose": "Verify the evidence-gated Toonbaazi next-episode pipeline.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_next_episode_autopilot.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "nonarchive_verification.py",
+      "purpose": "Bounded, verification-only support for selected historical non-archive builders.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_nonarchive_verification.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "one_roof_github_summary.py",
+      "purpose": "Render a sanitized GitHub Actions summary from the local One Roof audit.",
+      "scheduled_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_one_roof_ch1_isolation.py",
+        "test_one_roof_github_summary.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "empire_24x7_watchdog.py"
+      ],
+      "module": "one_roof_gmail_notifier.py",
+      "purpose": "One Roof Gmail Daily Digest & Critical Alert Notifier (fail-closed, zero-spam).",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_one_roof_wiring_and_publishers.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "one_roof_gmail_notifier.py"
+      ],
+      "module": "one_roof_lane_status.py",
+      "purpose": "One Roof lane status: a read-only roll-up of lane-local checks and fixed markers.",
+      "scheduled_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_one_roof_ch1_isolation.py",
+        "test_one_roof_lane_status.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "one_roof_live_snapshot.py",
+      "purpose": "Write the single owner-facing truth file from the live One Roof probe.",
+      "scheduled_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_one_roof_live_snapshot.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch3_youtube_publish.py",
+        "facebook_graph_publish.py",
+        "instagram_graph_publish.py"
+      ],
+      "module": "one_roof_publish_outbox.py",
+      "purpose": "Local durable outbox/idempotency ledger for One Roof publisher intents.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_one_roof_ch1_isolation.py",
+        "test_one_roof_publish_outbox.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "one_roof_safe_paths.py",
+      "purpose": "Repository-boundary checks for One Roof report destinations.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_one_roof_ch1_isolation.py",
+        "test_one_roof_publish_outbox.py",
+        "test_one_roof_safe_paths.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch2_quality_gate_runner.py",
+        "empire_premium_grade_gate.py"
+      ],
+      "module": "originality_review_gate.py",
+      "purpose": "Validate independent exact-candidate originality evidence without self-review.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_premium_grade_gate.py",
+        "test_originality_review_gate.py",
+        "test_production_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "owner_control_center.py",
+      "purpose": "Read-only owner-facing view of existing gates; never performs external actions.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_owner_status_view.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "unattended_safety_gate.py"
+      ],
+      "module": "owner_doctor.py",
+      "purpose": "Read-only watchdog and auto-doctor for the owner control plane.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_owner_doctor.py",
+        "test_ultimate_status_safety.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "owner_intervention_gate.py",
+      "purpose": "Enforce the no-manual-routine-work, approval-only owner boundary.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_owner_intervention_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "owner_memory_lock.py",
+      "purpose": "Verify the persistent owner operating-memory and dangerous-action lock.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_owner_memory_lock.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "owner_priority_loyalty_gate.py",
+      "purpose": "Fail-Closed Owner KHATTRI Priority & Loyalty Enforcement Gate.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "owner_status.py",
+      "purpose": "Build one privacy-minimal, read-only owner status report.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_owner_doctor.py",
+        "test_owner_status.py",
+        "test_ultimate_status_safety.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "safe_improvement_runner.py"
+      ],
+      "module": "owner_validation_authorization.py",
+      "purpose": "Verify the owner's detached PR authorization and bind it to a checkout.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ci_checkout_scope.py",
+        "test_exact_head_control_review.py",
+        "test_owner_doctor.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_daily_autopilot.py",
+        "ch1_voiceover.py",
+        "ch1_youtube_publish.py",
+        "ch3_asset_render_engine.py",
+        "ch3_youtube_publish.py"
+      ],
+      "module": "owner_voice_theme_heal.py",
+      "purpose": "Owner-approval-gated voice-lock verification and bounded repair primitive.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_daily_autopilot.py",
+        "test_ch3_live_feed_and_publish.py",
+        "test_cross_channel_quality_and_dedup.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "packaging_preflight.py",
+      "purpose": "Validate the EP01 title/thumbnail page tournament without inventing audience results.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_packaging_preflight.py",
+        "test_ultimate_status_safety.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "pillar_approval_nonce_store.py",
+      "purpose": "Small local, fail-closed replay store for non-CH1 owner approvals.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_pillar_owner_approval.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "pillar_control_plane_report.py",
+      "purpose": "Build a sanitized, read-only six-pillar GitHub Actions run report.",
+      "scheduled_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_master_control_panel_gate.py",
+        "test_one_roof_ch1_isolation.py",
+        "test_one_roof_workflow_contract.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "pillar_owner_approval.py",
+      "purpose": "Fail-closed Ed25519 verifier for one-artifact, non-CH1 owner approvals.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_master_control_panel_gate.py",
+        "test_pillar_owner_approval.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "pillar_owner_approval_cli.py",
+      "purpose": "Prepare, assemble, or verify one offline Ed25519 non-CH1 approval.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_pillar_owner_approval.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "pillar_security_contract_gate.py",
+      "purpose": "Read-only validation of non-CH1 security provisioning boundaries.",
+      "scheduled_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_pillar_security_contract_gate.py",
+        "test_supreme_v1_system_audit.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch2_quality_gate_runner.py"
+      ],
+      "module": "platform_policy_review_gate.py",
+      "purpose": "Validate dated official platform-policy evidence for the exact EP01 candidate.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_platform_policy_review_gate.py",
+        "test_production_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "pr_change_metadata.py",
+      "purpose": "Verify exact-PR changed-path metadata without reading repository history.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ci_checkout_scope.py",
+        "test_git_transport_preflight.py",
+        "test_pr_change_metadata.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "pre_ch2_line_gate.py",
+      "purpose": "Verify every safe pre-CH2 process is complete without inflating readiness evidence.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_pre_ch2_line_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "pre_voice_readiness.py",
+      "purpose": "Verify exact-candidate preparation before any scratch voice test.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_pre_voice_readiness.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "presentation_confusion_scan.py",
+      "purpose": "Fail closed on active-surface naming, lock-screen and presentation drift.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_presentation_confusion_scan.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "production_gate.py",
+      "purpose": "Validate privacy-minimal EP01 production receipts without manufacturing evidence.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch1_launch_schedule_gate.py",
+        "test_owner_doctor.py",
+        "test_production_gate.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "production_scoreboard.py",
+      "purpose": "Generate ONE owner-facing production scoreboard.",
+      "scheduled_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_production_scoreboard.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "protected_checkout_scope.py",
+      "purpose": "Current-tree metadata preflight; this does not authorize a checkout.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ci_checkout_scope.py",
+        "test_exact_head_control_review.py",
+        "test_git_transport_preflight.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "recovery_delta_gate.py",
+      "purpose": "Measure the committed backup-to-HEAD delta without disclosing its contents.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_recovery_delta_gate.py",
+        "test_repository_hygiene.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "release_gate.py",
+      "purpose": "Fail-closed legacy release gate. It never uploads anything.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_fail_closed_regressions.py",
+        "test_operations.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "render_owner_voice_theme_preview.py",
+      "purpose": "Render deterministic, offline side-by-side owner-review frames.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_owner_voice_theme_preference_proposal.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "resume_ledger_gate.py",
+      "purpose": "Validate a bounded non-secret, append-only historical checkpoint ledger.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_git_transport_preflight.py",
+        "test_owner_status_view.py",
+        "test_pr_change_metadata.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "reviewed_checkout.py",
+      "purpose": "Verify only reviewed, exact-HEAD source in a sparse disposable checkout.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_git_transport_preflight.py",
+        "test_reviewed_checkout.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch2_quality_gate_runner.py",
+        "empire_premium_grade_gate.py",
+        "facebook_crosspost_engine.py"
+      ],
+      "module": "rights_clearance_gate.py",
+      "purpose": "Fail-closed exact-asset rights clearance gate for active EP01.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_premium_grade_gate.py",
+        "test_facebook_crosspost_engine.py",
+        "test_rights_clearance_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "rights_intake_board_gate.py",
+      "purpose": "Verify rights-intake routing while preserving all missing-evidence nulls.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_rights_intake_board.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "run_bounded_tests.py",
+      "purpose": "Run the reviewed unit suite with a bounded external log and deadline.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_free_local_preflight.py",
+        "test_kit_v1123.py",
+        "test_kit_v1123_loop.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "safe_improvement_runner.py",
+      "purpose": "Run the bounded allowlisted safe improvement queue sequentially.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_exact_head_control_review.py",
+        "test_kit_v1123_loop.py",
+        "test_safe_improvement_runner.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "main_scoped_audit.py"
+      ],
+      "module": "scoped_pr_validation.py",
+      "purpose": "Revalidate the owner-authorized, non-protected PR test checkout.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_full_inventory.py",
+        "test_main_scoped_audit.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "season1_upgrade_lock.py",
+      "purpose": "Verify Season 1 remains active, EP01-first and honest about unknowable performance.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_season1_upgrade_lock.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "season2_treatment_lock.py",
+      "purpose": "Verify the non-canon Season 2 treatment lab stays original, balanced and fail-closed.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_season2_treatment_lock.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "season_evolution_lock.py",
+      "purpose": "Verify EP01 registry truth and fail-closed future-season evolution rules.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_season_evolution_lock.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "secret_review_context.py",
+      "purpose": "Add narrow, non-suppressing context to a secret-scanner candidate.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_secret_review_context.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "secret_review_scope.py",
+      "purpose": "Fail-closed path authorization primitives for *explicitly scoped* secret review.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_secret_review_scope.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "series_blueprint_score.py",
+      "purpose": "Verify the scoped Toonbaazi blueprint ambition score.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_series_blueprint_score.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "status_proof_manifest.py"
+      ],
+      "module": "snapshot_budget_gate.py",
+      "purpose": "Estimate cumulative workspace patch size without reading contents or deleting files.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_analytics_import_safety.py",
+        "test_owner_status_view.py",
+        "test_snapshot_budget_gate.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "sovereign_empire_vault_audit.py",
+      "purpose": "Master Zero-Friction Sovereign Empire Vault Audit.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "sovereign_treasury_ledger.py",
+      "purpose": "100-Layer Sovereign Treasury Vault Verifier & Hash-Chained Hisaab-Kitaab Ledger.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "status_proof_manifest.py",
+      "purpose": "Build a deterministic SHA-256 manifest for bounded CI status inputs.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_status_proof_manifest.py",
+        "test_validate_project.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "storage_hygiene_gate.py",
+      "purpose": "Detect exact reproducible cache residue without deleting protected data.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_storage_hygiene_gate.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "strict_line_progression_gate.py",
+      "purpose": "Lock active execution to CH1, preserve downstream work, laptop ordering and CH2 voice state.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_owner_status_view.py",
+        "test_strict_line_progression_gate.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "supreme_v1_system_audit.py",
+      "purpose": "Read-only inventory of the KHATTRI SUPREME V1 target and repo evidence.",
+      "scheduled_by": [
+        "non-ch1-channel-kit-operations.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_one_roof_ch1_isolation.py",
+        "test_supreme_v1_system_audit.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "table_read_review_gate.py",
+      "purpose": "Validate consented, recorded and human-listened exact-candidate table-read evidence.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_production_gate.py",
+        "test_table_read_review_gate.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "team_scorecard.py",
+      "purpose": "Generate an evidence-only Toonbaazi team accountability report.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_team_scorecard.py",
+        "test_ultimate_status_safety.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "ch3-daily-produce.yml",
+        "instagram-daily-produce.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch1_daily_autopilot.py",
+        "ch2_quality_gate_runner.py",
+        "ch2_telegram_clip_gate.py",
+        "ch3_youtube_publish.py",
+        "facebook_graph_publish.py",
+        "instagram_graph_publish.py"
+      ],
+      "module": "telegram_render_dedup.py",
+      "purpose": "Fail-closed Telegram render deduplication & base-asset reuse guard.",
+      "scheduled_by": [
+        "ch3-daily-produce.yml",
+        "instagram-daily-produce.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_cross_channel_quality_and_dedup.py",
+        "test_facebook_graph_publish.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "test_guardian_fixtures.py",
+      "purpose": "Run a fixed safety regression selection in a disposable source fixture.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_guardian_fixture_runner.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "test_personal_vault_fixtures.py",
+      "purpose": "Run selected personal-vault tests on explicit disposable synthetic inputs.",
+      "scheduled_by": [],
+      "status": "DESIGNED",
+      "tests": []
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "toonbaazi_backtest.py",
+      "purpose": "",
+      "scheduled_by": [],
+      "status": "DESIGNED",
+      "tests": []
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "toonbaazi_battle.py",
+      "purpose": "Run an evidence-honest 100-200 option structural battle for one episode.",
+      "scheduled_by": [],
+      "status": "DESIGNED",
+      "tests": []
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "toonbaazi_channel_lock.py",
+      "purpose": "Verify the Toonbaazi identity and protected-cloud-folder lock.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_toonbaazi_channel_lock.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "toonbaazi_sources.py",
+      "purpose": "Offline, immutable import/verification for owner-exported Drive canon files.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_toonbaazi.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "toonbaazi_truth.py",
+      "purpose": "Fast, read-only verifier for Toonbaazi's single repository truth index.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_toonbaazi_truth.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "toonbaazi_validate.py",
+      "purpose": "Validate versioned Toonbaazi canon and production inventory without network access.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ultimate_status_safety.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "trinetra_sovereign_mesh_gate.py",
+      "purpose": "Verify the future TRINETRA architecture remains non-deployed and fail-closed.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_trinetra_sovereign_mesh_gate.py",
+        "test_v1_release_evidence.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ultimate_status.py",
+      "purpose": "Generate the ULTIMATE EXTREME GOD-TIER zero-to-current control report.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_backend_audit_receipt_hook.py",
+        "test_owner_doctor.py",
+        "test_repository_hygiene.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "ultimate_workboard_gate.py",
+      "purpose": "Verify parent workboard score arithmetic, continuity and fail-closed boundaries.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_safe_improvement_runner.py",
+        "test_ultimate_workboard.py",
+        "test_workboard_gate_missing_report.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "unattended_safety_gate.py",
+      "purpose": "Fail closed if scheduled automation gains unattended mutation capability.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_unattended_safety_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "v1_delete_audit.py",
+      "purpose": "V1 Master \u00a717: classify supplied metadata; never open, move or delete an item.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_v1_delete_audit.py",
+        "test_v1_release_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "v1_release_evidence.py",
+      "purpose": "Eight release-evidence checkpoints; not a publisher, runner or health probe.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_dashboard_ch1_quickstart.py",
+        "test_dashboard_cycle_regressions.py",
+        "test_toonbaazi.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "v1_vision_prep.py",
+      "purpose": "Read-only bounded V1 vision projection, never a runtime or approval gate.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_v1_release_evidence.py",
+        "test_v1_vision_prep.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "validate_project.py",
+      "purpose": "Bounded validation definitions with a fail-closed checkout guard.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ci_checkout_scope.py",
+        "test_exact_head_control_review.py",
+        "test_run_bounded_tests.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "vault_control.py",
+      "purpose": "Owner-only local secret-vault control. Secret values are never printed.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_secret_vault.py"
+      ]
+    },
+    {
+      "category": "Analytics + self-improvement",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "vertical_text_video.py",
+      "purpose": "Render a local, silent, text-only 9:16 preview from supplied scene copy.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_vertical_text_video.py"
+      ]
+    },
+    {
+      "category": "Analytics + self-improvement",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "video_performance_self_improver.py",
+      "purpose": "Video Performance Self-Improvement Grader & Underperformer Unlist-Staging Gate.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_treasury_and_self_improver.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch3_live_feed.py",
+        "facebook_asset_render_engine.py"
+      ],
+      "module": "viral_caption_seo_framework.py",
+      "purpose": "Deterministic, channel-bound caption and SEO packaging.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_cross_channel_quality_and_dedup.py",
+        "test_facebook_graph_publish.py",
+        "test_instagram_cinema_and_resumable.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch2_neural_animate.py",
+        "ch2_video_assembler.py"
+      ],
+      "module": "viseme_timing_engine.py",
+      "purpose": "Audio -> mouth-shape (viseme) timing engine. A CPU-only, no-API-key,",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_flap2d_lipsync.py",
+        "test_viseme_timing_engine.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "ch2_daily_autopilot.py",
+        "ch2_quality_gate_runner.py",
+        "empire_premium_grade_gate.py"
+      ],
+      "module": "voice_audition_registry_gate.py",
+      "purpose": "Verify owner-gated voice audition preservation and rejected-ID boundaries.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_premium_grade_gate.py",
+        "test_voice_audition_registry.py"
+      ]
+    },
+    {
+      "category": "CH2 \u00b7 Toonbaazi (YouTube)",
+      "executed_by": [
+        "control-plane.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "voice_system_gate.py",
+      "purpose": "Verify Toonbaazi voice research and reproducible casting boundaries.",
+      "scheduled_by": [
+        "control-plane.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_voice_system_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "unlist-approval.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "youtube_unlist_executor.py",
+      "purpose": "Fail-closed, single-video YouTube unlisting for the two authorized IDs.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_scoped_pr_validation.py",
+        "test_youtube_unlist_executor.py"
+      ]
+    }
+  ],
+  "schema": "FULL_INVENTORY_V1",
+  "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
+  "totals": {
+    "built_idle": 68,
+    "designed": 5,
+    "live": 145,
+    "modules": 218,
+    "workflows": 23
+  },
+  "workflows": {
+    "ch1-channel-id-lookup.yml": {
+      "cron": null,
+      "has_dispatch": true,
+      "scheduled": false
+    },
+    "ch1-daily-produce.yml": {
+      "cron": "0 */6 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "ch1-produce-artifact-inspect.yml": {
+      "cron": null,
+      "has_dispatch": true,
+      "scheduled": false
+    },
+    "ch1-produce-diag.yml": {
+      "cron": null,
+      "has_dispatch": true,
+      "scheduled": false
+    },
+    "ch1-publish-approved.yml": {
+      "cron": "*/10 * * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "ch1-telegram-diagnostic.yml": {
+      "cron": null,
+      "has_dispatch": true,
+      "scheduled": false
+    },
+    "ch2-daily-produce.yml": {
+      "cron": "0 */6 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "ch3-daily-produce.yml": {
+      "cron": "15 */3 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "channel-readiness-notify.yml": {
+      "cron": "*/15 * * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "control-plane.yml": {
+      "cron": "17 */6 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "empire-24x7-watchdog.yml": {
+      "cron": "*/15 * * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "empire-auto-update.yml": {
+      "cron": "20 */6 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "empire-token-lifecycle.yml": {
+      "cron": "30 */12 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "envcheck.yml": {
+      "cron": null,
+      "has_dispatch": true,
+      "scheduled": false
+    },
+    "facebook-daily-produce.yml": {
+      "cron": "50 */6 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "instagram-daily-produce.yml": {
+      "cron": "45 */3 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "non-ch1-channel-kit-operations.yml": {
+      "cron": "0 */6 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "one-roof-cloud-keepalive.yml": {
+      "cron": "*/12 * * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "one-roof-live-snapshot.yml": {
+      "cron": "*/10 * * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "unlist-approval.yml": {
+      "cron": null,
+      "has_dispatch": true,
+      "scheduled": false
+    },
+    "unlist-lane-doctor.yml": {
+      "cron": null,
+      "has_dispatch": true,
+      "scheduled": false
+    },
+    "upload.yml": {
+      "cron": null,
+      "has_dispatch": true,
+      "scheduled": false
+    },
+    "v1-proof-precheck.yml": {
+      "cron": null,
+      "has_dispatch": true,
+      "scheduled": false
+    }
+  }
+}

@@ -1,0 +1,30 @@
+name: Unlist lane secret presence check (read-only)
+
+# Read-only diagnostic: reports ONLY whether each required secret is set
+# (boolean presence). It never prints, hashes, or transmits secret values.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  presence:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Report secret presence as booleans only
+        env:
+          HAS_EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID != '' }}
+          HAS_YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS != '' }}
+          HAS_YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN != '' }}
+        run: |
+          set -euo pipefail
+          printf 'EXPECTED_CHANNEL_ID=%s\n' "$HAS_EXPECTED_CHANNEL_ID"
+          printf 'YT_CREDENTIALS=%s\n' "$HAS_YT_CREDENTIALS"
+          printf 'YT_TOKENS_MAIN=%s\n' "$HAS_YT_TOKENS_MAIN"
+          if [ "$HAS_EXPECTED_CHANNEL_ID" != "true" ] || [ "$HAS_YT_CREDENTIALS" != "true" ] || [ "$HAS_YT_TOKENS_MAIN" != "true" ]; then
+            echo "one or more required secrets are missing"
+            exit 1
+          fi

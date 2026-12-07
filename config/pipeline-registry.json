@@ -116,6 +116,12 @@
       "external_publish": false,
       "destructive_actions": false
     },
+    "unlist-lane-doctor.yml": {
+      "purpose": "read-only presence check for the three unlist secrets; prints booleans only, never values",
+      "schedule": null,
+      "external_publish": false,
+      "destructive_actions": false
+    },
     "upload.yml": {
       "purpose": "manual slug format preflight only",
       "schedule": null,

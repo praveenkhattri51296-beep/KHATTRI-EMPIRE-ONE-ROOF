@@ -252,6 +252,19 @@
       "script_sha256": "6aea537b7bf2a867b3a7e9b594fa7b11832a5d501c95b185c59c9a4b8946c7f4",
       "video_sha256": "6ff9cdaa72a10333aa2edfc969cc0bcdb248789a6674f8bd3729577657a47747",
       "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 6,
+      "base_assets_fingerprint": "d6cba0729beed9d917579b8291a06316874e2af979c5ae4c7bbaccd753bccb62",
+      "channel": "ch1",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "ce865765a702d3c854c2253f29a71390f388650a59799859089669508bb5b6c8",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-07T04:08:07.439143+00:00",
+      "script_id": "dunning-kruger-long-0:c246cb21c4ff",
+      "script_sha256": "c246cb21c4ff2d5ad1ac347ca3c69014e2728b1cc7f3892e0c63580bfb484b47",
+      "video_sha256": "e27f6dc067e45b2db79a2918db6fd28c2d0e5289c0db5f277802574f03098fec",
+      "voice_cues_count": 0
     }
   ],
   "version": 1

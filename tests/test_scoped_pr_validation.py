@@ -18,6 +18,34 @@ from scripts import scoped_pr_validation as scoped
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github/workflows/control-plane.yml'
 
+# Exact changed-file set from merged PR #391; these become eligible for the
+# restricted shallow/sparse PR lane, not for privileged execution or publishing.
+PR391_SCOPED_PATHS = frozenset({
+    '.github/workflows/ch1-daily-produce.yml',
+    '.github/workflows/ch3-daily-produce.yml',
+    'config/ch3-voice-identity.json',
+    'config/owner-voice-theme-preferences.json',
+    'scripts/ch1_daily_autopilot.py',
+    'scripts/ch1_voiceover.py',
+    'scripts/ch1_youtube_publish.py',
+    'scripts/ch3_asset_render_engine.py',
+    'scripts/ch3_youtube_publish.py',
+    'scripts/empire_studio_assets.py',
+    'scripts/git_persist_state.py',
+    'scripts/owner_voice_theme_heal.py',
+    'tests/test_ch1_daily_autopilot.py',
+    'tests/test_ch1_voiceover.py',
+    'tests/test_ch1_youtube_publish.py',
+    'tests/test_ch3_asset_render_engine.py',
+    'tests/test_ch3_decision_engine.py',
+    'tests/test_ch3_live_feed_and_publish.py',
+    'tests/test_ch3_quality_gate.py',
+    'tests/test_cross_channel_quality_and_dedup.py',
+    'tests/test_git_persist_state.py',
+    'tests/test_owner_voice_theme_heal.py',
+    'tests/test_owner_voice_theme_preference_proposal.py',
+})
+
 
 def bootstrap_identity():
     return scoped.Identity(
@@ -143,6 +171,16 @@ class ScopedMetadataTests(unittest.TestCase):
         self.standard = standard_identity()
         self.head_tree, self.running_tree, self.base_tree = trees('bootstrap')
         self.std_head, self.std_running, self.std_base = trees('standard')
+
+    def test_pr391_paths_are_explicitly_in_scoped_checkout_allowlist(self):
+        self.assertEqual(len(PR391_SCOPED_PATHS), 23)
+        self.assertLessEqual(PR391_SCOPED_PATHS, scoped.SCOPED_PATHS)
+        self.assertTrue(PR391_SCOPED_PATHS.isdisjoint(scoped.EXCLUDED_PATHS))
+        for relative in PR391_SCOPED_PATHS:
+            with self.subTest(path=relative):
+                candidate = ROOT / relative
+                self.assertTrue(candidate.is_file())
+                self.assertFalse(candidate.is_symlink())
 
     def test_valid_exact_head_is_scoped_and_excludes_protected_paths(self):
         scoped._validate_scope_policy()

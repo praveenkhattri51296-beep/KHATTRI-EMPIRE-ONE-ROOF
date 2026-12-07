@@ -12,7 +12,7 @@
     {
       "emoji": "🏆",
       "name": "Overall mission completion",
-      "earned": 35,
+      "earned": 45,
       "possible": 100,
       "state": "ATTENTION"
     },
@@ -35,9 +35,9 @@
     {
       "emoji": "⚙️",
       "name": "Backend integrity",
-      "earned": 83,
+      "earned": 100,
       "possible": 100,
-      "weighted_points": "0/10",
+      "weighted_points": "10/10",
       "state": "PASS"
     },
     {
@@ -150,13 +150,13 @@
       "emoji": "⚙️",
       "name": "Backend Safety",
       "score_name": "system integrity",
-      "score": 83,
+      "score": 100,
       "process_completion": 100,
       "process_state": "NODE24_ACTION_PIN_MIGRATION_COMPLETE",
       "next": "Keep autonomy controls evidence-gated; re-review deferred controls only on measured trigger",
       "automatic": "Six-hour GitHub audit plus exact Node 24 action-pin drift checks",
       "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
-      "evidence_label": "⏳ EVIDENCE PENDING"
+      "evidence_label": "✅ EVIDENCE VERIFIED IN NAMED SCOPE"
     },
     {
       "emoji": "💾",

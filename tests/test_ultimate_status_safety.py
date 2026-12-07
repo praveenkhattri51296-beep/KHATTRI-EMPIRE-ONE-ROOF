@@ -86,6 +86,9 @@ def invoke_synthetic(doctor_result, child_results=None, unsafe_report_target=Non
             'state/drive-time-verification.json': {},
             'state/legacy-data-disposition.json': {},
             'state/security-control-center.json': {},
+            'state/backend-audit-receipt.json': {},
+            'state/safe-mutation-evidence.json': {},
+            'config/canon-execution-lock.json': {},
             'toonbaazi/production/completeness-matrix.json': {'capabilities': [
                 {'id': 'ep01_long_form_production_package', 'state': 'implemented'}]},
             'toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v1.json': {

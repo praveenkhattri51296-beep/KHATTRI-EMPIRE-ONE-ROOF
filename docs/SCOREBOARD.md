@@ -1,13 +1,13 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-07T20:39:49+00:00`
+Generated: `2026-12-07T20:50:24+00:00`
 
 ## Three numbers, three different questions
 
 | Number | Value | What it answers |
 |---|---|---|
-| 🏗️ Build health | **83%** | code, gates, tests theek hain? |
-| 🎯 Mission | **35%** | business goal pura hua? |
+| 🏗️ Build health | **100%** | code, gates, tests theek hain? |
+| 🎯 Mission | **45%** | business goal pura hua? |
 | ⚡ Live 24/7 | **10.0%** | cloud bina laptop ke chalta hai? |
 
 Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi karta.
@@ -35,15 +35,13 @@ Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi
 
 ## Build checks that are failing
 
-- `finance_trading_protected`
-- `safe_mutation_boundaries`
-- `six_hour_backend_audit`
+- none
 
 ## Mission breakdown
 
 | Area | Earned | Possible |
 |---|---|---|
-| backend | 0 | 10 |
+| backend | 10 | 10 |
 | ch1 | 14 | 30 |
 | toonbaazi | 18 | 50 |
 | recovery | 3 | 10 |

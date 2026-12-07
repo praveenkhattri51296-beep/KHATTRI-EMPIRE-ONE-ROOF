@@ -534,6 +534,15 @@ class ScopedMetadataTests(unittest.TestCase):
             'docs/AUDIT-ALL-SURFACES.md',
             'state/youtube-publish-receipts/ch1-2026-12-07-video-ids.json',
             'config/scoped-pr-test-support.json',
+            'scripts/ultimate_status.py',
+            'tests/test_ultimate_status_safety.py',
+            'tests/test_backend_audit_receipt_hook.py',
+            'config/canon-execution-lock.json',
+            'state/backend-audit-receipt.json',
+            'state/safe-mutation-evidence.json',
+            'state/security-control-center.json',
+            'config/ultimate-master-workboard.json',
+            'dashboard/ultimate-workboard.html',
             'kit-source-v11.23/app/config/pipeline-registry.json',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)

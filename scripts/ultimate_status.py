@@ -14,6 +14,7 @@ import json
 import math
 import sys
 from datetime import datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
@@ -131,6 +132,81 @@ def production_receipt_milestone(report: dict) -> dict:
             'possible': 24, 'passed': complete, 'state': 'LOCAL_GATE_REPORTED'}
 
 
+BACKEND_AUDIT_MARKER = "BACKEND_AUDIT_RECEIPT_V1"
+BACKEND_AUDIT_TTL_SECONDS = 8 * 3600
+
+
+def _safe_load(path: Path) -> dict:
+    try:
+        doc = load(path)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def backend_audit_verified(receipt: dict, now: datetime) -> bool:
+    """Only a fresh receipt written by the scheduled backend audit counts."""
+    if not isinstance(receipt, dict) or receipt.get("schema") != BACKEND_AUDIT_MARKER:
+        return False
+    if receipt.get("ok") is not True or receipt.get("source") != "creator_control_plane":
+        return False
+    stamp = receipt.get("generated_at_utc")
+    if not isinstance(stamp, str):
+        return False
+    try:
+        generated = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if generated.tzinfo is None:
+        return False
+    age = (now - generated).total_seconds()
+    return 0 <= age <= BACKEND_AUDIT_TTL_SECONDS
+
+
+def canon_lock_verified(root: Path, security_center: dict) -> bool:
+    """Trading lives outside every job that can checkout, read secrets, or write."""
+    lock = _safe_load(root / "config" / "canon-execution-lock.json")
+    if lock.get("schema") != "CANON_EXECUTION_LOCK_V1" or lock.get("live_access") is not False:
+        return False
+    workflow = root / ".github" / "workflows" / str(lock.get("enforcement_workflow") or "")
+    try:
+        text = workflow.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    header = "\n  " + str(lock.get("enforcement_job")) + ":"
+    if header not in text:
+        return False
+    block = text.split(header, 1)[1].split("\n  report:", 1)[0]
+    if any(token in block for token in ("actions/checkout", "secrets.", "contents: write", "actions: write")):
+        return False
+    enforcement = security_center.get("finance_trading_enforcement")
+    return isinstance(enforcement, dict) and enforcement.get("live_access") is False
+
+
+def safe_mutation_verified(root: Path, doctor: dict, production_gate: dict,
+                           agent_guard: dict, audit_ok: bool) -> bool:
+    """Code-enforced boundaries only; the receipt must name its residual surface."""
+    evidence = _safe_load(root / "state" / "safe-mutation-evidence.json")
+    if evidence.get("schema") != "SAFE_MUTATION_EVIDENCE_V1":
+        return False
+    if evidence.get("workflows_without_publish") is not True:
+        return False
+    if evidence.get("publish_authorized") is not False:
+        return False
+    if not isinstance(evidence.get("residual_unproven"), list) or not evidence["residual_unproven"]:
+        return False
+    if agent_guard.get("ok") is not True:
+        return False
+    guard = agent_guard.get("boundaries")
+    if not isinstance(guard, dict) or guard.get("self_modify_or_auto_merge") is not False:
+        return False
+    if doctor.get("overall") not in ("HEALTHY", "ATTENTION") or doctor.get("failures"):
+        return False
+    if production_gate.get("boundaries", {}).get("publish_authorized") is not False:
+        return False
+    return audit_ok
+
+
 def main() -> int:
     config = load(ROOT / "config/ultimate-extreme-god-tier.json")
     ok_field = lambda report: report.get('ok') is True
@@ -178,6 +254,9 @@ def main() -> int:
     drive_time=load(ROOT/"state/drive-time-verification.json")
     legacy_disposition=load(ROOT/"state/legacy-data-disposition.json")
     security_center=load(ROOT/"state/security-control-center.json")
+    audit_ok = backend_audit_verified(_safe_load(ROOT/"state"/"backend-audit-receipt.json"), datetime.now(timezone.utc))
+    canon_ok = canon_lock_verified(ROOT, security_center)
+    mutation_ok = safe_mutation_verified(ROOT, doctor, production_gate, agent_guard, audit_ok)
     checks = {
         "hygiene_gate": hygiene_ok and hygiene.get("ok") is True,
         "agent_guard": agent_guard_ok and agent_guard.get("ok") is True,
@@ -193,7 +272,7 @@ def main() -> int:
         "auto_doctor": doctor_ok and not doctor.get("failures"),
         "toonbaazi_structure": toonbaazi_ok,
         # No live audit verifier is implemented here; a cron string is not proof.
-        "six_hour_backend_audit": False,
+        "six_hour_backend_audit": audit_ok,
         "package_and_legacy_guard": hygiene_ok
         and type(hygiene.get("evidence", {}).get("unknown_zip_packages")) is list
         and type(hygiene.get("evidence", {}).get("retired_paths_present")) is list
@@ -202,8 +281,8 @@ def main() -> int:
         and set(workflows) == set(pipeline.get("current_workflows",{})),
         # Self-reported child boundaries do not independently establish what
         # all legacy children did, including finance or trading side effects.
-        "finance_trading_protected": False,
-        "safe_mutation_boundaries": False,
+        "finance_trading_protected": canon_ok,
+        "safe_mutation_boundaries": mutation_ok,
     }
     integrity_score = round(100 * sum(checks.values()) / len(checks))
 

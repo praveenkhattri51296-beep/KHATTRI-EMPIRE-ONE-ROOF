@@ -1,0 +1,19 @@
+{
+  "schema": "CANON_EXECUTION_LOCK_V1",
+  "version": 1,
+  "statement": "Trading and finance execution stay outside every workflow that can checkout code, read a secret, or write to the repository.",
+  "live_access": false,
+  "agent_access": false,
+  "credentials_in_repo": false,
+  "enforcement_workflow": "non-ch1-channel-kit-operations.yml",
+  "enforcement_job": "trading_lock",
+  "enforcement_evidence": "The trading_lock job runs with an empty permissions map, has no checkout step, reads no secret and records LOCKED_FINANCE_NO_AGENT_ACCESS.",
+  "verified_absent_from_job": [
+    "actions/checkout",
+    "secrets.*",
+    "contents: write",
+    "actions: write",
+    "broker, exchange or bank API endpoint"
+  ],
+  "note": "This file records the lock. It never grants trading access."
+}

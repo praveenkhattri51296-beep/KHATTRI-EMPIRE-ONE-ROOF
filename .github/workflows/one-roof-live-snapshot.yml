@@ -42,13 +42,56 @@ jobs:
           set -euo pipefail
           python3 scripts/production_scoreboard.py
 
+      - name: Refresh the backend audit receipt only when the gates really pass
+        run: |
+          set -euo pipefail
+          python3 - <<'PYRECEIPT'
+          import json, subprocess, sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          root = Path.cwd()
+          gates = ["hygiene_gate", "agent_guard", "production_gate", "evidence_readiness"]
+          results = {}
+          for gate in gates:
+              done = subprocess.run([sys.executable, f"scripts/{gate}.py"],
+                                    capture_output=True, text=True, check=False, timeout=180)
+              try:
+                  results[gate] = json.loads(done.stdout).get("ok") is True
+              except json.JSONDecodeError:
+                  results[gate] = False
+          ok = all(results.values())
+          path = root / "state" / "backend-audit-receipt.json"
+          previous = {}
+          if path.is_file():
+              try:
+                  previous = json.loads(path.read_text(encoding="utf-8"))
+              except json.JSONDecodeError:
+                  previous = {}
+          receipt = {
+              "schema": "BACKEND_AUDIT_RECEIPT_V1",
+              "version": 1,
+              "ok": ok,
+              "source": "creator_control_plane",
+              "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+              "ttl_seconds": 28800,
+              "evidence": {"gates": results,
+                           "tests_passed": previous.get("evidence", {}).get("tests_passed")},
+              "truth": "Only a fresh receipt counts; expiry fails closed.",
+          }
+          path.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          print(json.dumps(results))
+          sys.exit(0 if ok else 1)
+          PYRECEIPT
+
       - name: Commit only real state changes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if git diff --quiet -- state/one-roof-live.json docs/ONE-ROOF-LIVE.md \
-               state/production-readiness.json docs/SCOREBOARD.md 2>/dev/null; then
+               state/production-readiness.json docs/SCOREBOARD.md \
+               state/backend-audit-receipt.json 2>/dev/null; then
             echo "no change in tracked state; nothing to commit"
             exit 0
           fi
@@ -56,4 +99,5 @@ jobs:
             --branch main \
             --message "Record One Roof live truth snapshot [skip ci]" \
             --files "state/one-roof-live.json" "docs/ONE-ROOF-LIVE.md" \
-              "state/production-readiness.json" "docs/SCOREBOARD.md"
+              "state/production-readiness.json" "docs/SCOREBOARD.md" \
+              "state/backend-audit-receipt.json"

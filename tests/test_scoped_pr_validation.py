@@ -508,6 +508,8 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_free_tool_fallback_chains.py',
             'scripts/free_llm_adapter.py',
             'tests/test_free_llm_adapter.py',
+            'scripts/hf_storage_adapter.py',
+            'tests/test_hf_storage_adapter.py',
             'scripts/ch1_script_writer.py',
             'tests/test_ch1_script_writer.py',
 

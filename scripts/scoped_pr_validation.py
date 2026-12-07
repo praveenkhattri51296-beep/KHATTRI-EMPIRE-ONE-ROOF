@@ -44,17 +44,19 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 416
-BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap416'
-BOOTSTRAP_BASE = '7b25d8b63148b08275d90f82fd41b027f4f498ad'
+BOOTSTRAP_PR = 417
+BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap417'
+BOOTSTRAP_BASE = '5010f20338ec4138788ebaf0b375d8c3eed5d149'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'b42f173bf1513a3ecbc3c3851f4c637bb6613ddf'),
+    WORKFLOW: ('100644', 'blob', '41b895ad250dd1f110379dd169857eccdeca78d1'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', 'c250b7830fdd1e791f1fd023550b35c2ee43b499'),
+    VERIFIER: ('100644', 'blob', 'c759f1f8378956362cc1163cc739451ce7f4c806'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
+    'tests/test_hf_storage_adapter.py',
+    'scripts/hf_storage_adapter.py',
     'docs/scoped-pr-validation.md',
     'tests/test_free_llm_adapter.py',
     'scripts/free_llm_adapter.py',
@@ -136,6 +138,8 @@ MAX_HISTORY_PAGES = 10
 # bootstrap; the normal pull_request_target lane requires controls to match
 # trusted main.
 SCOPED_PATHS = frozenset({
+    'tests/test_hf_storage_adapter.py',
+    'scripts/hf_storage_adapter.py',
     'docs/scoped-pr-validation.md',
     'tests/test_free_llm_adapter.py',
     'scripts/free_llm_adapter.py',

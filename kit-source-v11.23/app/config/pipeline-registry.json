@@ -110,6 +110,13 @@
       "external_publish": false,
       "destructive_actions": false
     },
+    "one-roof-live-snapshot.yml": {
+      "name": "One Roof live truth snapshot",
+      "schedule": "*/10 * * * *",
+      "purpose": "writes the single committed owner-facing truth file state/one-roof-live.json and rebuilds the owner scoreboard; review-only, never authorizes publishing",
+      "external_publish": false,
+      "destructive_actions": false
+    },
     "unlist-approval.yml": {
       "purpose": "manual owner-phrase-confirmed YouTube unlist for two pre-authorized CH1 videos (public->unlisted only; no upload/delete, no schedule)",
       "schedule": null,

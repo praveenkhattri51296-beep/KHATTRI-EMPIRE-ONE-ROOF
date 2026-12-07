@@ -533,6 +533,8 @@ class ScopedMetadataTests(unittest.TestCase):
             '.github/workflows/one-roof-live-snapshot.yml',
             'docs/AUDIT-ALL-SURFACES.md',
             'state/youtube-publish-receipts/ch1-2026-12-07-video-ids.json',
+            'config/scoped-pr-test-support.json',
+            'kit-source-v11.23/app/config/pipeline-registry.json',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

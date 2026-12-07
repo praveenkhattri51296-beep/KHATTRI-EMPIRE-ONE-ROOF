@@ -46,7 +46,7 @@ CONTROL_PATHS = frozenset({
 # Only this pull_request identity may add these paths and update scoped controls.
 BOOTSTRAP_PR = 407
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = '5890257cc69df9c30ad3d8c45ea035d1449f8c5c'
+BOOTSTRAP_BASE = 'e22900fcc14b5bd8bc5948f5f5ddea6c89a8701d'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
     WORKFLOW: ('100644', 'blob', '7e49d1dc8c71941c66d5b72133b5d43c9fe3473d'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),

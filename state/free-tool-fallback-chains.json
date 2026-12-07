@@ -1,0 +1,163 @@
+{
+  "chains": [
+    {
+      "backup": [],
+      "chain": "brain_script_writer",
+      "hops": [
+        {
+          "adapter": "scripts/ch1_script_writer.py",
+          "id": "local_topic_bank",
+          "label": "repo topic bank + writer",
+          "note": "deterministic, zero key, always available",
+          "state": "AVAILABLE"
+        },
+        {
+          "adapter": "scripts/ch1_script_writer.py",
+          "id": "gemini",
+          "label": "Google AI Studio (Gemini free)",
+          "note": "no dedicated adapter file; only usable if the writer gains one",
+          "state": "WIRED_NO_KEY"
+        },
+        {
+          "adapter": null,
+          "id": "groq",
+          "label": "Groq free tier",
+          "note": "no adapter in repo yet",
+          "state": "MISSING"
+        },
+        {
+          "adapter": null,
+          "id": "github_models",
+          "label": "GitHub Models",
+          "note": "no adapter in repo yet",
+          "state": "MISSING"
+        }
+      ],
+      "live": "local_topic_bank",
+      "purpose": "turn a topic into narration text",
+      "status": "WIRED_SINGLE",
+      "test_kind": "adapter-and-env resolution (offline, no provider call)",
+      "tested": false
+    },
+    {
+      "backup": [
+        "cpu_10x_cinema"
+      ],
+      "chain": "gpu_render",
+      "hops": [
+        {
+          "adapter": "scripts/empire_free_gpu_bridge.py",
+          "id": "remote_gpu_endpoint",
+          "label": "Colab / Kaggle / HF Space tunnel",
+          "note": "one endpoint variable, provider-agnostic by design",
+          "state": "WIRED_NO_KEY"
+        },
+        {
+          "adapter": "scripts/empire_free_gpu_bridge.py",
+          "id": "cached_keyframes",
+          "label": "cached GPU keyframes on disk",
+          "note": "scan directories already committed",
+          "state": "AVAILABLE"
+        },
+        {
+          "adapter": "scripts/ch2_video_assembler.py",
+          "id": "cpu_10x_cinema",
+          "label": "CPU 10x cinema fallback",
+          "note": "guaranteed floor, slower, never stalls the pipeline",
+          "state": "AVAILABLE"
+        }
+      ],
+      "live": "cached_keyframes",
+      "purpose": "render keyframes and motion on free compute",
+      "status": "PROVEN",
+      "test_kind": "adapter-and-env resolution (offline, no provider call)",
+      "tested": true
+    },
+    {
+      "backup": [
+        "edge_tts"
+      ],
+      "chain": "voice",
+      "hops": [
+        {
+          "adapter": "scripts/empire_studio_assets.py",
+          "id": "kokoro_onnx",
+          "label": "Kokoro-ONNX (local CPU, no key)",
+          "note": "model auto-cached from GitHub Releases",
+          "state": "AVAILABLE"
+        },
+        {
+          "adapter": "scripts/empire_studio_assets.py",
+          "id": "edge_tts",
+          "label": "Edge TTS (no key)",
+          "note": "prosody fallback inside the same module",
+          "state": "AVAILABLE"
+        },
+        {
+          "adapter": null,
+          "id": "gtts",
+          "label": "gTTS",
+          "note": "deliberately NOT used in production (robotic)",
+          "state": "MISSING"
+        }
+      ],
+      "live": "kokoro_onnx",
+      "purpose": "narration audio",
+      "status": "PROVEN",
+      "test_kind": "adapter-and-env resolution (offline, no provider call)",
+      "tested": true
+    },
+    {
+      "backup": [
+        "google_drive",
+        "dropbox"
+      ],
+      "chain": "storage_backup",
+      "hops": [
+        {
+          "adapter": "scripts/git_persist_state.py",
+          "id": "github_releases",
+          "label": "GitHub Releases (2GB/file, free)",
+          "note": "state persistence already commits to git",
+          "state": "AVAILABLE"
+        },
+        {
+          "adapter": null,
+          "id": "huggingface",
+          "label": "Hugging Face (~300GB)",
+          "note": "no uploader in repo yet",
+          "state": "MISSING"
+        },
+        {
+          "adapter": "scripts/ch1_secrets_dropbox_sync.py",
+          "id": "google_drive",
+          "label": "Google Drive 15GB",
+          "note": "Drive evidence exists; automated sync workflow absent",
+          "state": "AVAILABLE"
+        },
+        {
+          "adapter": "scripts/ch1_secrets_dropbox_sync.py",
+          "id": "dropbox",
+          "label": "Dropbox 2GB",
+          "note": "bridge script exists",
+          "state": "AVAILABLE"
+        }
+      ],
+      "live": "github_releases",
+      "purpose": "keep a lifetime copy of the empire",
+      "status": "PROVEN",
+      "test_kind": "adapter-and-env resolution (offline, no provider call)",
+      "tested": true
+    }
+  ],
+  "chains_failover_tested": 3,
+  "chains_total": 4,
+  "chains_with_live_hop": 4,
+  "generated_at_utc": "2026-12-07T23:01:51+00:00",
+  "paid_service_used": false,
+  "percent": 75.0,
+  "publish_authorized": false,
+  "readonly": true,
+  "schema": "FREE_TOOL_FALLBACK_CHAINS_V1",
+  "truth": "A hop is WIRED only when its adapter file exists in this repo. A hop is AVAILABLE only when wired AND its environment is present. Nothing is claimed live because a provider is free or because it was named in a plan. FAILOVER TEST = resolving each chain offline to a live hop plus at least one real backup adapter; no provider is called, so this proves structure, not remote uptime."
+}

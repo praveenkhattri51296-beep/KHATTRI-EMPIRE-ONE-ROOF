@@ -161,6 +161,24 @@ def build() -> dict:
                            or ("no state file" if not state else "present")),
         })
     passed = sum(1 for row in rows if row["status"] == "LIVE")
+    # Free-tool fallback chains ride along, so one heartbeat answers both
+    # "are the lanes running" and "which free providers are live/backup".
+    chains = {}
+    chains_path = ROOT / "state" / "free-tool-fallback-chains.json"
+    if chains_path.is_file():
+        try:
+            loaded = json.loads(chains_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                chains = {
+                    row["chain"]: {
+                        "live": row.get("live"),
+                        "backup": row.get("backup") or [],
+                        "status": row.get("status"),
+                    }
+                    for row in loaded.get("chains", []) if isinstance(row, dict)
+                }
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            chains = {}
     doc = {
         "schema": "WORKFLOW_HEARTBEAT_V1",
         "generated_at_utc": _utc_now().isoformat(timespec="seconds"),
@@ -177,6 +195,9 @@ def build() -> dict:
         "owner_render_click_required": not _load("state/one-roof-live.json").get(
             "container_image_packaged", False),
         "lanes": rows,
+        "free_tool_chains": chains,
+        "free_tool_chains_proven": sum(1 for c in chains.values() if c.get("status") == "PROVEN"),
+        "free_tool_chains_total": len(chains),
     }
     return doc
 
@@ -197,6 +218,19 @@ def render(doc: dict) -> str:
     for row in doc["lanes"]:
         age = "no timestamp" if row["age_hours"] is None else f"{row['age_hours']}h old"
         lines.append(f"| {row['lane']} | **{row['status']}** | {row['state_hint']} · {age} |")
+    if doc.get("free_tool_chains"):
+        lines += [
+            "",
+            f"## Free-tool fallback chains — {doc['free_tool_chains_proven']}/"
+            f"{doc['free_tool_chains_total']} proven",
+            "",
+            "| Chain | Live | Backup | Status |",
+            "|---|---|---|---|",
+        ]
+        for name, chain in sorted(doc["free_tool_chains"].items()):
+            backup = ", ".join(chain.get("backup") or []) or "—"
+            lines.append(f"| {name} | `{chain.get('live')}` | {backup} | "
+                         f"**{chain.get('status')}** |")
     lines += [
         "",
         "Owner click still pending for the cloud image: "

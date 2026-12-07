@@ -45,6 +45,7 @@ jobs:
       - name: Refresh the owner brief and the honest lane heartbeat
         run: |
           set -euo pipefail
+          python3 scripts/free_tool_fallback_chains.py --json
           python3 scripts/workflow_heartbeat.py --json
           python3 scripts/resume_brief.py --json
           python3 scripts/full_inventory.py --json
@@ -107,7 +108,8 @@ jobs:
           if git diff --quiet -- state/one-roof-live.json docs/ONE-ROOF-LIVE.md \
                state/production-readiness.json docs/SCOREBOARD.md \
                state/backend-audit-receipt.json OWNER-BRIEF.md \
-               state/workflow-heartbeat.json docs/WORKFLOW-HEARTBEAT.md 2>/dev/null; then
+               state/workflow-heartbeat.json docs/WORKFLOW-HEARTBEAT.md \
+               state/free-tool-fallback-chains.json docs/FREE-TOOL-CHAINS.md 2>/dev/null; then
             echo "no change in tracked state; nothing to commit"
             exit 0
           fi
@@ -117,4 +119,5 @@ jobs:
             --files "state/one-roof-live.json" "docs/ONE-ROOF-LIVE.md" \
               "state/production-readiness.json" "docs/SCOREBOARD.md" \
               "state/backend-audit-receipt.json" "OWNER-BRIEF.md" \
-              "state/workflow-heartbeat.json" "docs/WORKFLOW-HEARTBEAT.md"
+              "state/workflow-heartbeat.json" "docs/WORKFLOW-HEARTBEAT.md" \
+              "state/free-tool-fallback-chains.json" "docs/FREE-TOOL-CHAINS.md"

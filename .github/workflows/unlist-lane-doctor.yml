@@ -1,7 +1,11 @@
 name: Unlist lane secret presence check (read-only)
 
-# Read-only diagnostic: reports ONLY whether each required secret is set
-# (boolean presence). It never prints, hashes, or transmits secret values.
+# Read-only diagnostic for the owner-confirmed unlist lane.
+# `presence` reports ONLY whether each required secret is set (booleans).
+# `diagnose` runs the executor's read-only stages (OAuth refresh, channel
+# resolution, videos.list read-back) and prints ONLY the fail-closed reason
+# code from UnlistRefused. It never prints, hashes, or transmits a secret
+# value, and it never calls videos.update — zero writes, zero publishing.
 on:
   workflow_dispatch:
 
@@ -28,3 +32,67 @@ jobs:
             echo "one or more required secrets are missing"
             exit 1
           fi
+
+  diagnose:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+      YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+      YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Report read-only stage outcomes by reason code only
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, sys
+
+          sys.path.insert(0, 'scripts')
+          import youtube_unlist_executor as ex
+
+          out = []
+
+          def stage(name, fn):
+              try:
+                  out.append({"stage": name, "result": fn()})
+              except ex.UnlistRefused as exc:
+                  out.append({"stage": name, "reason": str(exc)})
+              except Exception as exc:  # noqa: BLE001 - never leak values
+                  out.append({"stage": name, "reason": "unexpected_" + type(exc).__name__})
+
+          token = {}
+
+          def refresh():
+              token["value"] = ex._refresh_access_token(
+                  os.environ.get("YT_CREDENTIALS", ""), os.environ.get("YT_TOKENS_MAIN", ""))
+              return "token_refreshed"
+
+          stage("token_refresh", refresh)
+          if "value" in token:
+              api = ex.YouTubeDataApi(token["value"])
+              stage("channel_handle", lambda: "resolved" if api.channel_id_for_handle() else "unresolved")
+              for vid in sorted(ex.TARGET_VIDEO_IDS):
+                  def read(vid=vid):
+                      snap = api.get_video(vid)
+                      return {"privacy": snap.privacy_status}
+                  stage("videos_list:" + vid, read)
+
+          expected_shape = "valid" if ex.CHANNEL_ID_RE.fullmatch(
+              os.environ.get("EXPECTED_CHANNEL_ID", "")) else "invalid"
+          out.append({"stage": "expected_channel_id_shape", "result": expected_shape})
+          print(json.dumps(out, indent=2, sort_keys=True))
+          failing = [row for row in out if "reason" in row]
+          if failing:
+              print("read-only diagnosis: one or more stages refused", file=sys.stderr)
+              sys.exit(1)
+          PY

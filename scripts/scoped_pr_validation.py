@@ -44,7 +44,7 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = __N__
+BOOTSTRAP_PR = 411
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
 BOOTSTRAP_BASE = 'b24c2c211b7bef467262b32759f8144edf720341'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {

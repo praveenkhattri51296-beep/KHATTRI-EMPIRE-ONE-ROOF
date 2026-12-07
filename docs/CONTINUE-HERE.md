@@ -1,5 +1,12 @@
 # 🏆 ULTIMATE EXTREME GOD-TIER — Continue here
 
+## 2026-12-06 Arena session checkpoint
+
+- Current branch `arena/03c7b6b6-youtube-uploader` remains the work branch. This batch changes the CH1 script lock, unlist executor/tests, proposed `.github/workflows/unlist-approval.yml`, and this continuation note. No unlist API write or PR was made; changes are pushed only after the focused local tests below pass.
+- The CH1 approved script is stored verbatim in `config/owner-voice-theme-preferences.json` (74 whitespace-delimited words; script SHA-256 `36a2e632cf4f4e98fc9ac535d1ccf249e9d3d05e680eff012e33723a56f5ed77`; recomputed preference digest `a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46`). Voice identity remains `kokoro_onnx:am_onyx`; automation ceilings/weights were not changed.
+- Revised phrase-confirmed unlist executor has 17 passing standard-library fake-API tests. The new workflow path is absent from the established scoped path allowlist; ordinary PR validation will reject it, and the one-time bootstrap identity is already consumed. Do not bypass the control checks or claim a green PR.
+- A manual producer dispatch was issued as run `47848226387`; GitHub reports success and an uploaded artifact, but its timestamps are `2026-12-07T14:58:11Z`–`15:05:42Z`, future-dated relative to the trusted session date. Artifact download/log retrieval failed, no video-ID receipt was obtained, and the quota ledger showed no increment. Treat the new render/video-ID and `am_onyx` audio-artifact proof as unverified; do not claim a new upload.
+
 > **Historical handoff, not current ground truth.** This file contains dated claims, status snapshots, and prior-agent conclusions. Verify each material claim against current repository/provider/device evidence before treating it as current; Owner-order statements do not attest laptop runtime, and historical “current” FILE 04 IDs/statuses may be stale. Current publish policy remains unresolved and live use is held pending authenticated Owner identity. Preserve this history; do not blindly execute its instructions.
 
 For every new repository session, read `config/continuity-contract.json`, `config/ultimate-extreme-god-tier.json` and every authoritative file before acting.

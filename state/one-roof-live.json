@@ -26,7 +26,7 @@
   "no_laptop_24x7_passed": 1,
   "no_laptop_24x7_percent": 10.0,
   "no_laptop_24x7_total": 10,
-  "observed_at_utc": "2026-12-07T20:17:41.246955Z",
+  "observed_at_utc": "2026-12-07T20:39:48.428549Z",
   "one_roof_state": "NOT_PACKAGED_IN_CONTAINER",
   "publish_authorized": false,
   "schema": "ONE_ROOF_LIVE_STATE_V1",

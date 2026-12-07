@@ -1,6 +1,16 @@
 {
-  "blockers": [],
-  "build_failed_checks": [],
+  "blockers": [
+    "independent live CH1 owner control is unverified; a local receipt gate is an owner assertion",
+    "CH1 customization activation is not authorized or proven; read-only evidence grants no write access",
+    "Toonbaazi needs final render, rights, lip-sync/QC and owner approval",
+    "real owner-data restore proof is unavailable",
+    "unsafe Drive bridge was recoverably trashed; whether any bundled credential was ever activated remains unverified"
+  ],
+  "build_failed_checks": [
+    "finance_trading_protected",
+    "safe_mutation_boundaries",
+    "six_hour_backend_audit"
+  ],
   "cloud": {
     "checkpoints": {},
     "container_live": true,
@@ -17,12 +27,12 @@
       "live_cloud_host_heartbeat_attested",
       "telegram_gates_and_notifiers_wired"
     ],
-    "observed_at_utc": "2026-12-07T20:17:41.246955Z",
+    "observed_at_utc": "2026-12-07T20:39:48.428549Z",
     "passed": 1,
     "state": "NOT_PACKAGED_IN_CONTAINER",
     "total": 10
   },
-  "generated_at_utc": "2026-12-07T20:17:42+00:00",
+  "generated_at_utc": "2026-12-07T20:39:49+00:00",
   "lanes": [
     {
       "evidence": "approved=22 pending=0 rejected=0",
@@ -86,16 +96,30 @@
     "live_24x7": "Is the cloud system running the right image and able to work without a laptop?",
     "mission": "Is the business goal actually achieved (published, released, paid)?"
   },
-  "mission_breakdown": {},
+  "mission_breakdown": {
+    "backend": {
+      "earned": 0,
+      "possible": 10
+    },
+    "ch1": {
+      "earned": 14,
+      "possible": 30
+    },
+    "recovery": {
+      "earned": 3,
+      "possible": 10
+    },
+    "toonbaazi": {
+      "earned": 18,
+      "possible": 50
+    }
+  },
   "numbers": {
-    "build_percent": 56,
+    "build_percent": 83,
     "live_24x7_percent": 10.0,
     "mission_percent": 35
   },
-  "numbers_stale_from": {
-    "build_percent": "2026-12-07T20:02:44+00:00",
-    "mission_percent": "2026-12-07T20:02:44+00:00"
-  },
+  "numbers_stale_from": {},
   "publish_authorized": false,
   "schema": "PRODUCTION_SCOREBOARD_V1",
   "title": "KHATTRI EMPIRE \u2014 production scoreboard",

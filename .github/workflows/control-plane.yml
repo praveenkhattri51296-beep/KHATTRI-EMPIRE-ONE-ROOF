@@ -1532,12 +1532,18 @@ jobs:
           fi
           exit "$rc"
       - name: Scan scoped test log offline without publication
+        id: scoped_test_log_scan
         if: ${{ always() && steps.scoped_checkout_authorization.outcome == 'success' && steps.scoped_scanner_install.outcome == 'success' }}
         env:
           SCANNER_DIR: ${{ runner.temp }}/ci-secret-scanner
+          SCOPED_TEST_STEP_OUTCOME: ${{ steps.scoped_tests.outcome }}
         run: |
-          python3 -I - <<'PYSCAN' > /dev/null 2>&1
-          import os, sys
+          set -euo pipefail
+          summary_file="${RUNNER_TEMP}/scoped-test-summary.log"
+          test ! -e "$summary_file" && test ! -L "$summary_file"
+          set +e
+          python3 -I - <<'PYSCAN' > "$summary_file" 2>&1
+          import os, re, sys
           from pathlib import Path
           from importlib.metadata import version
           sys.path.insert(0, os.environ['SCANNER_DIR'])
@@ -1568,7 +1574,28 @@ jobs:
                          for c in _process_line_based_plugins([(1, fixture)], 'control.txt'))
               lines = log.read_text(encoding='utf-8').splitlines()
               assert not list(_process_line_based_plugins(list(enumerate(lines, 1)), 'scoped-pr-tests.log'))
+          if os.environ.get('SCOPED_TEST_STEP_OUTCOME') == 'failure':
+              ran = next((line for line in reversed(lines)
+                          if re.fullmatch(r'Ran [0-9]+ tests? in [0-9.]+s', line)), 'unittest summary unavailable')
+              failed = next((line for line in reversed(lines)
+                             if re.fullmatch(r'FAILED(?: \([A-Za-z0-9_=, ]{1,120}\))?', line)), 'failure counts unavailable')
+              cases = []
+              for line in lines:
+                  match = re.fullmatch(r'(?:FAIL|ERROR): (test_[A-Za-z0-9_]+(?: \([A-Za-z0-9_. ]{1,100}\))?)', line)
+                  if match and match.group(1) not in cases:
+                      cases.append(match.group(1))
+              print('Sanitized scoped-test summary; full log passed offline secret scan.')
+              print(ran)
+              print(failed)
+              for case in cases[:20]:
+                  print('case: ' + case)
+              if len(cases) > 20:
+                  print(f'additional failed cases omitted: {len(cases) - 20}')
           PYSCAN
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+          cat "$summary_file"
 
   scoped_final:
     name: scoped-final

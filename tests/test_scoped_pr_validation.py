@@ -574,6 +574,10 @@ class ScopedMetadataTests(unittest.TestCase):
         self.assertIn('needs: [scoped_pr]', final_job)
         self.assertIn('needs.scoped_pr.result', final_job)
         self.assertNotIn('upload-artifact', workflow.lower())
+        self.assertIn("SCOPED_TEST_STEP_OUTCOME: ${{ steps.scoped_tests.outcome }}", scoped_job)
+        self.assertIn("if os.environ.get('SCOPED_TEST_STEP_OUTCOME') == 'failure':", scoped_job)
+        self.assertIn('Sanitized scoped-test summary; full log passed offline secret scan.', scoped_job)
+        self.assertNotIn('traceback.format_exc', scoped_job)
         embedded = scoped_job.split('          # BEGIN EMBEDDED SCOPED VERIFIER\n', 1)[1]
         embedded = embedded.split('          # This inline copy is validated', 1)[0]
         decoded = '\n'.join(line[10:] for line in embedded.splitlines()).rstrip()

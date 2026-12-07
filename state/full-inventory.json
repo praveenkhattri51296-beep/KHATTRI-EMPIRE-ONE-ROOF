@@ -1988,13 +1988,17 @@
     },
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
-      "executed_by": [],
+      "executed_by": [
+        "one-roof-live-snapshot.yml"
+      ],
       "executed_indirectly": false,
       "imported_by": [],
       "module": "full_inventory.py",
       "purpose": "Full inventory: every module, every workflow, and an honest status per row.",
-      "scheduled_by": [],
-      "status": "BUILT-IDLE",
+      "scheduled_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "status": "LIVE",
       "tests": [
         "test_full_inventory.py"
       ]
@@ -2880,6 +2884,23 @@
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
       "executed_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "resume_brief.py",
+      "purpose": "One page the owner and every new agent reads first.",
+      "scheduled_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_resume_brief_and_heartbeat.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
         "control-plane.yml"
       ],
       "executed_indirectly": false,
@@ -3634,6 +3655,23 @@
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
       "executed_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "workflow_heartbeat.py",
+      "purpose": "How much of the empire really runs without the owner, measured honestly.",
+      "scheduled_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_resume_brief_and_heartbeat.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
         "unlist-approval.yml"
       ],
       "executed_indirectly": false,
@@ -3651,10 +3689,10 @@
   "schema": "FULL_INVENTORY_V1",
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
-    "built_idle": 68,
+    "built_idle": 67,
     "designed": 5,
-    "live": 145,
-    "modules": 218,
+    "live": 148,
+    "modules": 220,
     "workflows": 23
   },
   "workflows": {

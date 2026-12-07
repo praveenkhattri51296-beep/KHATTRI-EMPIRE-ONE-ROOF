@@ -2,6 +2,39 @@
 
 The sole V1 target rule reference is the [V1 Master](https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit). Before rules-dependent work, match the exact non-trashed Drive object, parent, `text/plain` export size and SHA-256 in `config/operator-command-contract.json`. The prior FILE-04 .docx and shorter same-title Doc are preserved, never fallbacks; if the pin is unavailable or different, defer only dependent work. `AGENTS.md` and `CLAUDE.md` are repo guidance, not a second rulebook. GitHub `main` is the code source. The Master sets the target; a verified signed scope and executable gates govern live actions.
 
+## START HERE — the 60-second recall (owner has no patience for re-derivation)
+
+Read these four, in this order, before doing anything. They are generated, so
+they cannot drift:
+
+1. `OWNER-BRIEF.md` — the numbers, what is blocked, who unblocks it, last 6 commits.
+2. `docs/WORKFLOW-HEARTBEAT.md` — which lanes really run without the owner, and how fresh.
+3. `docs/FULL-INVENTORY.md` — every module with LIVE / BUILT-IDLE / DESIGNED and proof.
+4. `docs/VIDEO-LEDGER.md` — what was actually published, and why it looked thin.
+
+Regenerate all four with:
+
+```bash
+python3 scripts/resume_brief.py --json
+python3 scripts/workflow_heartbeat.py --json
+python3 scripts/full_inventory.py --json
+```
+
+Hard rules that came from owner corrections, not from policy text:
+
+- **Answer short, in Hinglish, with emoji.** The owner rejected long table-heavy replies as unreadable.
+- **One headline number**, and if two numbers differ, say in one line *why* they differ. Never leave the owner comparing percentages.
+- **Never claim a percentage without a generated artifact behind it.** No hand-written scores, ever.
+- **Published ≠ good.** Report pipeline success and quality failure as two separate facts.
+- **Owner is the owner, not an operator.** Zero manual routine work. Only genuine owner-only clicks get asked for, and they are listed in `OWNER-BRIEF.md`.
+- **No card, no paid service, no paid CI retry.** Free tier only.
+- **Trading and finance stay locked.** `live_access:false`, always.
+- **Publishing needs a gate, not a flag flip.** A green check is not a receipt.
+
+Numbers as of the last generation: built **100%**, mission **45%**, running
+lanes **~92%**, cloud image **10%** (one owner deploy click away). These are
+outputs of the generators above — re-run them rather than trusting this line.
+
 ## Cross-agent continuity — resume, do not restart
 Read `docs/PR218-RELEASE-GATE-CHECKLIST.md` section “Single current-state ledger” first on every run. Before proposing another installation, bridge, key, runner, owner prompt or repeated repair, read the current entry in `docs/CONTINUE-HERE.md`, `docs/PR218-RELEASE-GATE-CHECKLIST.md` and `docs/BRIDGE-KIT-CHAIN-CONTINUITY.md`. Inspect the dirty working tree as well as Git history: session changes may be saved but not committed. Preserve unfinished work; never reset it just because hosted PR checks describe a different candidate.
 

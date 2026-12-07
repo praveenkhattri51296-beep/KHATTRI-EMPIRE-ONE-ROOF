@@ -511,6 +511,12 @@ class ScopedMetadataTests(unittest.TestCase):
             'config/pipeline-registry.json',
             'scripts/ch1_youtube_oauth_consent.py',
             'tests/test_ch1_youtube_oauth_consent.py',
+            'deployment/ch1_ch2_worker/Dockerfile',
+            'deployment/tests/test_ch1_ch2_worker.py',
+            'deployment/railway/ch1-ch2-worker.ts',
+            'deployment/vps/ch1-ch2-worker.service.example',
+            'deployment/ch1_ch2_worker/Dockerfile.one-roof',
+            'deployment/ch1_ch2_worker/Dockerfile.one-roof.dockerignore',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

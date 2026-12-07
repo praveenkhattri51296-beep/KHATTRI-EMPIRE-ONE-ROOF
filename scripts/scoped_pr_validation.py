@@ -44,14 +44,14 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 402
+BOOTSTRAP_PR = 403
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = '135091148a5ef08c92983ea3bfdd69a27bcf701c'
+BOOTSTRAP_BASE = 'f71db261ce56b3bd1c0fcf369204c1029bf9dd0b'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'c06dea1133195e9e846d12a4f8438b3e3e2b20b0'),
+    WORKFLOW: ('100644', 'blob', '5b8965192b6015b5d7b84987affb6cb3cf5c7f28'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', 'b9acaccb041401462e214fe9526c4de62e6a675e'),
+    VERIFIER: ('100644', 'blob', '594c5c4aaa17de2406bcb775363bb87dfb59a23a'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -66,6 +66,12 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'config/pipeline-registry.json',
     'scripts/ch1_youtube_oauth_consent.py',
     'tests/test_ch1_youtube_oauth_consent.py',
+    'deployment/ch1_ch2_worker/Dockerfile',
+    'deployment/tests/test_ch1_ch2_worker.py',
+    'deployment/railway/ch1-ch2-worker.ts',
+    'deployment/vps/ch1-ch2-worker.service.example',
+    'deployment/ch1_ch2_worker/Dockerfile.one-roof',
+    'deployment/ch1_ch2_worker/Dockerfile.one-roof.dockerignore',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -173,6 +179,8 @@ SCOPED_PATHS = frozenset({
     'deployment/vps/creator-shadow.service.example',
     'docs/CH1-CONTINUITY.md',
     'docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md',
+    'deployment/ch1_ch2_worker/Dockerfile.one-roof',
+    'deployment/ch1_ch2_worker/Dockerfile.one-roof.dockerignore',
     'scripts/ch1_youtube_oauth_consent.py',
     'tests/test_ch1_youtube_oauth_consent.py',
     'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',

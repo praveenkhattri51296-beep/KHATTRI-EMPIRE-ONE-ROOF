@@ -74,3 +74,58 @@ def test_side_by_side_preview_is_a_nonproduction_design_artifact(tmp_path: Path)
     with Image.open(output) as image:
         assert image.size == (preview.W, preview.H)
         assert image.format == "PNG"
+
+
+
+CH1_LOCKED_TEXT = (
+    "Pattern: You say no; someone asks for reasons; soon, you are defending a decision you "
+    "already made. Example: You say, 'I cannot take that on.' They ask why, and you offer your "
+    "calendar, workload, even an apology. Notice how your boundary becomes a debate. Rule: State "
+    "your limit once, then name the next action you control. Your explanation is not the "
+    "boundary; your follow-through is. Next: When an apology quietly changes the subject. "
+    "#darkpsychology"
+)
+
+
+def test_ch1_verbatim_owner_script_is_locked_and_hash_bound() -> None:
+    """Item 2b proof: the verbatim 74-word draft is locked, hash-bound and digest-bound."""
+    import hashlib
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    from scripts import owner_voice_theme_heal as heal
+
+    lock = _lock()
+    voice = lock["channels"]["CH1"]["voice"]
+    assert voice["owner_approved_voice_id"] == "kokoro_onnx:am_onyx"
+    script = voice["approved_script_lock"]
+    assert script["schema"] == "OWNER_APPROVED_CH1_VOICE_SCRIPT_V1"
+    assert script["approval_state"] == "OWNER_APPROVED"
+    assert script["text"] == CH1_LOCKED_TEXT
+    assert script["word_count"] == len(script["text"].split()) == 74
+
+    signature = script["signature"]
+    assert signature["voice_id"] == "kokoro_onnx:am_onyx"
+    assert signature["script_sha256"] == hashlib.sha256(script["text"].encode()).hexdigest()
+    assert signature["delivery"] == "calm-heavy zero-hype"
+    assert signature["point_of_view"] == "second person"
+    assert signature["pace_words_per_30_seconds"] == 75
+    assert signature["hashtags"] == ["#darkpsychology"]
+    assert signature["caption_duration_seconds"] == {"minimum": 30, "maximum": 35}
+    assert "no fearbait" in signature["content_constraints"]
+
+    # Structure required by the owner order.
+    for marker in ("Pattern:", "Example:", "Rule:", "Next:"):
+        assert marker in script["text"], marker
+    assert "Your explanation is not the boundary; your follow-through is." in script["text"]
+
+    # The recorded approval digest must still match the lock it approves.
+    assert lock["owner_approval"]["approval_digest"] == heal.preference_digest(lock) == (
+        "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46"
+    )
+
+
+def test_locked_ch1_text_still_fails_the_fearbait_screen() -> None:
+    lowered = CH1_LOCKED_TEXT.lower()
+    for fearbait in ("you will die", "danger", "kill", "destroy", "secret they hide"):
+        assert fearbait not in lowered, fearbait

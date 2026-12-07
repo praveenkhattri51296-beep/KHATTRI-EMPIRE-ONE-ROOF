@@ -6,7 +6,7 @@
     "approved": true,
     "approved_by": "owner-confirmation-in-session",
     "approved_at_utc": "2026-12-06T00:00:00Z",
-    "approval_digest": "0b574757c746b7f5010870823babdda316722a0a28f7693f08a3c459dc32fd12",
+    "approval_digest": "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46",
     "scope": "Owner-approved CH1 and CH3 voice identities plus channel-scoped bounded auto-heal/publish eligibility; Instagram remains pending and excluded.",
     "approved_channels": [
       "CH1",
@@ -41,7 +41,33 @@
         ],
         "current_provider_drift": [
           "Owner approved exact provider ID kokoro_onnx:am_onyx. Locked production must fail closed on any provider mismatch; alternate Edge-TTS voices are not permitted for this channel."
-        ]
+        ],
+        "approved_script_lock": {
+          "schema": "OWNER_APPROVED_CH1_VOICE_SCRIPT_V1",
+          "approval_state": "OWNER_APPROVED",
+          "text": "Pattern: You say no; someone asks for reasons; soon, you are defending a decision you already made. Example: You say, 'I cannot take that on.' They ask why, and you offer your calendar, workload, even an apology. Notice how your boundary becomes a debate. Rule: State your limit once, then name the next action you control. Your explanation is not the boundary; your follow-through is. Next: When an apology quietly changes the subject. #darkpsychology",
+          "word_count": 74,
+          "signature": {
+            "voice_id": "kokoro_onnx:am_onyx",
+            "pace_words_per_30_seconds": 75,
+            "delivery": "calm-heavy zero-hype",
+            "template": "Pattern→Example→Rule→1-line punch→Next:",
+            "point_of_view": "second person",
+            "content_constraints": [
+              "no fearbait",
+              "no diagnosis"
+            ],
+            "hashtags": [
+              "#darkpsychology"
+            ],
+            "caption_duration_seconds": {
+              "minimum": 30,
+              "maximum": 35
+            },
+            "script_sha256": "36a2e632cf4f4e98fc9ac535d1ccf249e9d3d05e680eff012e33723a56f5ed77",
+            "approval_basis": "owner-final-authority-in-session"
+          }
+        }
       },
       "visual_signature": {
         "palette": [

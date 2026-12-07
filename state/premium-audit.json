@@ -335,7 +335,52 @@
    "graded_at_utc": "2026-12-07T15:05:33.501374+00:00",
    "subject": "social-proof-short-2",
    "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T15:30:02.039677+00:00",
+   "subject": "door-in-the-face-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T15:31:16.620355+00:00",
+   "subject": "door-in-the-face-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T15:38:03.256757+00:00",
+   "subject": "door-in-the-face-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T15:39:15.545687+00:00",
+   "subject": "door-in-the-face-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T15:40:31.043035+00:00",
+   "subject": "door-in-the-face-short-2",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-07T15:05:33.501539+00:00"
+ "updated_at_utc": "2026-12-07T15:40:31.043229+00:00"
 }

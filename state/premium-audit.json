@@ -308,7 +308,34 @@
    "failed_criteria": [
     "snappy_hook_present"
    ]
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T15:03:19.890636+00:00",
+   "subject": "social-proof-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T15:04:23.900406+00:00",
+   "subject": "social-proof-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T15:05:33.501374+00:00",
+   "subject": "social-proof-short-2",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-07T14:16:41.781152+00:00"
+ "updated_at_utc": "2026-12-07T15:05:33.501539+00:00"
 }

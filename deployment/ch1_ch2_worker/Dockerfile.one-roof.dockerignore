@@ -147,3 +147,4 @@
 !scripts/ch1_telegram_publish_gate.py
 !scripts/ch2_telegram_clip_gate.py
 !scripts/ch2_telegram_publish_gate.py
+!render.yaml

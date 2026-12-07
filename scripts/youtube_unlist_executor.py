@@ -65,10 +65,18 @@ def dry_run_plan(video_id: str) -> dict[str, Any]:
         "channel_handle": CHANNEL_HANDLE,
         "video_id": video_id,
         "transition": "public -> unlisted",
+        "required_confirm_phrase": expected_confirm_phrase(video_id),
         "telegram_sha256_owner_tap_required": True,
         "network_calls": 0,
         "writes": False,
     }
+
+
+def expected_confirm_phrase(video_id: str) -> str:
+    """The exact human confirm phrase that must accompany --execute."""
+    if video_id not in TARGET_VIDEO_IDS or VIDEO_ID_RE.fullmatch(video_id) is None:
+        raise UnlistRefused("video_not_allowlisted")
+    return "UNLIST-CONFIRM-" + video_id
 
 
 def _request_digest(video_id: str, channel_id: str, title: str, etag: str) -> str:
@@ -319,9 +327,13 @@ class TelegramOwnerApproval:
 
 
 def execute_unlist(video_id: str, api: Any, approval: Any, *, expected_channel_id: str,
-                   timeout: int = 300) -> dict[str, Any]:
+                   timeout: int = 300, confirm_phrase: str | None = None) -> dict[str, Any]:
     if video_id not in TARGET_VIDEO_IDS or VIDEO_ID_RE.fullmatch(video_id) is None:
         raise UnlistRefused("video_not_allowlisted")
+    # Phrase gate first: a wrong/absent phrase aborts before any network call,
+    # before any owner ping, and before any write.
+    if not isinstance(confirm_phrase, str) or confirm_phrase != expected_confirm_phrase(video_id):
+        raise UnlistRefused("confirm_phrase_mismatch")
     if not isinstance(expected_channel_id, str) or not CHANNEL_ID_RE.fullmatch(expected_channel_id):
         raise UnlistRefused("expected_channel_id_invalid")
     if type(timeout) is not int or not 1 <= timeout <= MAX_TIMEOUT_SECONDS:
@@ -334,13 +346,15 @@ def execute_unlist(video_id: str, api: Any, approval: Any, *, expected_channel_i
         raise UnlistRefused("video_owned_by_different_channel")
     if snapshot.privacy_status == "unlisted":
         return {"ok": True, "status": "already_unlisted", "video_id": video_id,
-                "channel_id": expected_channel_id, "writes": 0}
+                "channel_id": expected_channel_id,
+                "privacy_before": "unlisted", "privacy_after": "unlisted", "writes": 0}
     if snapshot.privacy_status != "public":
         raise UnlistRefused("video_not_public")
     digest = _request_digest(video_id, expected_channel_id, snapshot.title, snapshot.etag)
     if not approval.approve(snapshot, expected_channel_id, digest, timeout=timeout):
         return {"ok": False, "status": "owner_approval_not_received", "video_id": video_id,
-                "request_sha256": digest, "writes": 0}
+                "request_sha256": digest, "privacy_before": snapshot.privacy_status,
+                "privacy_after": snapshot.privacy_status, "writes": 0}
     current = api.get_video(video_id)
     if (current.channel_id != snapshot.channel_id or current.privacy_status != snapshot.privacy_status
             or current.etag != snapshot.etag or current.title != snapshot.title):
@@ -358,6 +372,8 @@ def execute_unlist(video_id: str, api: Any, approval: Any, *, expected_channel_i
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fail-closed YouTube unlist executor")
     parser.add_argument("video_id", choices=sorted(TARGET_VIDEO_IDS))
+    parser.add_argument("--confirm", default="",
+                        help="exact phrase UNLIST-CONFIRM-<videoId>; required with --execute")
     parser.add_argument("--execute", action="store_true",
                         help="request a SHA-bound Telegram owner tap, then unlist this one video")
     parser.add_argument("--approval-timeout", type=int, default=300)
@@ -368,6 +384,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if not 1 <= args.approval_timeout <= MAX_TIMEOUT_SECONDS:
             raise UnlistRefused("approval_timeout_invalid")
+        # Phrase gate before any environment read, credential refresh or
+        # network call, so a wrong/absent phrase cannot reach the provider.
+        if args.confirm != expected_confirm_phrase(args.video_id):
+            raise UnlistRefused("confirm_phrase_mismatch")
         expected_channel_id = os.environ.get("EXPECTED_CHANNEL_ID", "")
         access_token = _refresh_access_token(
             os.environ.get("UNLIST_YT_CREDENTIALS", ""), os.environ.get("UNLIST_YT_TOKENS", ""),
@@ -379,7 +399,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         result = execute_unlist(args.video_id, api, approval,
                                 expected_channel_id=expected_channel_id,
-                                timeout=args.approval_timeout)
+                                timeout=args.approval_timeout,
+                                confirm_phrase=args.confirm)
     except UnlistRefused as exc:
         print(json.dumps({"ok": False, "reason": str(exc)}, sort_keys=True), file=sys.stderr)
         return 2

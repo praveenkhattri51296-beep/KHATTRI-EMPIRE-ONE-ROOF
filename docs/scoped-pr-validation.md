@@ -67,6 +67,14 @@ catalog entries are bounded, regular-file, non-excluded paths, bound to the
 catalog blob hash, required to match the base tree, and excluded from eligible
 PR changes.
 
+The follow-up that brings the unlist lane itself onto the scoped surface is
+pinned to PR #398, branch `arena/3c89366c-youtube-uploader`, and exact base
+`61deada47ebde6166c7b7ac75f6e90927e59ad22`. It adds exactly one new allowlisted
+path, `.github/workflows/unlist-approval.yml`, and re-pins the five base control
+blobs to that commit. The lane is manual-only, main-only, limited to the two
+pre-authorized video IDs, and writes nothing except the before/after receipt and
+the `state/youtube-unlist-receipts/` record committed by `git_persist_state.py`.
+
 The follow-up for the separately owner-authorized YouTube unlist executor is
 pinned to PR #394, branch `arena/03c7b6b6-youtube-uploader`, and exact base
 `d8f8c05ca380c37e9f2dcf870cfdd0dead0f753a`. It adds only

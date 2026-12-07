@@ -348,9 +348,9 @@ jobs:
           })
           # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
           # Only this pull_request identity may add these paths and update scoped controls.
-          BOOTSTRAP_PR = 394
-          BOOTSTRAP_BRANCH = 'arena/03c7b6b6-youtube-uploader'
-          BOOTSTRAP_BASE = 'd8f8c05ca380c37e9f2dcf870cfdd0dead0f753a'
+          BOOTSTRAP_PR = 398
+          BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
+          BOOTSTRAP_BASE = '61deada47ebde6166c7b7ac75f6e90927e59ad22'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
               WORKFLOW: ('100644', 'blob', '24d1789921802fca9e66889bf2e7b7fc0cdbf215'),
               ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
@@ -365,6 +365,8 @@ jobs:
               'tests/test_scoped_pr_validation.py',
               'scripts/youtube_unlist_executor.py',
               'tests/test_youtube_unlist_executor.py',
+              '.github/workflows/unlist-approval.yml',
+              'config/pipeline-registry.json',
           })
           SHA = re.compile(r'[0-9a-f]{40}\Z')
           BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -394,6 +396,8 @@ jobs:
               '.github/workflows/control-plane.yml',
               '.github/workflows/envcheck.yml',
               '.github/workflows/upload.yml',
+              '.github/workflows/unlist-approval.yml',
+              'config/pipeline-registry.json',
               '.gitignore',
               'README.md',
               'autopilot/__init__.py',
@@ -1811,6 +1815,8 @@ jobs:
               '.github/workflows/non-ch1-channel-kit-operations.yml',
               '.github/workflows/one-roof-cloud-keepalive.yml',
               '.github/workflows/upload.yml',
+              '.github/workflows/unlist-approval.yml',
+              'config/pipeline-registry.json',
               '.gitignore',
               'AGENTS.md',
               'CLAUDE.md',

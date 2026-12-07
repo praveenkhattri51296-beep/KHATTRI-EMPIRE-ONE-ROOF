@@ -62,6 +62,7 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/youtube_unlist_executor.py',
     'tests/test_youtube_unlist_executor.py',
     '.github/workflows/unlist-approval.yml',
+    'config/pipeline-registry.json',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -92,6 +93,7 @@ SCOPED_PATHS = frozenset({
     '.github/workflows/envcheck.yml',
     '.github/workflows/upload.yml',
     '.github/workflows/unlist-approval.yml',
+    'config/pipeline-registry.json',
     '.gitignore',
     'README.md',
     'autopilot/__init__.py',

@@ -42,17 +42,16 @@ CONTROL_PATHS = frozenset({
     SCANNER_REQUIREMENTS,
     TEST_SUPPORT_CATALOG,
 })
-# Single-use reviewed bootstrap for the 23 scoped paths from merged PR #391.
-# Only this exact pull_request identity may update the scoped controls; its
-# five-file change ceiling and these pinned base control blobs are deliberate.
-BOOTSTRAP_PR = 392
+# Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
+# Only this pull_request identity may add these paths and update scoped controls.
+BOOTSTRAP_PR = 394
 BOOTSTRAP_BRANCH = 'arena/03c7b6b6-youtube-uploader'
-BOOTSTRAP_BASE = '9a701048c54191ba0023f205b01b9c8f06b5a29b'
+BOOTSTRAP_BASE = 'd8f8c05ca380c37e9f2dcf870cfdd0dead0f753a'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'bfb3ddfec9fbea658f745c81c5914259b83f192b'),
+    WORKFLOW: ('100644', 'blob', '24d1789921802fca9e66889bf2e7b7fc0cdbf215'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', 'c6343a1af9ed76f6fe3cedec5b81149a0dfe7a37'),
+    VERIFIER: ('100644', 'blob', 'c4a2e43b5dc2feffedc89354193d807529ae6758'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -60,7 +59,8 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     VERIFIER,
     'docs/scoped-pr-validation.md',
     'tests/test_scoped_pr_validation.py',
-    TEST_SUPPORT_CATALOG,
+    'scripts/youtube_unlist_executor.py',
+    'tests/test_youtube_unlist_executor.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -245,6 +245,7 @@ SCOPED_PATHS = frozenset({
     'scripts/unattended_safety_gate.py',
     'scripts/validate_project.py',
     'scripts/vault_control.py',
+    'scripts/youtube_unlist_executor.py',
     'tests/test_ch1_continuity.py',
     'tests/test_ch1_daily_autopilot.py',
     'tests/test_ch1_launch_schedule_gate.py',
@@ -304,6 +305,7 @@ SCOPED_PATHS = frozenset({
     'tests/test_unattended_safety_gate.py',
     'tests/test_validate_project.py',
     'tests/test_windows_cleanup_safety.py',
+    'tests/test_youtube_unlist_executor.py',
     'toonbaazi/characters.json',
     'toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json',
     'toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json',

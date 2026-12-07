@@ -57,24 +57,35 @@ Changing a control file or the scoped path list requires a separately reviewed
 bootstrap. The earlier CH1 schedule bootstrap was pinned to PR #87 and its own
 historical base; that exception is not reused for later changes.
 
-The follow-up for merged PR #391 is pinned to PR #392, branch
-`arena/03c7b6b6-youtube-uploader`, and exact `main` base
-`9a701048c54191ba0023f205b01b9c8f06b5a29b`. It adds the 23 paths from #391 to the restricted scoped checkout list and
-includes a read-only data catalog of regression-test dependencies needed to
-materialize selected tests under sparse checkout. The 23-path set remains pinned
-in `PR391_SCOPED_PATHS`; catalog entries are bounded, regular-file, non-excluded
-paths, are bound to the catalog blob hash, are required to match the base tree,
-and are excluded from eligible PR changes. The main-scoped fetch list and the
-pre-checkout verifier copy must match the same allowlist.
+The follow-up for merged PR #391 was pinned to PR #392, branch
+`arena/03c7b6b6-youtube-uploader`, and exact base
+`9a701048c54191ba0023f205b01b9c8f06b5a29b`. That bootstrap added the 23 paths
+from #391 to the restricted scoped checkout list and included a read-only data
+catalog of regression-test dependencies needed to materialize selected tests
+under sparse checkout. The 23-path set remains pinned in `PR391_SCOPED_PATHS`;
+catalog entries are bounded, regular-file, non-excluded paths, bound to the
+catalog blob hash, required to match the base tree, and excluded from eligible
+PR changes.
 
-- Only that exact `pull_request` identity may update scoped control files.
-- The bootstrap PR's changed-file set is exact and limited to five files:
-  `.github/workflows/control-plane.yml`, `scripts/scoped_pr_validation.py`,
-  `docs/scoped-pr-validation.md`, `tests/test_scoped_pr_validation.py`, and the
-  read-only data catalog `config/scoped-pr-test-support.json`. The catalog is
-  hash-bound to the checked-out tree; its listed support blobs must match the
-  base tree, and catalog entries are control paths that cannot be changed by
-  candidate PRs.
+The follow-up for the separately owner-authorized YouTube unlist executor is
+pinned to PR #394, branch `arena/03c7b6b6-youtube-uploader`, and exact base
+`d8f8c05ca380c37e9f2dcf870cfdd0dead0f753a`. It adds only
+`scripts/youtube_unlist_executor.py` and
+`tests/test_youtube_unlist_executor.py` to the candidate scoped path list. The
+workflow's main-scoped fetch list, pre-checkout verifier copy, and runnable
+scoped test list are updated in lockstep. The executor itself has no upload or
+delete operation; its default is network-free dry-run, and writes require a
+private Telegram owner-chat callback bound to the exact action's SHA-256,
+followed by an ETag-bound read-before/write/read-after sequence.
+
+- Only the exact bootstrap `pull_request` identity may update scoped control
+  files. The candidate change set is limited to the workflow, verifier, this
+  document, its verifier test, and the two authorized executor paths.
+- The bootstrap changed-file set is exactly limited to six paths: the workflow,
+  verifier, this document, its verifier test, and the two authorized executor
+  paths. The read-only data catalog remains hash-bound to the checked-out tree;
+  its listed support blobs must match the base tree, and the catalog is not
+  changeable in this bootstrap or by candidate PRs.
 - `verify_live` checks the base control blobs against hashes pinned in the
   candidate verifier, checks excluded paths unchanged, and retains bounded,
   two-snapshot metadata validation. The scoped test and clean-runner check must

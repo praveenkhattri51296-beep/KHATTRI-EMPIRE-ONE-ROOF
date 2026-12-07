@@ -504,7 +504,8 @@ class ScopedMetadataTests(unittest.TestCase):
             scoped.VERIFIER,
             'docs/scoped-pr-validation.md',
             'tests/test_scoped_pr_validation.py',
-            scoped.TEST_SUPPORT_CATALOG,
+            'scripts/youtube_unlist_executor.py',
+            'tests/test_youtube_unlist_executor.py',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

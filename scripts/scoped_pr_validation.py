@@ -44,14 +44,14 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 401
+BOOTSTRAP_PR = 402
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'ce9400b32c7b272ced88cea944e0125d70234cdc'
+BOOTSTRAP_BASE = '135091148a5ef08c92983ea3bfdd69a27bcf701c'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'ad51ea120399f3891ca9d35904368ad9f327b376'),
+    WORKFLOW: ('100644', 'blob', 'c06dea1133195e9e846d12a4f8438b3e3e2b20b0'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', 'f796ddbf23bb1b576bd5c8eddc46d0c6835dcee4'),
+    VERIFIER: ('100644', 'blob', 'b9acaccb041401462e214fe9526c4de62e6a675e'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -64,6 +64,8 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     '.github/workflows/unlist-approval.yml',
     '.github/workflows/unlist-lane-doctor.yml',
     'config/pipeline-registry.json',
+    'scripts/ch1_youtube_oauth_consent.py',
+    'tests/test_ch1_youtube_oauth_consent.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -171,6 +173,8 @@ SCOPED_PATHS = frozenset({
     'deployment/vps/creator-shadow.service.example',
     'docs/CH1-CONTINUITY.md',
     'docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md',
+    'scripts/ch1_youtube_oauth_consent.py',
+    'tests/test_ch1_youtube_oauth_consent.py',
     'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
     'docs/CONTINUE-HERE.md',
     'docs/DISASTER-RECOVERY-DRILL.md',

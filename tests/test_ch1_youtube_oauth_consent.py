@@ -68,9 +68,13 @@ class ModuleShapeTests(unittest.TestCase):
     def test_default_repo_matches_this_repository(self):
         self.assertEqual(consent.DEFAULT_REPO, "praveenkhattri51296-beep/youtube-uploader")
 
-    def test_scope_is_upload_only(self):
+    def test_scopes_are_upload_plus_metadata_write_only(self):
         self.assertIn("youtube.upload", consent.SCOPE)
-        self.assertNotIn("force-ssl", consent.SCOPE)
+        self.assertIn("youtube.force-ssl", consent.SCOPE)
+        self.assertEqual(consent.SCOPES[0].rsplit("/", 1)[-1], "youtube.upload")
+        # Least privilege: no bare youtube, no partner scope, no delete scope.
+        for forbidden in ("auth/youtube ", "youtubepartner", ".delete", "gmail", "drive"):
+            self.assertNotIn(forbidden, consent.SCOPE)
 
 
 if __name__ == "__main__":

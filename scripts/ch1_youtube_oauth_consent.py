@@ -7,8 +7,10 @@ into the Google account that owns the "Unfortunately Human" channel.
 It never runs automatically and is never part of any scheduled job.
 
 What it does:
-  1. Opens your browser to Google's consent screen for the
-     youtube.upload scope only (never youtube.force-ssl, never delete).
+  1. Opens your browser to Google's consent screen for two narrow scopes:
+     youtube.upload (publish) and youtube.force-ssl (privacy/metadata
+     update for unlisting). Never youtube, never youtubepartner, never
+     any *.delete scope.
   2. Starts a temporary local web server on 127.0.0.1 ONLY to catch
      Google's redirect after you click Allow -- nothing else can reach it.
   3. Exchanges the one-time code for a refresh token using Google's own
@@ -45,7 +47,15 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 DEFAULT_REPO = "praveenkhattri51296-beep/youtube-uploader"
 
-SCOPE = "https://www.googleapis.com/auth/youtube.upload"
+# CH1 needs two narrow, non-delete scopes:
+#   youtube.upload    -> videos.insert (publishing)
+#   youtube.force-ssl -> videos.update privacyStatus (public <-> unlisted), metadata
+# force-ssl is metadata-write only; no .delete scope is ever requested.
+SCOPES = (
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.force-ssl",
+)
+SCOPE = " ".join(SCOPES)
 AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 REDIRECT_PORT = 8743

@@ -1,6 +1,6 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-07T22:39:46+00:00`
+Generated: `2026-12-07T22:56:51+00:00`
 
 ## Three numbers, three different questions
 
@@ -8,7 +8,7 @@ Generated: `2026-12-07T22:39:46+00:00`
 |---|---|---|
 | 🏗️ Build health | **100%** | code, gates, tests theek hain? |
 | 🎯 Mission | **45%** | business goal pura hua? |
-| ⚡ Live 24/7 | **10.0%** | cloud bina laptop ke chalta hai? |
+| ⚡ Live 24/7 | **50.0%** | cloud bina laptop ke chalta hai? |
 
 Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi karta.
 
@@ -17,20 +17,20 @@ Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi
 
 - endpoint: `https://youtube-uploader-qbs4.onrender.com/one-roof`
 - container live: `True`
-- contracts valid: `False`
-- state: `NOT_PACKAGED_IN_CONTAINER`
-- observed: `2026-12-07T22:39:45.176085Z`
-- no-laptop checkpoints: `1/10`
+- contracts valid: `True`
+- state: `ONE_ROOF_CONTRACTS_VALID_NOT_LIVE`
+- observed: `2026-12-07T22:56:50.542541Z`
+- no-laptop checkpoints: `5/10`
 
 ## Channels
 
 | Channel | Live state | Reason if blocked | Evidence |
 |---|---|---|---|
 | YouTube — unfortunately human | `OWNER_PROTECTED_STATUS_ONLY` | — | approved=22 pending=0 rejected=0 |
-| YouTube — Toonbaazi | `NOT_PACKAGED` | duplicate_script_and_base_image_reuse | stage=render_dedup at 2026-12-06T14:45:03.222554+00:00 |
-| YouTube — CH3 shorts | `NOT_PACKAGED` | — | status=CH3_TOPIC_ROTATION_V1 |
-| Facebook | `NOT_PACKAGED` | — | status=ARMED_24X7_FAIL_CLOSED |
-| Instagram | `NOT_PACKAGED` | — | status=INSTAGRAM_TOPIC_ROTATION_V1 |
+| YouTube — Toonbaazi | `BLOCKED_OPERATIONAL` | duplicate_script_and_base_image_reuse | stage=render_dedup at 2026-12-06T14:45:03.222554+00:00 |
+| YouTube — CH3 shorts | `BLOCKED_OPERATIONAL` | — | status=CH3_TOPIC_ROTATION_V1 |
+| Facebook | `BLOCKED_OPERATIONAL` | — | status=ARMED_24X7_FAIL_CLOSED |
+| Instagram | `BLOCKED_OPERATIONAL` | — | status=INSTAGRAM_TOPIC_ROTATION_V1 |
 | Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-07T08:50:59+00:00 |
 
 ## Build checks that are failing

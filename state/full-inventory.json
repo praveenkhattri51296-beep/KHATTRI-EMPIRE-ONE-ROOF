@@ -1993,24 +1993,6 @@
       ],
       "executed_indirectly": false,
       "imported_by": [],
-      "module": "free_tool_fallback_chains.py",
-      "purpose": "Free-tool fallback chains \u2014 declared, probed, proven. No invention.",
-      "scheduled_by": [
-        "one-roof-live-snapshot.yml"
-      ],
-      "status": "LIVE",
-      "tests": [
-        "test_free_tool_fallback_chains.py",
-        "test_scoped_pr_validation.py"
-      ]
-    },
-    {
-      "category": "Backend \u00b7 safety, owner control, gates, evidence",
-      "executed_by": [
-        "one-roof-live-snapshot.yml"
-      ],
-      "executed_indirectly": false,
-      "imported_by": [],
       "module": "full_inventory.py",
       "purpose": "Full inventory: every module, every workflow, and an honest status per row.",
       "scheduled_by": [
@@ -3709,8 +3691,8 @@
   "totals": {
     "built_idle": 67,
     "designed": 5,
-    "live": 149,
-    "modules": 221,
+    "live": 148,
+    "modules": 220,
     "workflows": 23
   },
   "workflows": {

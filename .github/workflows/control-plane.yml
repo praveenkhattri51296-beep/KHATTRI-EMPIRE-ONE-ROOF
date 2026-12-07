@@ -348,7 +348,7 @@ jobs:
           })
           # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
           # Only this pull_request identity may add these paths and update scoped controls.
-          BOOTSTRAP_PR = __N__
+          BOOTSTRAP_PR = 415
           BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
           BOOTSTRAP_BASE = '0901246b9c4191fd4baa4613a6925996b3cf96f2'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
@@ -1962,6 +1962,7 @@ jobs:
               'config/facebook-caption-seo-profile.json',
               'config/facebook-content-strategy.json',
               'config/facebook-source-release-contract.json',
+              'config/free-tool-pins.json',
               'config/instagram-caption-seo-profile.json',
               'config/instagram-persona-strategy.json',
               'config/laptop-owner-approval-bridge-contract.json',
@@ -2018,6 +2019,7 @@ jobs:
               'docs/CONTINUE-HERE.md',
               'docs/DISASTER-RECOVERY-DRILL.md',
               'docs/EXPERIMENTAL-GUARDIAN.md',
+              'docs/FREE-TOOL-CHAINS.md',
               'docs/FULL-INVENTORY.md',
               'docs/LAPTOP-CREDENTIAL-DISCOVERY.md',
               'docs/ONE-ROOF-LIVE.md',
@@ -2198,6 +2200,7 @@ jobs:
               'scripts/disaster_recovery_gate.py',
               'scripts/empire_studio_assets.py',
               'scripts/facebook_crosspost_engine.py',
+              'scripts/free_tool_fallback_chains.py',
               'scripts/full_inventory.py',
               'scripts/git_persist_state.py',
               'scripts/laptop_bridge_contract_gate.py',
@@ -2237,6 +2240,7 @@ jobs:
               'scripts/workflow_heartbeat.py',
               'scripts/youtube_unlist_executor.py',
               'state/backend-audit-receipt.json',
+              'state/free-tool-fallback-chains.json',
               'state/full-inventory.json',
               'state/one-roof-live.json',
               'state/production-readiness.json',
@@ -2275,6 +2279,7 @@ jobs:
               'tests/test_dashboard_cycle_regressions.py',
               'tests/test_disaster_recovery_drill.py',
               'tests/test_fail_closed_regressions.py',
+              'tests/test_free_tool_fallback_chains.py',
               'tests/test_full_inventory.py',
               'tests/test_git_persist_state.py',
               'tests/test_guardian_fixture_runner.py',

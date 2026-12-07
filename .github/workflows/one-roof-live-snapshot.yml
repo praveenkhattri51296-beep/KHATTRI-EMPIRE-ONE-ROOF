@@ -51,15 +51,23 @@ jobs:
           from pathlib import Path
 
           root = Path.cwd()
-          gates = ["hygiene_gate", "agent_guard", "production_gate", "evidence_readiness"]
+          # Each gate has its own honest success shape: most expose "ok", while
+          # production_gate reports "failures" and never pretends to be ok.
+          gates = {"hygiene_gate": "ok", "agent_guard": "ok",
+                   "evidence_readiness": "ok", "production_gate": "failures"}
           results = {}
-          for gate in gates:
+          for gate, mode in gates.items():
               done = subprocess.run([sys.executable, f"scripts/{gate}.py"],
                                     capture_output=True, text=True, check=False, timeout=180)
               try:
-                  results[gate] = json.loads(done.stdout).get("ok") is True
+                  payload = json.loads(done.stdout)
               except json.JSONDecodeError:
                   results[gate] = False
+                  continue
+              if mode == "failures":
+                  results[gate] = payload.get("failures") == [] and isinstance(payload.get("counts"), dict)
+              else:
+                  results[gate] = payload.get("ok") is True
           ok = all(results.values())
           path = root / "state" / "backend-audit-receipt.json"
           previous = {}

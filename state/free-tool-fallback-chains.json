@@ -12,25 +12,25 @@
           "state": "AVAILABLE"
         },
         {
-          "adapter": "scripts/ch1_script_writer.py",
+          "adapter": "scripts/free_llm_adapter.py",
           "id": "gemini",
           "label": "Google AI Studio (Gemini free)",
-          "note": "no dedicated adapter file; only usable if the writer gains one",
+          "note": "real urllib adapter; stdlib only, no SDK, no card",
           "state": "WIRED_NO_KEY"
         },
         {
-          "adapter": null,
+          "adapter": "scripts/free_llm_adapter.py",
           "id": "groq",
           "label": "Groq free tier",
-          "note": "no adapter in repo yet",
-          "state": "MISSING"
+          "note": "same adapter module, OpenAI-compatible endpoint",
+          "state": "WIRED_NO_KEY"
         },
         {
-          "adapter": null,
+          "adapter": "scripts/free_llm_adapter.py",
           "id": "github_models",
           "label": "GitHub Models",
-          "note": "no adapter in repo yet",
-          "state": "MISSING"
+          "note": "token is host-pinned; refused off models.github.ai",
+          "state": "WIRED_NO_KEY"
         }
       ],
       "live": "local_topic_bank",
@@ -153,7 +153,7 @@
   "chains_failover_tested": 3,
   "chains_total": 4,
   "chains_with_live_hop": 4,
-  "generated_at_utc": "2026-12-07T23:30:50+00:00",
+  "generated_at_utc": "2026-12-07T23:44:35+00:00",
   "paid_service_used": false,
   "percent": 75.0,
   "publish_authorized": false,

@@ -39,14 +39,14 @@ CHAINS: dict[str, dict] = {
              "adapter": "scripts/ch1_script_writer.py", "env": [],
              "note": "deterministic, zero key, always available"},
             {"id": "gemini", "label": "Google AI Studio (Gemini free)",
-             "adapter": "scripts/ch1_script_writer.py", "env": ["GEMINI_API_KEY"],
-             "note": "no dedicated adapter file; only usable if the writer gains one"},
+             "adapter": "scripts/free_llm_adapter.py", "env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"],
+             "note": "real urllib adapter; stdlib only, no SDK, no card"},
             {"id": "groq", "label": "Groq free tier",
-             "adapter": None, "env": ["GROQ_API_KEY"],
-             "note": "no adapter in repo yet"},
+             "adapter": "scripts/free_llm_adapter.py", "env": ["GROQ_API_KEY"],
+             "note": "same adapter module, OpenAI-compatible endpoint"},
             {"id": "github_models", "label": "GitHub Models",
-             "adapter": None, "env": ["GITHUB_TOKEN"],
-             "note": "no adapter in repo yet"},
+             "adapter": "scripts/free_llm_adapter.py", "env": ["GITHUB_MODELS_TOKEN", "GITHUB_TOKEN"],
+             "note": "token is host-pinned; refused off models.github.ai"},
         ],
     },
     "gpu_render": {
@@ -109,7 +109,10 @@ def hop_state(hop: dict) -> str:
     needed = hop.get("env") or []
     if not needed:
         return "AVAILABLE"
-    return "AVAILABLE" if all(os.environ.get(name) for name in needed) else "WIRED_NO_KEY"
+    # A hop may list alternative credential names (GEMINI_API_KEY or
+    # GOOGLE_API_KEY); any one is enough. A provider must never look dead just
+    # because the owner used the other variable name.
+    return "AVAILABLE" if any(os.environ.get(name) for name in needed) else "WIRED_NO_KEY"
 
 
 def build() -> dict:

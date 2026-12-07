@@ -1,6 +1,6 @@
 # FREE TOOL FALLBACK CHAINS — only what is really wired
 
-Generated `2026-12-07T23:30:50+00:00` · **4/4 chains have a live hop** · **3 failover-tested** · paid service used: **False**
+Generated `2026-12-07T23:44:35+00:00` · **4/4 chains have a live hop** · **3 failover-tested** · paid service used: **False**
 
 | Chain | Live now | Backup | Failover test |
 |---|---|---|---|
@@ -16,9 +16,9 @@ Generated `2026-12-07T23:30:50+00:00` · **4/4 chains have a live hop** · **3 f
 | Hop | State | Adapter | Note |
 |---|---|---|---|
 | repo topic bank + writer | **AVAILABLE** | `scripts/ch1_script_writer.py` | deterministic, zero key, always available |
-| Google AI Studio (Gemini free) | **WIRED_NO_KEY** | `scripts/ch1_script_writer.py` | no dedicated adapter file; only usable if the writer gains one |
-| Groq free tier | **MISSING** | — | no adapter in repo yet |
-| GitHub Models | **MISSING** | — | no adapter in repo yet |
+| Google AI Studio (Gemini free) | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | real urllib adapter; stdlib only, no SDK, no card |
+| Groq free tier | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | same adapter module, OpenAI-compatible endpoint |
+| GitHub Models | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | token is host-pinned; refused off models.github.ai |
 
 ### gpu_render — render keyframes and motion on free compute
 

@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -110,3 +111,30 @@ class FallbackChainTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class BrainChainUpgradeTests(unittest.TestCase):
+    """The brain chain stops being single once a real free-LLM adapter is keyed."""
+
+    def test_brain_chain_is_proven_when_a_free_llm_key_is_present(self):
+        chain = chains_mod.CHAINS["brain_script_writer"]
+        gemini = next(h for h in chain["hops"] if h["id"] == "gemini")
+        self.assertTrue((REPO_ROOT / gemini["adapter"]).is_file(),
+                        "gemini hop must point at a real adapter file")
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "dummy"}):
+            self.assertEqual(chains_mod.hop_state(gemini), "AVAILABLE")
+
+    def test_brain_chain_stays_honestly_single_without_any_key(self):
+        chain = chains_mod.CHAINS["brain_script_writer"]
+        gemini = next(h for h in chain["hops"] if h["id"] == "gemini")
+        cleared = {"GEMINI_API_KEY": "", "GOOGLE_API_KEY": ""}
+        with mock.patch.dict(os.environ, cleared):
+            for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+                os.environ.pop(name, None)
+            self.assertEqual(chains_mod.hop_state(gemini), "WIRED_NO_KEY")
+
+    def test_alternative_env_name_does_not_mark_a_hop_dead(self):
+        chain = chains_mod.CHAINS["brain_script_writer"]
+        gemini = next(h for h in chain["hops"] if h["id"] == "gemini")
+        with mock.patch.dict(os.environ, {"GOOGLE_API_KEY": "dummy"}):
+            os.environ.pop("GEMINI_API_KEY", None)
+            self.assertEqual(chains_mod.hop_state(gemini), "AVAILABLE")

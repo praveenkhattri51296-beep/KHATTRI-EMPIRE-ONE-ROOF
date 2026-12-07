@@ -577,6 +577,7 @@ class ScopedMetadataTests(unittest.TestCase):
         self.assertIn("SCOPED_TEST_STEP_OUTCOME: ${{ steps.scoped_tests.outcome }}", scoped_job)
         self.assertIn("if os.environ.get('SCOPED_TEST_STEP_OUTCOME') == 'failure':", scoped_job)
         self.assertIn('Sanitized scoped-test summary; full log passed offline secret scan.', scoped_job)
+        self.assertIn('::notice title=Scoped test summary::$line', scoped_job)
         self.assertNotIn('traceback.format_exc', scoped_job)
         embedded = scoped_job.split('          # BEGIN EMBEDDED SCOPED VERIFIER\n', 1)[1]
         embedded = embedded.split('          # This inline copy is validated', 1)[0]

@@ -1595,7 +1595,9 @@ jobs:
           rc=$?
           set -e
           if [ "$rc" -ne 0 ]; then exit "$rc"; fi
-          cat "$summary_file"
+          while IFS= read -r line; do
+            echo "::notice title=Scoped test summary::$line"
+          done < "$summary_file"
 
   scoped_final:
     name: scoped-final

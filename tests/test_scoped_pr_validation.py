@@ -543,6 +543,7 @@ class ScopedMetadataTests(unittest.TestCase):
             'state/security-control-center.json',
             'config/ultimate-master-workboard.json',
             'dashboard/ultimate-workboard.html',
+            'kit-source-v11.23/app/config/ultimate-master-workboard.json',
             'kit-source-v11.23/app/config/pipeline-registry.json',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)

@@ -171,6 +171,7 @@
     "scripts/pillar_control_plane_report.py",
     "scripts/pillar_owner_approval.py",
     "scripts/resume_brief.py",
+    "scripts/telegram_render_dedup.py",
     "scripts/v1_delete_audit.py",
     "scripts/v1_release_evidence.py",
     "scripts/viral_caption_seo_framework.py",

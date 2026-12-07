@@ -2221,6 +2221,7 @@ jobs:
               'scripts/safe_improvement_runner.py',
               'scripts/scoped_pr_validation.py',
               'scripts/snapshot_budget_gate.py',
+              'scripts/telegram_render_dedup.py',
               'scripts/test_guardian_fixtures.py',
               'scripts/test_personal_vault_fixtures.py',
               'scripts/ultimate_status.py',

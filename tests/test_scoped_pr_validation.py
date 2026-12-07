@@ -518,6 +518,12 @@ class ScopedMetadataTests(unittest.TestCase):
             'deployment/ch1_ch2_worker/Dockerfile.one-roof',
             'deployment/ch1_ch2_worker/Dockerfile.one-roof.dockerignore',
             'render.yaml',
+            'scripts/one_roof_live_snapshot.py',
+            'tests/test_one_roof_live_snapshot.py',
+            '.github/workflows/one-roof-live-snapshot.yml',
+            'docs/ONE-ROOF-STATUS.md',
+            'docs/ONE-ROOF-LIVE.md',
+            'state/one-roof-live.json',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

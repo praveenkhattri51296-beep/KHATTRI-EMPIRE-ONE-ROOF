@@ -1,0 +1,36 @@
+{
+  "container_image_packaged": false,
+  "container_live": true,
+  "contracts_valid": false,
+  "endpoint": "https://youtube-uploader-qbs4.onrender.com/one-roof",
+  "http_status": 200,
+  "lane_states": {
+    "CH1": "OWNER_PROTECTED_STATUS_ONLY",
+    "CH2": "NOT_PACKAGED",
+    "CH3": "NOT_PACKAGED",
+    "FACEBOOK": "NOT_PACKAGED",
+    "INSTAGRAM": "NOT_PACKAGED",
+    "TRADING": "LOCKED_CANON"
+  },
+  "missing_checkpoints": [
+    "cloud_worker_templates_and_healthcheck_wired",
+    "drive_automated_cloud_sync_wired",
+    "drive_mapping_and_security_verified",
+    "dropbox_automated_cloud_sync_wired",
+    "dropbox_sync_and_security_verified",
+    "github_ch1_and_notifier_workflows",
+    "github_one_roof_and_ch2_workflows",
+    "live_cloud_host_heartbeat_attested",
+    "telegram_gates_and_notifiers_wired"
+  ],
+  "no_laptop_24x7_passed": 1,
+  "no_laptop_24x7_percent": 10.0,
+  "no_laptop_24x7_total": 10,
+  "observed_at_utc": "2026-12-07T18:34:34.094609Z",
+  "one_roof_state": "NOT_PACKAGED_IN_CONTAINER",
+  "publish_authorized": false,
+  "schema": "ONE_ROOF_LIVE_STATE_V1",
+  "truth": "Live probe mirror only. It proves the container answered and reports what it could verify; it does not authorize publishing, prove uptime between probes, or wire cloud storage.",
+  "uploads_performed": 0,
+  "worker_cycle": 14
+}

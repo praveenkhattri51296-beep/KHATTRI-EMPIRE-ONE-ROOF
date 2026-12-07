@@ -1,6 +1,4 @@
 {
-  "schema": "SCOPED_PR_TEST_SUPPORT_V1",
-  "purpose": "Read-only source and fixture coverage required by the unchanged scoped regression selection. Catalog entries are materialized and hash-bound but are never eligible PR changes.",
   "paths": [
     ".github/workflows/ch1-publish-approved.yml",
     ".github/workflows/ch2-daily-produce.yml",
@@ -9,6 +7,7 @@
     ".github/workflows/one-roof-cloud-keepalive.yml",
     "AGENTS.md",
     "CLAUDE.md",
+    "OWNER-BRIEF.md",
     "START-HERE.md",
     "app/config/alert_config.json",
     "app/scripts/alert_hook.py",
@@ -46,6 +45,9 @@
     "config/toonbaazi-channel-lock.json",
     "config/viral-caption-seo-policy.json",
     "deployment/ch1_ch2_worker/Dockerfile.dockerignore",
+    "docs/FULL-INVENTORY.md",
+    "docs/VIDEO-LEDGER.md",
+    "docs/WORKFLOW-HEARTBEAT.md",
     "kit-source-v11.23/.gitkeep",
     "kit-source-v11.23/0-ONE-TAP-V1.cmd",
     "kit-source-v11.23/1-TAP-START-HERE.md",
@@ -162,15 +164,24 @@
     "scripts/content_safety_checks.py",
     "scripts/disaster_recovery_gate.py",
     "scripts/facebook_crosspost_engine.py",
+    "scripts/full_inventory.py",
     "scripts/master_control_panel_gate.py",
     "scripts/one_roof_lane_status.py",
     "scripts/one_roof_safe_paths.py",
     "scripts/pillar_control_plane_report.py",
     "scripts/pillar_owner_approval.py",
+    "scripts/resume_brief.py",
     "scripts/v1_delete_audit.py",
     "scripts/v1_release_evidence.py",
     "scripts/viral_caption_seo_framework.py",
+    "scripts/workflow_heartbeat.py",
+    "state/full-inventory.json",
+    "state/workflow-heartbeat.json",
+    "tests/test_full_inventory.py",
+    "tests/test_resume_brief_and_heartbeat.py",
     "tools/build_laptop_kit.py",
     "toonbaazi/production/owner-autonomy-grant.json"
-  ]
+  ],
+  "purpose": "Read-only source and fixture coverage required by the unchanged scoped regression selection. Catalog entries are materialized and hash-bound but are never eligible PR changes.",
+  "schema": "SCOPED_PR_TEST_SUPPORT_V1"
 }

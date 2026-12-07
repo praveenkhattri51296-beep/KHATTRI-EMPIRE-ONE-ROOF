@@ -229,9 +229,10 @@ class DashboardCycleSafetyTests(unittest.TestCase):
                 self.assertEqual(result['status'], 400)
                 preflight.assert_not_called(); run.assert_not_called()
         # Invalid parses do not consume the command ID; exact valid request still works.
-        with patch.object(self.dashboard.controller, 'assert_safe_cycle'), \
+        with patch.object(self.dashboard.controller, 'assert_safe_cycle') as preflight, \
              patch.object(self.dashboard.controller, 'run_once', return_value={'status': 'fixture'}) as run:
             self.assertEqual(self.request('POST', '/api/run', token=self.dashboard.token, body=command)['status'], 200)
+        preflight.assert_called_once()
         run.assert_called_once()
 
     def test_memory_and_status_require_process_token(self):

@@ -297,7 +297,18 @@
    "graded_at_utc": "2026-12-07T14:12:27.866006+00:00",
    "subject": "social-proof-short-2",
    "failed_criteria": []
+  },
+  {
+   "channel": "Instagram",
+   "ok": false,
+   "score": 80,
+   "verdict": "NOT_PREMIUM_80",
+   "graded_at_utc": "2026-12-07T14:16:41.781034+00:00",
+   "subject": "IG-DAILY-LATEST",
+   "failed_criteria": [
+    "snappy_hook_present"
+   ]
   }
  ],
- "updated_at_utc": "2026-12-07T14:12:27.866169+00:00"
+ "updated_at_utc": "2026-12-07T14:16:41.781152+00:00"
 }

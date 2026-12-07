@@ -23,12 +23,12 @@
       "live_cloud_host_heartbeat_attested",
       "telegram_gates_and_notifiers_wired"
     ],
-    "observed_at_utc": "2026-12-07T20:39:48.428549Z",
+    "observed_at_utc": "2026-12-07T21:04:13.179995Z",
     "passed": 1,
     "state": "NOT_PACKAGED_IN_CONTAINER",
     "total": 10
   },
-  "generated_at_utc": "2026-12-07T20:50:24+00:00",
+  "generated_at_utc": "2026-12-07T21:04:14+00:00",
   "lanes": [
     {
       "evidence": "approved=22 pending=0 rejected=0",

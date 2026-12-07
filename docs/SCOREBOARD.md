@@ -1,6 +1,6 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-07T20:50:24+00:00`
+Generated: `2026-12-07T21:04:14+00:00`
 
 ## Three numbers, three different questions
 
@@ -19,7 +19,7 @@ Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi
 - container live: `True`
 - contracts valid: `False`
 - state: `NOT_PACKAGED_IN_CONTAINER`
-- observed: `2026-12-07T20:39:48.428549Z`
+- observed: `2026-12-07T21:04:13.179995Z`
 - no-laptop checkpoints: `1/10`
 
 ## Channels

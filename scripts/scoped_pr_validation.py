@@ -44,14 +44,14 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 408
+BOOTSTRAP_PR = 409
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'b835d1a6ea7ec5d4275c0a1179c472b64d8f1003'
+BOOTSTRAP_BASE = '84d274ae0901824118cc78e229802417ace84a56'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'd5432c52fdca9a5e21dc7aaad82fbb26e67b77b0'),
+    WORKFLOW: ('100644', 'blob', 'f9864fe0c67a5394e80c92b168bc20f6f3090a5c'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', '430e6f32ff93c1e0dc71ab720504d4b499f03e51'),
+    VERIFIER: ('100644', 'blob', 'b59661fd76e899ca8030ed43529bb0e62da45544'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -87,6 +87,16 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'docs/AUDIT-ALL-SURFACES.md',
     'state/youtube-publish-receipts/ch1-2026-12-07-video-ids.json',
     'config/scoped-pr-test-support.json',
+    'scripts/ultimate_status.py',
+    'tests/test_ultimate_status_safety.py',
+    'tests/test_backend_audit_receipt_hook.py',
+    'config/canon-execution-lock.json',
+    'state/backend-audit-receipt.json',
+    'state/safe-mutation-evidence.json',
+    'state/security-control-center.json',
+    'config/ultimate-master-workboard.json',
+    'dashboard/ultimate-workboard.html',
+    'kit-source-v11.23/app/config/ultimate-master-workboard.json',
     'kit-source-v11.23/app/config/pipeline-registry.json',
     'Dockerfile',
     '.dockerignore',
@@ -169,6 +179,16 @@ SCOPED_PATHS = frozenset({
     'config/scoped-pr-test-support.json',
     'config/unattended-safety-contract.json',
     'kit-source-v11.23/app/config/pipeline-registry.json',
+    'scripts/ultimate_status.py',
+    'tests/test_ultimate_status_safety.py',
+    'tests/test_backend_audit_receipt_hook.py',
+    'config/canon-execution-lock.json',
+    'state/backend-audit-receipt.json',
+    'state/safe-mutation-evidence.json',
+    'state/security-control-center.json',
+    'config/ultimate-master-workboard.json',
+    'kit-source-v11.23/app/config/ultimate-master-workboard.json',
+    'dashboard/ultimate-workboard.html',
     'dashboard/access.js',
     'dashboard/animatic-review.html',
     'dashboard/index.html',

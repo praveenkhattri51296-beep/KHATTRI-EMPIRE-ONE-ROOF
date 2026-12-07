@@ -1,0 +1,21 @@
+{
+  "evidence": {
+    "gates_passed": [
+      "hygiene_gate",
+      "agent_guard",
+      "production_gate",
+      "evidence_readiness",
+      "owner_doctor"
+    ],
+    "tests_failed": 0,
+    "tests_passed": 3326,
+    "tests_skipped": 102
+  },
+  "generated_at_utc": "2026-12-07T20:43:57+00:00",
+  "ok": true,
+  "schema": "BACKEND_AUDIT_RECEIPT_V1",
+  "source": "creator_control_plane",
+  "truth": "Only a fresh receipt counts; expiry fails closed.",
+  "ttl_seconds": 28800,
+  "version": 1
+}

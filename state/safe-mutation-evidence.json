@@ -1,0 +1,20 @@
+{
+  "schema": "SAFE_MUTATION_EVIDENCE_V1",
+  "version": 1,
+  "generated_at_utc": "2026-12-07T20:45:00Z",
+  "workflows_without_publish": true,
+  "publish_authorized": false,
+  "code_enforced": [
+    "agent_guard: self_modify_or_auto_merge false",
+    "production_gate: publish_authorized, owner_approval_bypassed, rights_assumed all false",
+    "CH2 workflow renders only; publishing disabled in name and code",
+    "Facebook and Instagram lanes fail closed with no eligible release",
+    "Telegram per-video tap required unless the owner sets CH1_AUTOPILOT_AUTO_APPROVE=true"
+  ],
+  "residual_unproven": [
+    "cloud mutation between runs: no per-run mutation receipt is collected",
+    "laptop mutation: no laptop runtime exists",
+    "historical legacy child side effects from before this verifier existed"
+  ],
+  "truth": "Records what the code enforces. It is not proof that nothing mutated between runs."
+}

@@ -506,6 +506,8 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_scoped_pr_validation.py',
             'scripts/youtube_unlist_executor.py',
             'tests/test_youtube_unlist_executor.py',
+            'scripts/telegram_render_dedup.py',
+            'tests/test_cross_channel_quality_and_dedup.py',
             '.github/workflows/unlist-approval.yml',
             '.github/workflows/unlist-lane-doctor.yml',
             'config/pipeline-registry.json',

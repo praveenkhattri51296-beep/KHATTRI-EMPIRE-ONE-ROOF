@@ -26,6 +26,7 @@ COPY --chown=65532:65532 toonbaazi/production/team-accountability-system.json to
 COPY --chown=65532:65532 toonbaazi/production/episodes/tb-s01e01/active-selection.json toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json /app/toonbaazi/production/episodes/tb-s01e01/
 COPY --chown=65532:65532 toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md /app/toonbaazi/production/episodes/tb-s01e01/ultimate-battle/
 COPY --chown=65532:65532 deployment/ch1_ch2_worker/Dockerfile deployment/ch1_ch2_worker/Dockerfile.dockerignore deployment/ch1_ch2_worker/Dockerfile.one-roof deployment/ch1_ch2_worker/Dockerfile.one-roof.dockerignore /app/deployment/ch1_ch2_worker/
+COPY --chown=65532:65532 render.yaml /app/render.yaml
 USER 65532:65532
 ENV PYTHONDONTWRITEBYTECODE=1
 CMD sh -c "python3 -I -B /app/deployment/ch1_ch2_worker/worker.py --root /app --interval 60 --max-cycles 0 --health-host 0.0.0.0 --health-port ${PORT:-8090}"

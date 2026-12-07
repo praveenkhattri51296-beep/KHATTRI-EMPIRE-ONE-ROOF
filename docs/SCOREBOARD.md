@@ -1,6 +1,6 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-07T20:02:44+00:00`
+Generated: `2026-12-07T20:17:42+00:00`
 
 ## Three numbers, three different questions
 
@@ -12,7 +12,7 @@ Generated: `2026-12-07T20:02:44+00:00`
 
 Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi karta.
 
-> ⏳ Ye number purane verifier run se hain (2026-12-07T20:02:13+00:00) — naya run is checkout me nahi chala.
+> ⏳ Ye number purane verifier run se hain (2026-12-07T20:02:44+00:00) — naya run is checkout me nahi chala.
 
 ## Cloud
 
@@ -20,7 +20,7 @@ Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi
 - container live: `True`
 - contracts valid: `False`
 - state: `NOT_PACKAGED_IN_CONTAINER`
-- observed: `2026-12-07T18:50:14.189980Z`
+- observed: `2026-12-07T20:17:41.246955Z`
 - no-laptop checkpoints: `1/10`
 
 ## Channels

@@ -17,12 +17,12 @@
       "live_cloud_host_heartbeat_attested",
       "telegram_gates_and_notifiers_wired"
     ],
-    "observed_at_utc": "2026-12-07T18:50:14.189980Z",
+    "observed_at_utc": "2026-12-07T20:17:41.246955Z",
     "passed": 1,
     "state": "NOT_PACKAGED_IN_CONTAINER",
     "total": 10
   },
-  "generated_at_utc": "2026-12-07T20:02:44+00:00",
+  "generated_at_utc": "2026-12-07T20:17:42+00:00",
   "lanes": [
     {
       "evidence": "approved=22 pending=0 rejected=0",
@@ -93,8 +93,8 @@
     "mission_percent": 35
   },
   "numbers_stale_from": {
-    "build_percent": "2026-12-07T20:02:13+00:00",
-    "mission_percent": "2026-12-07T20:02:13+00:00"
+    "build_percent": "2026-12-07T20:02:44+00:00",
+    "mission_percent": "2026-12-07T20:02:44+00:00"
   },
   "publish_authorized": false,
   "schema": "PRODUCTION_SCOREBOARD_V1",

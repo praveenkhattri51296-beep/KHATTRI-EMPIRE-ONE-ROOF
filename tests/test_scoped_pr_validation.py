@@ -507,6 +507,7 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/youtube_unlist_executor.py',
             'tests/test_youtube_unlist_executor.py',
             '.github/workflows/unlist-approval.yml',
+            '.github/workflows/unlist-lane-doctor.yml',
             'config/pipeline-registry.json',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)

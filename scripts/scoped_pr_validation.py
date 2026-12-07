@@ -44,9 +44,9 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 398
+BOOTSTRAP_PR = 399
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = '61deada47ebde6166c7b7ac75f6e90927e59ad22'
+BOOTSTRAP_BASE = '5ea6ad2bc831128a793baccf099fb99147f56c05'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
     WORKFLOW: ('100644', 'blob', '24d1789921802fca9e66889bf2e7b7fc0cdbf215'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
@@ -62,6 +62,7 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/youtube_unlist_executor.py',
     'tests/test_youtube_unlist_executor.py',
     '.github/workflows/unlist-approval.yml',
+    '.github/workflows/unlist-lane-doctor.yml',
     'config/pipeline-registry.json',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -93,6 +94,7 @@ SCOPED_PATHS = frozenset({
     '.github/workflows/envcheck.yml',
     '.github/workflows/upload.yml',
     '.github/workflows/unlist-approval.yml',
+    '.github/workflows/unlist-lane-doctor.yml',
     'config/pipeline-registry.json',
     '.gitignore',
     'README.md',

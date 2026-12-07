@@ -232,7 +232,14 @@ def check_render_eligibility(
     neural_fp = fp["neural_upgrade_fingerprint"]
 
     rejected_set = set(state.get("rejected_video_sha256s") or []) | _rejected_ch2_hashes(clip_approvals_path)
-    sent_rows = [r for r in (state.get("sent_renders") or []) if isinstance(r, dict)]
+    # Only renders that actually passed are prior art. A REJECTED sample that was
+    # never sent must not block the next attempt: the whole point of rejecting a
+    # sample is to render again. Filtering here also un-blocks episodes that were
+    # stuck on a rejected baseline, without deleting the audit history.
+    sent_rows = [
+        r for r in (state.get("sent_renders") or [])
+        if isinstance(r, dict) and str(r.get("quality_verdict") or "").upper().startswith("PASS")
+    ]
 
     block_reason: str | None = None
     matched_entry: dict[str, Any] | None = None

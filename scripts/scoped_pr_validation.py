@@ -44,14 +44,14 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 403
+BOOTSTRAP_PR = 404
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'f71db261ce56b3bd1c0fcf369204c1029bf9dd0b'
+BOOTSTRAP_BASE = 'ea7f7d1b5adf868a65c1a402e2c715f79aabd5cf'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '5b8965192b6015b5d7b84987affb6cb3cf5c7f28'),
+    WORKFLOW: ('100644', 'blob', '785622aad08134d940af2850f200f884190f471b'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', '594c5c4aaa17de2406bcb775363bb87dfb59a23a'),
+    VERIFIER: ('100644', 'blob', 'e77675d76a6a98afffdee8437c598ef84ddf4a00'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -72,6 +72,7 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'deployment/vps/ch1-ch2-worker.service.example',
     'deployment/ch1_ch2_worker/Dockerfile.one-roof',
     'deployment/ch1_ch2_worker/Dockerfile.one-roof.dockerignore',
+    'render.yaml',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -181,6 +182,7 @@ SCOPED_PATHS = frozenset({
     'docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md',
     'deployment/ch1_ch2_worker/Dockerfile.one-roof',
     'deployment/ch1_ch2_worker/Dockerfile.one-roof.dockerignore',
+    'render.yaml',
     'scripts/ch1_youtube_oauth_consent.py',
     'tests/test_ch1_youtube_oauth_consent.py',
     'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',

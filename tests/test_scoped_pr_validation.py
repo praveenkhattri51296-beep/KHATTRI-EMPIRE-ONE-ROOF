@@ -517,6 +517,7 @@ class ScopedMetadataTests(unittest.TestCase):
             'deployment/vps/ch1-ch2-worker.service.example',
             'deployment/ch1_ch2_worker/Dockerfile.one-roof',
             'deployment/ch1_ch2_worker/Dockerfile.one-roof.dockerignore',
+            'render.yaml',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

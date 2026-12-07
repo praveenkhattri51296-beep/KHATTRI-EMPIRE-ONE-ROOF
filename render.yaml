@@ -1,0 +1,28 @@
+# Render Blueprint for the One Roof 24/7 worker.
+#
+# The live service (youtube-uploader-qbs4) is an existing owner-created Render
+# service; this file only pins the image template so a rebuild uses the One
+# Roof image (contract inputs + lane workflow text) instead of the narrow
+# CH1+CH2 image that answered NOT_PACKAGED_IN_CONTAINER.
+#
+# Publish stays permanently locked off. No credentials, volumes, disks or
+# public write paths are declared here: only a read-only health endpoint.
+services:
+  - type: web
+    name: youtube-uploader
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./deployment/ch1_ch2_worker/Dockerfile.one-roof
+    dockerContext: .
+    healthCheckPath: /one-roof
+    autoDeploy: true
+    envVars:
+      - key: PYTHONDONTWRITEBYTECODE
+        value: "1"
+      # Presence-only wiring; values are set by the owner in the Render UI and
+      # are never stored in the repository.
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

@@ -126,6 +126,7 @@ MAX_HISTORY_PAGES = 10
 # bootstrap; the normal pull_request_target lane requires controls to match
 # trusted main.
 SCOPED_PATHS = frozenset({
+    'scripts/telegram_render_dedup.py',
     '.github/workflows/ch1-daily-produce.yml',
     '.github/workflows/ch3-daily-produce.yml',
     '.github/workflows/control-plane.yml',

@@ -1,0 +1,52 @@
+name: One Roof live truth snapshot
+
+# Keeps exactly ONE committed file, state/one-roof-live.json, mirroring the last
+# live /one-roof probe. It exists so the owner never has to ask "what is really
+# running": the file is the answer, and a stale observed_at_utc is itself proof
+# of downtime. Review-only. It never authorizes publishing, never writes to
+# YouTube, never reads a secret, and never touches CH1 private state.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: one-roof-live-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      TARGET_URL: https://youtube-uploader-qbs4.onrender.com/one-roof
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Probe /one-roof and write the single truth file
+        run: |
+          set -euo pipefail
+          python3 scripts/one_roof_live_snapshot.py --url "$TARGET_URL" \
+            --out state/one-roof-live.json \
+            --markdown-out docs/ONE-ROOF-LIVE.md
+
+      - name: Commit only real state changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- state/one-roof-live.json docs/ONE-ROOF-LIVE.md 2>/dev/null; then
+            echo "no change in tracked state; nothing to commit"
+            exit 0
+          fi
+          python3 scripts/git_persist_state.py \
+            --branch main \
+            --message "Record One Roof live truth snapshot [skip ci]" \
+            --files "state/one-roof-live.json" "docs/ONE-ROOF-LIVE.md"

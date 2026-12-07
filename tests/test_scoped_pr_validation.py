@@ -524,6 +524,8 @@ class ScopedMetadataTests(unittest.TestCase):
             'docs/ONE-ROOF-STATUS.md',
             'docs/ONE-ROOF-LIVE.md',
             'state/one-roof-live.json',
+            'Dockerfile',
+            '.dockerignore',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

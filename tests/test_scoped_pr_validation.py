@@ -473,10 +473,16 @@ class ScopedMetadataTests(unittest.TestCase):
         pr73 = scoped.Identity(73, 'arena/4d8f4850-youtube-uploader', scoped.BOOTSTRAP_BASE,
                                'a' * 40, 'b' * 40, 'pull_request')
         self.assertFalse(scoped.is_bootstrap_identity(pr73))
-        # Exact bootstrap passes with pinned main base control blobs and bootstrap-only changes
+        # Exact bootstrap passes with pinned base controls and this PR's four-file ceiling.
+        expected_changes = frozenset({
+            scoped.WORKFLOW,
+            scoped.VERIFIER,
+            'docs/scoped-pr-validation.md',
+            'tests/test_scoped_pr_validation.py',
+        })
+        self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [
-            {'path': scoped.WORKFLOW, 'changeType': 'MODIFIED'},
-            {'path': scoped.VERIFIER, 'changeType': 'MODIFIED'},
+            {'path': path, 'changeType': 'MODIFIED'} for path in sorted(expected_changes)
         ])}
         c_ok = {None: comments_page(self.identity, [owner_comment(self.identity)])}
         h_ok = {None: history_page(self.identity, [self.identity.head, self.identity.base])}

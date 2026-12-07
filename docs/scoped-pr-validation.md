@@ -53,42 +53,42 @@ Platform-managed logs are outside this check.
 
 ## Dedicated bootstrap from `main`
 
-A changed control or path list requires a separately reviewed bootstrap; the
-normal `pull_request_target` lane deliberately cannot approve its own future
-changes. The PR #83 bootstrap originates strictly from `main` commit
-`2b86b4269b3890a56832a6c738424fe0d6c600a6` on dedicated branch
-`arena/b6118319-youtube-uploader` to add the reviewed non-excluded bridge
-source/doc files, synthetic fixture runners, and final PR #73 safety regression
-suites to `SCOPED_PATHS` and run them in `scoped_pr`:
+Changing a control file or the scoped path list requires a separately reviewed
+bootstrap. The earlier CH1 schedule bootstrap was pinned to PR #87 and its own
+historical base; that exception is not reused for later changes.
 
-- Only that exact `pull_request` identity may update scoped control files, and
-  its changed paths are strictly restricted to `BOOTSTRAP_ALLOWED_CHANGES`.
-- Even during bootstrap, `verify_live` verifies the live base tree still matches
-  the pinned `main` control blobs, verifies excluded paths are unchanged and
-  unaliased, and runs complete two-snapshot paginated checks.
-- On `pull_request_target`, the bootstrap exception is never active: the old
-  `main` verifier rejects control changes by design until the owner reviews and
-  merges the dedicated bootstrap PR to `main`.
+The follow-up for merged PR #391 is pinned to PR #392, branch
+`arena/03c7b6b6-youtube-uploader`, and exact `main` base
+`fe32f22c0a96076445c892a98d1509eae1556cd6`. It adds the 23 paths from #391 to
+the restricted scoped checkout list. The complete set is pinned in
+`PR391_SCOPED_PATHS` in `tests/test_scoped_pr_validation.py` and is checked for
+regular-file, non-excluded status. The main-scoped fetch list and the
+pre-checkout verifier copy must match the same allowlist.
 
-Both the scoped test and clean-runner final jobs must pass for the exact PR head.
-For post-bootstrap PRs on `main`, also inspect the metadata-only target-event
-run for the same exact base/head; a skipped job or an unrelated successful run
-is not proof. GitHub branch protection/ruleset configuration and target-event
-check placement are not verified by this code, so this workflow alone is not a
-guarantee that a merge will be blocked. Forks, out-of-list changes,
-renamed/copied files, stale heads, multiple marked owner comments, STOP,
-truncated or cyclic pagination metadata, unsafe checkout, persisted Git headers,
-or unavailable API fail closed.
+- Only that exact `pull_request` identity may update scoped control files.
+- The bootstrap PR's changed-file ceiling is exactly four files:
+  `.github/workflows/control-plane.yml`, `scripts/scoped_pr_validation.py`,
+  `docs/scoped-pr-validation.md`, and `tests/test_scoped_pr_validation.py`.
+- `verify_live` checks the base control blobs against hashes pinned in the
+  candidate verifier, checks excluded paths unchanged, and retains bounded,
+  two-snapshot metadata validation. The scoped test and clean-runner check must
+  pass for the exact PR head.
+- The bootstrap exception is **not** active on `pull_request_target`. That
+  metadata-only guard intentionally rejects changed controls until the owner
+  reviews and merges this dedicated bootstrap PR. This change does not grant
+  protected/history reads, publishing authority, or privileged candidate-code
+  execution; no check or gate is bypassed.
 
-The legacy full-history `audit` is **paused before checkout for main push,
-schedule and dispatch events**: a live main ref does not itself authorize
-protected or historical reads. Those main runs will report failure, not a
-successful full audit, until a separate guard for an owner-approved scope is
-implemented. Owner approval alone does not change the workflow. The old PR #64
-full delegation is preserved only for that PR. A scoped PR pass is not
-full-suite, protected-data, backup, live-service or release proof. GitHub's
-runner, API and owner account remain trust dependencies; a bootstrap also
-depends on owner review before merge to `main`.
+For post-bootstrap PRs on `main`, inspect the metadata-only target-event run for
+the same exact base/head; a skipped job or unrelated success is not proof.
+GitHub branch protection/ruleset configuration and target-event check placement
+are not verified by this code, so this workflow alone does not guarantee that a
+merge is blocked. The legacy full-history `audit` remains paused for main push,
+schedule and dispatch events until a separate guard for an owner-approved
+scope is implemented. A scoped PR pass is not full-suite, protected-data,
+backup, live-service or release proof. GitHub's runner, API and owner account
+remain trust dependencies, and this bootstrap still depends on explicit owner
+review before merge.
 
 ## Exact owner-account comment
 

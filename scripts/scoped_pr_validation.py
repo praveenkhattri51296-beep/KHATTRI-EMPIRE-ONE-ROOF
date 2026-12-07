@@ -55,6 +55,8 @@ BOOTSTRAP_BASE_CONTROL_BLOBS = {
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
+    'scripts/telegram_render_dedup.py',
+    'tests/test_cross_channel_quality_and_dedup.py',
     WORKFLOW,
     VERIFIER,
     'docs/scoped-pr-validation.md',

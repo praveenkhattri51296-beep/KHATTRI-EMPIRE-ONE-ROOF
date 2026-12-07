@@ -135,3 +135,26 @@ checkout before authorization. Regression tests require that copy to match the
 separate verifier. The clean-runner jobs fetch only that control file from the
 running workflow commit through the fixed GitHub API origin, verify its Git blob
 identity, and recheck live metadata without materializing the candidate tree.
+
+## Bootstrap 403: One Roof 24/7 worker image
+
+The Render worker returned `NOT_PACKAGED_IN_CONTAINER` because the narrow
+CH1+CH2 image shipped no `scripts/` gate modules, no `config/` contracts and
+no `.github/workflows` text, so `probe_one_roof` could not evaluate anything.
+
+This bootstrap adds a second image template, `Dockerfile.one-roof` plus
+`Dockerfile.one-roof.dockerignore`, built from the same fail-closed worker and
+the same repository-root context, with an exact-file allowlist of read-only
+inputs only: contract JSON, channel kits, scheduled lane workflow text, the
+One Roof gate modules and their local imports, the deployment templates, and
+the Telegram notifier modules. No credentials, `state/`, receipts, media,
+`STOP`/`PAUSE.flag` markers or EXCLUDED_PATHS are copied, and the child process
+still runs as uid 65532 with publishing locked off.
+
+Verified by rebuilding the exact copy set into a scratch directory and running
+the worker there: the One Roof probe moves from `NOT_PACKAGED_IN_CONTAINER`
+to `ONE_ROOF_CONTRACTS_VALID_NOT_LIVE` with `contracts_valid: true`, and the
+no-laptop 24/7 probe from 20% to 50% (GitHub lanes, Telegram scripts, cloud
+worker templates and keepalive now provable inside the image). The remaining
+50% is genuine: Drive and Dropbox sync are unwired, the live host heartbeat is
+not attested, and no lane is publish-authorized.

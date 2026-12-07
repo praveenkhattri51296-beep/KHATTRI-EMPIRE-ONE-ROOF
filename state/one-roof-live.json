@@ -26,11 +26,11 @@
   "no_laptop_24x7_passed": 1,
   "no_laptop_24x7_percent": 10.0,
   "no_laptop_24x7_total": 10,
-  "observed_at_utc": "2026-12-07T22:10:02.296880Z",
+  "observed_at_utc": "2026-12-07T22:39:45.176085Z",
   "one_roof_state": "NOT_PACKAGED_IN_CONTAINER",
   "publish_authorized": false,
   "schema": "ONE_ROOF_LIVE_STATE_V1",
   "truth": "Live probe mirror only. It proves the container answered and reports what it could verify; it does not authorize publishing, prove uptime between probes, or wire cloud storage.",
   "uploads_performed": 0,
-  "worker_cycle": 3
+  "worker_cycle": 15
 }

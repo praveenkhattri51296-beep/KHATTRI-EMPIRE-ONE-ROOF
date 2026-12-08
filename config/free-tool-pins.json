@@ -1,118 +1,4 @@
 {
-  "schema": "FREE_TOOL_PINS_V1",
-  "purpose": "Lifetime pin of every free tool this empire depends on: version, where it is locked, and whether a paid card is ever required.",
-  "readonly": true,
-  "paid_service_used": false,
-  "owner_rule": "No card. No paid tier. If a tool starts requiring payment it is replaced, never upgraded.",
-  "pins": [
-    {
-      "tool": "python",
-      "role": "runtime",
-      "pin": "3.12 (image and workflows)",
-      "locked_in": [
-        "Dockerfile",
-        ".github/workflows/control-plane.yml"
-      ],
-      "card_required": false
-    },
-    {
-      "tool": "actions/checkout",
-      "role": "CI checkout",
-      "pin": "3d3c42e5aac5ba805825da76410c181273ba90b1",
-      "locked_in": [
-        ".github/workflows"
-      ],
-      "card_required": false
-    },
-    {
-      "tool": "actions/setup-python",
-      "role": "CI python",
-      "pin": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
-      "locked_in": [
-        ".github/workflows"
-      ],
-      "card_required": false
-    },
-    {
-      "tool": "kokoro-onnx",
-      "role": "local neural TTS",
-      "pin": "model-files-v1.1 (kokoro-v1.0.int8.onnx)",
-      "locked_in": [
-        "scripts/empire_studio_assets.py"
-      ],
-      "source": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1",
-      "card_required": false
-    },
-    {
-      "tool": "edge-tts",
-      "role": "prosody TTS fallback",
-      "pin": "pip requirement, no API key",
-      "locked_in": [
-        "scripts/empire_studio_assets.py",
-        "requirements-test.txt"
-      ],
-      "card_required": false
-    },
-    {
-      "tool": "imageio-ffmpeg / ffmpeg",
-      "role": "video encoding",
-      "pin": "pip imageio-ffmpeg, else system ffmpeg",
-      "locked_in": [
-        "scripts/ch2_video_assembler.py",
-        "scripts/ch1_video_assembler.py"
-      ],
-      "card_required": false
-    },
-    {
-      "tool": "free GPU endpoint",
-      "role": "keyframe rendering (Colab/Kaggle/HF tunnel)",
-      "pin": "one env var: FREE_GPU_ENDPOINT_URL",
-      "locked_in": [
-        "scripts/empire_free_gpu_bridge.py"
-      ],
-      "card_required": false
-    },
-    {
-      "tool": "github releases",
-      "role": "storage + model hosting",
-      "pin": "repository itself, free for public repos",
-      "locked_in": [
-        "scripts/git_persist_state.py"
-      ],
-      "card_required": false
-    },
-    {
-      "tool": "google drive",
-      "role": "15GB storage",
-      "pin": "owner account, already wired",
-      "locked_in": [
-        "state/security-control-center.json",
-        "scripts/ch1_secrets_dropbox_sync.py"
-      ],
-      "card_required": false
-    },
-    {
-      "tool": "dropbox",
-      "role": "2GB storage",
-      "pin": "owner account, already wired",
-      "locked_in": [
-        "state/security-control-center.json",
-        "scripts/ch1_secrets_dropbox_sync.py"
-      ],
-      "card_required": false
-    },
-    {
-      "tool": "render free tier",
-      "role": "cloud worker host",
-      "pin": "docker image, free plan, no disk",
-      "locked_in": [
-        "render.yaml",
-        "Dockerfile",
-        "deployment/ch1_ch2_worker/Dockerfile"
-      ],
-      "card_required": false
-    }
-  ],
   "not_pinned_because_not_present": [
     "gemini (no adapter file yet)",
     "groq (no adapter file yet)",
@@ -120,5 +6,130 @@
     "hugging face hub (no uploader yet)",
     "supabase / neon (no database code yet)"
   ],
+  "owner_rule": "No card. No paid tier. If a tool starts requiring payment it is replaced, never upgraded.",
+  "paid_service_used": false,
+  "pins": [
+    {
+      "card_required": false,
+      "locked_in": [
+        "Dockerfile",
+        ".github/workflows/control-plane.yml"
+      ],
+      "pin": "3.12 (image and workflows)",
+      "role": "runtime",
+      "tool": "python"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        ".github/workflows"
+      ],
+      "pin": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "role": "CI checkout",
+      "tool": "actions/checkout"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        ".github/workflows"
+      ],
+      "pin": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+      "role": "CI python",
+      "tool": "actions/setup-python"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        "scripts/empire_studio_assets.py"
+      ],
+      "pin": "model-files-v1.1 (kokoro-v1.0.int8.onnx)",
+      "role": "local neural TTS",
+      "source": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1",
+      "tool": "kokoro-onnx"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        "scripts/empire_studio_assets.py",
+        "requirements-test.txt"
+      ],
+      "pin": "pip requirement, no API key",
+      "role": "prosody TTS fallback",
+      "tool": "edge-tts"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        "scripts/ch2_video_assembler.py",
+        "scripts/ch1_video_assembler.py"
+      ],
+      "pin": "pip imageio-ffmpeg, else system ffmpeg",
+      "role": "video encoding",
+      "tool": "imageio-ffmpeg / ffmpeg"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        "scripts/empire_free_gpu_bridge.py"
+      ],
+      "pin": "one env var: FREE_GPU_ENDPOINT_URL",
+      "role": "keyframe rendering (Colab/Kaggle/HF tunnel)",
+      "tool": "free GPU endpoint"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        "scripts/git_persist_state.py"
+      ],
+      "pin": "repository itself, free for public repos",
+      "role": "storage + model hosting",
+      "tool": "github releases"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        "state/security-control-center.json",
+        "scripts/ch1_secrets_dropbox_sync.py"
+      ],
+      "pin": "owner account, already wired",
+      "role": "15GB storage",
+      "tool": "google drive"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        "state/security-control-center.json",
+        "scripts/ch1_secrets_dropbox_sync.py"
+      ],
+      "pin": "owner account, already wired",
+      "role": "2GB storage",
+      "tool": "dropbox"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        "render.yaml",
+        "Dockerfile",
+        "deployment/ch1_ch2_worker/Dockerfile"
+      ],
+      "pin": "docker image, free plan, no disk",
+      "role": "cloud worker host",
+      "tool": "render free tier"
+    },
+    {
+      "card_required": false,
+      "locked_in": [
+        ".github/workflows/empire-lifetime-clone.yml",
+        "scripts/empire_clone_to_hf.py"
+      ],
+      "pin": "0.27.1 (workflow-pinned wheel) + repo khattrisupreme/khattri-empire-assets",
+      "role": "lifetime clone of irreplaceable owner assets (private repo)",
+      "tool": "huggingface_hub",
+      "verified": "63 files / 153.6 MiB uploaded successfully on 2026-12-08"
+    }
+  ],
+  "purpose": "Lifetime pin of every free tool this empire depends on: version, where it is locked, and whether a paid card is ever required.",
+  "readonly": true,
+  "schema": "FREE_TOOL_PINS_V1",
   "truth": "A pin exists only for a tool that already appears in this repository. Tools the owner listed but which have no adapter are listed as not pinned, so the pin file can never be mistaken for coverage."
 }

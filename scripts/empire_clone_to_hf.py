@@ -179,11 +179,33 @@ def upload(plan_doc: dict[str, Any], repo: str) -> dict[str, Any]:
                 "hint": "pip install huggingface_hub==0.27.1"}
 
     api = HfApi(token=token)
+
+    def _status(exc: BaseException) -> str:
+        response = getattr(exc, "response", None)
+        code = getattr(response, "status_code", None)
+        text = str(exc).replace("\n", " ")[:120]
+        return f"http_{code}:{type(exc).__name__}:{text}" if code else f"{type(exc).__name__}:{text}"
+
+    # 1. Is the token itself accepted? This is the most common failure (expired,
+    #    revoked, read-only, or copied with a trailing space) and it must be
+    #    reported as its own reason instead of a vague "repo_unavailable".
+    try:
+        who = api.whoami()
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "reason": "token_rejected", "detail": redact(_status(exc)),
+                "uploaded": 0,
+                "hint": "token must be a WRITE token for the same account as the repo"}
+    owner = (who or {}).get("name") or ""
+    if repo.split("/", 1)[0].lower() != owner.lower():
+        return {"ok": False, "reason": "token_user_mismatch", "uploaded": 0,
+                "detail": f"token_owner={owner}"}
+
     try:
         api.create_repo(repo_id=repo, repo_type="dataset", private=True, exist_ok=True)
     except Exception as exc:  # noqa: BLE001 - any client error must not crash the job
-        return {"ok": False, "reason": "repo_unavailable", "detail": redact(type(exc).__name__),
-                "uploaded": 0}
+        return {"ok": False, "reason": "repo_unavailable",
+                "detail": redact(_status(exc)), "uploaded": 0,
+                "hint": "repo name, or the token lacks write scope on it"}
 
     results = []
     for row in plan_doc["rows"]:
@@ -198,7 +220,7 @@ def upload(plan_doc: dict[str, Any], repo: str) -> dict[str, Any]:
             results.append({"local": row["local"], "remote": row["remote"], "ok": True})
         except Exception as exc:  # noqa: BLE001
             results.append({"local": row["local"], "remote": row["remote"], "ok": False,
-                            "error": redact(type(exc).__name__)})
+                            "error": redact(f"{type(exc).__name__}: {str(exc)[:120]}")})
     ok = bool(results) and all(row["ok"] for row in results)
     return {"ok": ok, "uploaded": sum(1 for row in results if row["ok"]),
             "failed": sum(1 for row in results if not row["ok"]), "rows": results}
@@ -208,8 +230,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="Emit the full plan.")
     parser.add_argument("--upload", action="store_true", help="Actually upload (needs HF_TOKEN).")
-    parser.add_argument("--repo", default=os.environ.get("HF_REPO", ""),
-                        help="owner/name of the private HF dataset repo.")
+    parser.add_argument("--repo",
+                        default=os.environ.get("HF_REPO", "khattrisupreme/khattri-empire-assets"),
+                        help="owner/name of the private HF dataset repo (default is the "
+                             "verified owner repo; the token user must match the owner).")
     parser.add_argument("--skip-tracked", action="store_true",
                         help="Skip assets git already carries. Off by default: assets under "
                              "CLONE_ROOTS are the owner's originals and are cloned even when "

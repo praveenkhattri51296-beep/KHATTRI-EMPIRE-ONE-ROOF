@@ -126,6 +126,37 @@ PLATFORM = {
 }
 
 
+def _read_state(rel: str) -> dict:
+    try:
+        doc = json.loads((ROOT / rel).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _cloud_attested() -> bool:
+    """True only when the live snapshot proves the host answered recently.
+
+    The snapshot folds the committed keepalive probe into
+    ``local_evidence``; a stale or absent record is not attestation.
+    """
+    doc = _read_state("state/one-roof-live.json")
+    evidence = (doc.get("local_evidence") or {}).get(
+        "live_cloud_host_heartbeat_attested") or {}
+    if evidence.get("attested") is True:
+        return True
+    return doc.get("no_laptop_24x7_percent") == 100 and doc.get("container_live") is True
+
+
+def _secrets_present() -> bool:
+    """All fifteen tracked secrets present, read from the hourly attestation."""
+    doc = _read_state("state/env-presence-attestation.json")
+    present = doc.get("present")
+    if not isinstance(present, dict) or not present:
+        return False
+    return all(value is True for value in present.values())
+
+
 def _gate_rate() -> float:
     names = """hygiene_gate agent_guard control_plane_coverage_gate production_gate
     storage_hygiene_gate autonomy_control_gate unattended_safety_gate canon_continuity_gate
@@ -173,13 +204,14 @@ def main() -> int:
         and workflows.get("healthy_count") == workflows.get("checked")
         and workflows.get("checked", 0) > 0
     )
-    platform["cloud_attested"] = bool(
-        (_run("one_roof_live_snapshot.py", "--check-only", timeout=120) or {}).get("ok")
-    ) or bool(json.loads((ROOT / "state" / "one-roof-live.json").read_text(encoding="utf-8"))
-              .get("no_laptop_24x7_percent") == 100)
-    env_status = json.loads((ROOT / "state" / "env-status.json").read_text(encoding="utf-8"))
-    platform["secrets_present"] = bool(env_status) and all(
-        str(v).upper() != "MISSING" for v in env_status.values())
+    # Cloud is attested by the snapshot's own folded evidence, not by hoping for
+    # a --check-only flag that never existed. A missing or unreadable file is
+    # simply not attested; it must never raise and never round up.
+    platform["cloud_attested"] = _cloud_attested()
+    # The presence attestation the env-attest workflow writes every hour is the
+    # only record of what the repository really holds. env-status.json is a stale
+    # three-name leftover and must not stand in for it.
+    platform["secrets_present"] = _secrets_present()
 
     # Content readiness is the mean of the six channel scores. This is the
     # number that matters: it counts only things that exist as finished work.

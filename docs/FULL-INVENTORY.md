@@ -2,7 +2,7 @@
 
 Generated from the repository by `scripts/full_inventory.py`. Read-only: no publishing, no network, no secrets.
 
-**237 modules** · **162 LIVE** · **71 BUILT-IDLE** · **4 DESIGNED** · **31 workflows**
+**237 modules** · **162 LIVE** · **73 BUILT-IDLE** · **2 DESIGNED** · **31 workflows**
 
 | Status | Meaning |
 |---|---|
@@ -48,7 +48,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 32 | `ep01_stage3_preflight.py` | Deterministic internal originality and policy preflight for active EP01. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 33 | `ep01_stage_score.py` | Verify EP01 exact-candidate page scores and fail-closed stage state. | **LIVE** | workflow runs it: `control-plane.yml` |
 
-## CH2 · Toonbaazi (YouTube) — 35 modules (27 live / 6 idle / 2 designed)
+## CH2 · Toonbaazi (YouTube) — 35 modules (27 live / 8 idle / 0 designed)
 
 | # | Module | What it does | Status | Proof |
 |---|---|---|---|---|
@@ -78,12 +78,12 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 24 | `season2_treatment_lock.py` | Verify the non-canon Season 2 treatment lab stays original, balanced and fail-closed. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 25 | `season_evolution_lock.py` | Verify EP01 registry truth and fail-closed future-season evolution rules. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 26 | `series_blueprint_score.py` | Verify the scoped Toonbaazi blueprint ambition score. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 27 | `toonbaazi_backtest.py` | — | **DESIGNED** | no workflow, no test |
-| 28 | `toonbaazi_battle.py` | Run an evidence-honest 100-200 option structural battle for one episode. | **DESIGNED** | no workflow, no test |
+| 27 | `toonbaazi_backtest.py` | — | **BUILT-IDLE** | unit-tested in `test_toonbaazi_backtest.py`, nothing executes it |
+| 28 | `toonbaazi_battle.py` | Run an evidence-honest 100-200 option structural battle for one episode. | **BUILT-IDLE** | unit-tested in `test_toonbaazi_battle.py`, nothing executes it |
 | 29 | `toonbaazi_channel_lock.py` | Verify the Toonbaazi identity and protected-cloud-folder lock. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 30 | `toonbaazi_sources.py` | Offline, immutable import/verification for owner-exported Drive canon files. | **BUILT-IDLE** | unit-tested in `test_toonbaazi.py`, nothing executes it |
 | 31 | `toonbaazi_truth.py` | Fast, read-only verifier for Toonbaazi's single repository truth index. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 32 | `toonbaazi_validate.py` | Validate versioned Toonbaazi canon and production inventory without network access. | **BUILT-IDLE** | unit-tested in `test_ultimate_status_safety.py`, nothing executes it |
+| 32 | `toonbaazi_validate.py` | Validate versioned Toonbaazi canon and production inventory without network access. | **BUILT-IDLE** | unit-tested in `test_toonbaazi_validate.py`, nothing executes it |
 | 33 | `viseme_timing_engine.py` | Audio -> mouth-shape (viseme) timing engine. A CPU-only, no-API-key, | **LIVE** | imported and called by `ch2_neural_animate.py`, `ch2_video_assembler.py` |
 | 34 | `voice_audition_registry_gate.py` | Verify owner-gated voice audition preservation and rejected-ID boundaries. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 35 | `voice_system_gate.py` | Verify Toonbaazi voice research and reproducible casting boundaries. | **LIVE** | workflow runs it: `control-plane.yml` |

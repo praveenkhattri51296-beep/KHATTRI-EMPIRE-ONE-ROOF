@@ -3681,8 +3681,10 @@
       "module": "toonbaazi_backtest.py",
       "purpose": "",
       "scheduled_by": [],
-      "status": "DESIGNED",
-      "tests": []
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_toonbaazi_backtest.py"
+      ]
     },
     {
       "category": "CH2 \u00b7 Toonbaazi (YouTube)",
@@ -3692,8 +3694,10 @@
       "module": "toonbaazi_battle.py",
       "purpose": "Run an evidence-honest 100-200 option structural battle for one episode.",
       "scheduled_by": [],
-      "status": "DESIGNED",
-      "tests": []
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_toonbaazi_battle.py"
+      ]
     },
     {
       "category": "CH2 \u00b7 Toonbaazi (YouTube)",
@@ -3722,7 +3726,8 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_toonbaazi.py"
+        "test_toonbaazi.py",
+        "test_toonbaazi_sources.py"
       ]
     },
     {
@@ -3752,6 +3757,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_toonbaazi_validate.py",
         "test_ultimate_status_safety.py"
       ]
     },
@@ -3919,7 +3925,8 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_treasury_and_self_improver.py"
+        "test_treasury_and_self_improver.py",
+        "test_video_performance_self_improver.py"
       ]
     },
     {
@@ -4035,8 +4042,8 @@
   "schema": "FULL_INVENTORY_V1",
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
-    "built_idle": 71,
-    "designed": 4,
+    "built_idle": 73,
+    "designed": 2,
     "live": 162,
     "modules": 237,
     "workflows": 31

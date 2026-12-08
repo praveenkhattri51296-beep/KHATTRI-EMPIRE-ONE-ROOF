@@ -116,10 +116,20 @@ def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str]) -> di
     body = json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(url, data=body, method="POST", headers={
         "Content-Type": "application/json", "Accept": "application/json", **headers})
-    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        if response.status != 200:
-            raise OSError(f"http_{response.status}")
-        return json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            raw = response.read().decode("utf-8", "replace")
+            if response.status != 200:
+                raise OSError(f"http_{response.status}")
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", "replace")
+        raise OSError(f"http_{exc.code}:{raw[:200]}") from exc
+    try:
+        return json.loads(raw)
+    except ValueError as exc:
+        # A non-JSON body is a real answer (an HTML error page, a proxy block).
+        # Keep a snippet so the trail names what came back instead of guessing.
+        raise ValueError(f"non_json_body:{raw[:160]!r}") from exc
 
 
 def _extract_gemini(data: dict[str, Any]) -> str:

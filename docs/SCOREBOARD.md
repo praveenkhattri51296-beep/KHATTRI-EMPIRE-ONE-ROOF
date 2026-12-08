@@ -1,6 +1,6 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-08T16:46:02+00:00`
+Generated: `2026-12-08T16:59:04+00:00`
 
 ## Three numbers, three different questions
 
@@ -8,7 +8,7 @@ Generated: `2026-12-08T16:46:02+00:00`
 |---|---|---|
 | 🏗️ Build health | **100%** | code, gates, tests theek hain? |
 | 🎯 Mission | **45%** | business goal pura hua? |
-| ⚡ Live 24/7 | **60.0%** | cloud bina laptop ke chalta hai? |
+| ⚡ Live 24/7 | **70.0%** | cloud bina laptop ke chalta hai? |
 
 Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi karta.
 
@@ -36,8 +36,8 @@ CH2 review: **7/15** checks pass · master videos in repo: **1**
 - container live: `True`
 - contracts valid: `True`
 - state: `ONE_ROOF_CONTRACTS_VALID_NOT_LIVE`
-- observed: `2026-12-08T16:46:01.678660Z`
-- no-laptop checkpoints: `6/10`
+- observed: `2026-12-08T16:59:03.675122Z`
+- no-laptop checkpoints: `7/10`
 
 ## Channels
 

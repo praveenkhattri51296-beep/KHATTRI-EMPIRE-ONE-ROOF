@@ -14,28 +14,27 @@
   },
   "local_evidence": {
     "live_cloud_host_heartbeat_attested": {
-      "age_hours": 0.05,
+      "age_hours": 0.07,
       "attested": true,
       "checkpoint": "live_cloud_host_heartbeat_attested",
-      "committed_at_utc": "2026-12-08T16:42:49Z",
+      "committed_at_utc": "2026-12-08T16:54:59Z",
       "reason": "host answered 200 in a fresh keepalive commit",
       "source": "state/one-roof-keepalive.json"
     }
   },
   "missing_checkpoints": [
     "drive_automated_cloud_sync_wired",
-    "drive_mapping_and_security_verified",
     "dropbox_automated_cloud_sync_wired",
     "dropbox_sync_and_security_verified"
   ],
-  "no_laptop_24x7_passed": 6,
-  "no_laptop_24x7_percent": 60.0,
+  "no_laptop_24x7_passed": 7,
+  "no_laptop_24x7_percent": 70.0,
   "no_laptop_24x7_total": 10,
-  "observed_at_utc": "2026-12-08T16:46:01.678660Z",
+  "observed_at_utc": "2026-12-08T16:59:03.675122Z",
   "one_roof_state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE",
   "publish_authorized": false,
   "schema": "ONE_ROOF_LIVE_STATE_V1",
   "truth": "Live probe mirror only. It proves the container answered and reports what it could verify; it does not authorize publishing, prove uptime between probes, or wire cloud storage.",
   "uploads_performed": 0,
-  "worker_cycle": 3
+  "worker_cycle": 4
 }

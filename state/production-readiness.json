@@ -36,16 +36,15 @@
     "endpoint": "https://youtube-uploader-qbs4.onrender.com/one-roof",
     "missing_checkpoints": [
       "drive_automated_cloud_sync_wired",
-      "drive_mapping_and_security_verified",
       "dropbox_automated_cloud_sync_wired",
       "dropbox_sync_and_security_verified"
     ],
-    "observed_at_utc": "2026-12-08T16:46:01.678660Z",
-    "passed": 6,
+    "observed_at_utc": "2026-12-08T16:59:03.675122Z",
+    "passed": 7,
     "state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE",
     "total": 10
   },
-  "generated_at_utc": "2026-12-08T16:46:02+00:00",
+  "generated_at_utc": "2026-12-08T16:59:04+00:00",
   "lane_states": {
     "ch1": "OWNER_PROTECTED_STATUS_ONLY",
     "ch2": "BLOCKED_PRODUCTION_NOT_READY",
@@ -157,7 +156,7 @@
   },
   "numbers": {
     "build_percent": 100,
-    "live_24x7_percent": 60.0,
+    "live_24x7_percent": 70.0,
     "mission_percent": 45
   },
   "numbers_stale_from": {},

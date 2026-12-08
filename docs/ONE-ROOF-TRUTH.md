@@ -714,3 +714,115 @@ So **three of the integration credentials the repo tracks are missing.** Earlier
 ## THE SINGLE SENTENCE
 
 > The empire is **66.7% machine and 28.6% output**, which is **32.9% overall** — because a factory that has never shipped still has not shipped.
+
+---
+
+# THE LAST 10% NOBODY EVER MEASURED
+
+Everything above is the repo. This section is what the repo **cannot** see, listed so no future session can call it "done".
+
+## 1. IN-FLIGHT WORK RIGHT NOW
+
+A full CH2 EP01 render was launched this session and **is still running**:
+
+| Fact | Value |
+|---|---|
+| Process | `ch2_video_assembler.py --out /tmp/render/ep01.mp4` |
+| Segments produced | **152** video segments, 247 MB |
+| Duration target | 513 seconds (8:33) |
+| **Location** | **`/tmp` — outside the repository, will NOT survive** |
+| Final file | `/tmp/render/ep01.mp4` — still 0 bytes |
+
+**This is the single biggest unsaved thing in the project.** The render is in a temporary directory. If this session ends before the segments are concatenated, the work is lost and must be redone.
+
+**Next session must know: check `/tmp/render/`, check `/tmp/tmp4nhpu0d2/` for `vseg_*.mp4`, before re-rendering.**
+
+## 2. WHAT A SANDBOX CANNOT DO AT ALL
+
+Not "blocked today" — structurally impossible from here:
+
+| Cannot do | Why | Where it must happen |
+|---|---|---|
+| Rename the repo | GitHub App lacks admin | owner |
+| Read or write secrets | App permission 403 | owner |
+| Reach render host | TLS closed | host side |
+| Reach RSS/news feeds | TLS closed | **GitHub Actions (proven works)** |
+| Read YouTube API | 401/403 | Actions with credentials |
+| Keep a process alive between turns | sandbox is ephemeral | Render / VPS / Actions |
+| Trust that `/tmp` survives | not a volume | must commit to repo or Drive |
+
+## 3. THE UNSAVED-OUTPUT RULE
+
+Any artifact produced in `/tmp` is **not part of the empire**. It is a demo.
+To count, it must land in one of:
+- the repo (`toonbaazi/output/...`)
+- a GitHub Actions artifact (retained 90 days)
+- Google Drive / Dropbox (per the storage contract)
+
+**So even a finished 8-minute video in `/tmp` would still score `render: false` in `overall_empire_score.py`.** That is deliberate: the score measures what the empire owns, not what a sandbox once computed.
+
+## 4. WHAT IS STILL UNMEASURED
+
+| Question | Answer | Why unmeasurable |
+|---|---|---|
+| Will the uploaded video look good? | unknown | never watched by a human |
+| Will the audio be intelligible? | unknown | never heard |
+| What is the real CFR/RIFE smoothness? | unknown | GPU studio never run |
+| Does lip-sync actually align? | unknown | MuseTalk path never executed |
+| What is the true watch-time? | unknown | 0 videos published |
+| What is the CTR? | unknown | no impressions |
+| What does the audience think? | unknown | no audience |
+| Are the 12 scripts of season 1 good? | unknown | 11 have no script at all |
+
+## 5. THE THINGS THAT ONLY THE OWNER CAN DO
+
+Restated because every session forgets them:
+
+1. Close **CH1 Line 1** with the private owner receipt (`strict_line_progression_gate` waits on it).
+2. Approve the finished episode (receipt #7).
+3. Flip `external_publish_authorized`.
+4. Supply the **Instagram concept** (canon says RESERVED).
+5. Provide `YT_CREDENTIALS`, `YT_TOKENS_MAIN`, `DROPBOX_TOKEN`.
+6. Provision trust roots and managed vaults.
+7. Point the render host at a working certificate, or move it.
+
+## 6. THE COMPLETE, FINAL, HONEST LEDGER
+
+| | Count |
+|---|---|
+| Files in the empire | 1,155 |
+| Scripts | 227 |
+| Tests passing | 3,503 |
+| Workflows green | 12 / 12 |
+| Gates passing | 51 / 61 |
+| Vault layers audited | 170 (100 treasury + 70 others) |
+| Security layers written | 26 |
+| Agents defined | 34 (of 36) |
+| Agents actually working | **0** |
+| Episodes scripted | 1 (of 12) |
+| Videos rendered and saved | **0** |
+| Videos published | **0** |
+| Views | **0** |
+| Subscribers | **0** |
+| Money measured | **0 fields** |
+| Overall empire score | **32.9%** |
+| Machinery score | **66.7%** |
+| Output score | **28.6%** |
+
+## 7. IF THIS IS THE LAST MESSAGE OF THE SESSION
+
+Read these, in this order:
+1. `docs/ONE-ROOF-TRUTH.md` (this file)
+2. `docs/EMPIRE-COMPLETE.md`
+3. `python scripts/overall_empire_score.py`
+4. `python scripts/one_roof_lane_status.py`
+
+Then do exactly this:
+1. `rm -rf **/__pycache__` (or the storage gate fails)
+2. Check `/tmp/render/` and `/tmp/tmp*/vseg_*.mp4` for a salvageable render
+3. `pip install -r requirements-render.txt` (now fixed)
+4. Render → save into `toonbaazi/output/tb-s01e01/`
+5. Run the 6 receipt builders
+6. Ask the owner for #7 and the flag
+
+**Do not start anything else before step 4. Every session so far has built more machine instead of finishing one video.**

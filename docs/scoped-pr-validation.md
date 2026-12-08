@@ -86,6 +86,32 @@ delete operation; its default is network-free dry-run, and writes require a
 private Telegram owner-chat callback bound to the exact action's SHA-256,
 followed by an ETag-bound read-before/write/read-after sequence.
 
+## Bootstrap #419 — lifetime clone surface
+
+The owner asked for a real clone of the things that cannot be regenerated. The
+answer is a private Hugging Face repo, not a copy of every open-source tool
+(those are reproducible from `config/free-tool-pins.json`). This bootstrap is
+pinned to PR #419, branch `arena/3c89366c-bootstrap419`, exact base
+`8094bb3a8add960daad394b27c415b19bc14c6ec` (the #418 merge), and registers five
+paths:
+
+- `.github/workflows/empire-lifetime-clone.yml` — weekly, read-only, dry-run by
+  default; a real upload needs the optional `HF_TOKEN` secret **and** an explicit
+  dispatch input; the job exits 0 with the plan printed when either is missing,
+  so it is green but never pretends a backup happened.
+- `scripts/empire_clone_to_hf.py` — the planner. Clones only assets under
+  `CLONE_ROOTS` (owner keyframes, masters, branding). Credential-shaped paths
+  (`.env`, `*token*`, `*secret*`, `.pem`, `.netrc`, `id_rsa`, oauth JSON) and the
+  vault/archive blobs are refused by code. Default is a dry plan: zero network.
+- `tests/test_empire_clone_to_hf.py` — 13 tests: nothing credential-like is ever
+  planned, remote paths stay under `khattri-empire/`, sizes add up, no
+  open-source tree is copied, upload without a token does nothing.
+- `config/pipeline-registry.json` and its `kit-source-v11.23` mirror — the new
+  workflow must be registered as non-publishing and non-destructive, which
+  `test_repository_hygiene` enforces.
+
+The base control blobs are re-pinned to the #418 merge. No gate is relaxed.
+
 ## Bootstrap #417 — Hugging Face storage surface
 
 The #416 heartbeat still showed the Hugging Face hop as `MISSING` in the storage

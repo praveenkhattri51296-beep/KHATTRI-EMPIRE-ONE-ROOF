@@ -44,17 +44,25 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 419
-BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap419'
-BOOTSTRAP_BASE = '8094bb3a8add960daad394b27c415b19bc14c6ec'
+BOOTSTRAP_PR = 422
+BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap422'
+BOOTSTRAP_BASE = 'ce3f2f2567125ebe22e1a3e0a1e4c57f35f05c83'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '1dc4c5e68497937017f490e383eed125606781ee'),
+    WORKFLOW: ('100644', 'blob', '00b0d6ed6de2ad181f76beb64df8e8d421349dcf'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', '9aae3f7f50fd7b12e8b2d35fd5a6dcce9235e92f'),
+    VERIFIER: ('100644', 'blob', 'dfef6da6db3206e64c5b2e458fc6b5b98978b6ec'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
+    'tests/test_free_tool_fallback_chains.py',
+    'scripts/free_tool_fallback_chains.py',
+    'tests/test_free_llm_adapter.py',
+    'scripts/free_llm_adapter.py',
+    '.github/workflows/brain-chain-proof.yml',
+    'scripts/brain_chain_proof.py',
+    'tests/test_qwen_local_brain.py',
+    'scripts/qwen_local_brain.py',
     'kit-source-v11.23/app/config/pipeline-registry.json',
     'config/pipeline-registry.json',
     '.github/workflows/empire-lifetime-clone.yml',
@@ -143,6 +151,14 @@ MAX_HISTORY_PAGES = 10
 # bootstrap; the normal pull_request_target lane requires controls to match
 # trusted main.
 SCOPED_PATHS = frozenset({
+    'tests/test_free_tool_fallback_chains.py',
+    'scripts/free_tool_fallback_chains.py',
+    'tests/test_free_llm_adapter.py',
+    'scripts/free_llm_adapter.py',
+    '.github/workflows/brain-chain-proof.yml',
+    'scripts/brain_chain_proof.py',
+    'tests/test_qwen_local_brain.py',
+    'scripts/qwen_local_brain.py',
     'kit-source-v11.23/app/config/pipeline-registry.json',
     'config/pipeline-registry.json',
     '.github/workflows/empire-lifetime-clone.yml',

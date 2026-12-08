@@ -69,6 +69,20 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "url": "https://models.github.ai/inference/chat/completions",
         "credit_url": "https://github.com/settings/tokens",
     },
+    {
+        # 4th brain: an OpenAI-compatible server running the Qwen weights on a
+        # free Kaggle/Colab T4. This hop is *your own tunnel*, not a hosted
+        # provider, so it is keyed by a URL instead of an API key. The weights
+        # themselves are verified separately (see scripts/qwen_local_brain.py)
+        # because they live on Hugging Face, not in this repository.
+        "id": "qwen_local",
+        "label": "Qwen on free Kaggle/Colab T4 (your own tunnel)",
+        "env": ("QWEN_LOCAL_URL",),
+        "env_kind": "url",
+        "model": os.environ.get("QWEN_LOCAL_MODEL", "strata-engine/Qwen4-35B-A3B-Strata"),
+        "url": "https://api.example.invalid/v1/chat/completions",  # replaced at call time
+        "credit_url": "https://colab.research.google.com/",
+    },
 )
 
 
@@ -146,14 +160,30 @@ def _call_openai_style(provider: dict[str, Any], key: str, prompt: str, system: 
     return _extract_openai(_post_json(provider["url"], payload, {"Authorization": "Bearer " + key}))
 
 
+def _call_qwen_local(provider: dict[str, Any], key: str, prompt: str, system: str) -> str:
+    """Talk to the owner's own OpenAI-compatible tunnel on a free T4."""
+    base = (key or "").strip().rstrip("/")
+    if not (base.startswith("https://") or base.startswith("http://")):
+        raise ValueError("qwen_local_url_invalid")
+    payload = {
+        "model": provider["model"],
+        "temperature": 0.7,
+        "max_tokens": MAX_TOKENS,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+    }
+    # The tunnel carries no secret of ours; it must be reachable and answer 200.
+    return _extract_openai(_post_json(base + "/v1/chat/completions", payload, {}))
+
+
 CALLERS: dict[str, Callable[[dict[str, Any], str, str, str], str]] = {
     "gemini": _call_gemini,
     "groq": _call_openai_style,
     "github_models": _call_openai_style,
+    "qwen_local": _call_qwen_local,
 }
 
 
-def generate(prompt: str, system: str = "", *, max_hops: int = 3) -> dict[str, Any]:
+def generate(prompt: str, system: str = "", *, max_hops: int | None = None) -> dict[str, Any]:
     """Try each wired provider in order. Returns text plus an honest trail.
 
     Never raises: a dead chain returns ok=False with the reason per hop, so the
@@ -163,7 +193,8 @@ def generate(prompt: str, system: str = "", *, max_hops: int = 3) -> dict[str, A
     if not prompt:
         return {"ok": False, "text": "", "provider": None, "trail": [], "reason": "empty_prompt"}
     trail: list[dict[str, Any]] = []
-    for provider in PROVIDERS[:max_hops]:
+    chain = PROVIDERS if max_hops is None else PROVIDERS[:max_hops]
+    for provider in chain:
         key, env_name = _key_for(provider)
         if not key:
             trail.append({"id": provider["id"], "state": "WIRED_NO_KEY"})

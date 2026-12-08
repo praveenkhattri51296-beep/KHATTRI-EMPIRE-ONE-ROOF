@@ -148,6 +148,12 @@
       "schedule": "17 4 * * 1",
       "external_publish": false,
       "destructive_actions": false
+    },
+    "brain-chain-proof.yml": {
+      "purpose": "daily read-only proof of the 4-hop free brain chain (no publish, no writes)",
+      "schedule": "43 5 * * *",
+      "external_publish": false,
+      "destructive_actions": false
     }
   },
   "retired_workflows": [

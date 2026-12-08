@@ -760,7 +760,7 @@
       "tests": [
         "test_ch1_secrets_dropbox_sync.py",
         "test_one_roof_keepalive.py",
-        "test_repo_identity_binding.py"
+        "test_worker_image_evidence.py"
       ]
     },
     {
@@ -901,7 +901,6 @@
       "status": "BUILT-IDLE",
       "tests": [
         "test_ch1_youtube_oauth_consent.py",
-        "test_repo_identity_binding.py",
         "test_scoped_pr_validation.py"
       ]
     },
@@ -1518,8 +1517,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_ci_billing_recovery_watch.py",
-        "test_repo_identity_binding.py"
+        "test_ci_billing_recovery_watch.py"
       ]
     },
     {
@@ -1959,8 +1957,7 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_empire_token_lifecycle.py",
-        "test_repo_identity_binding.py"
+        "test_empire_token_lifecycle.py"
       ]
     },
     {
@@ -2812,8 +2809,7 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_owner_status_view.py",
-        "test_repo_identity_binding.py"
+        "test_owner_status_view.py"
       ]
     },
     {
@@ -3389,7 +3385,7 @@
       "tests": [
         "test_full_inventory.py",
         "test_main_scoped_audit.py",
-        "test_repo_identity_binding.py"
+        "test_scoped_pr_validation.py"
       ]
     },
     {

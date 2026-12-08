@@ -24,9 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OWNER = "praveenkhattri51296-beep"
 REPOSITORY = OWNER + "/KHATTRI-EMPIRE-ONE-ROOF"
 # The repository was renamed from youtube-uploader after this owner comment was
-# written. Live API identity above is the current name; the pinned historical
-# document below must keep the name it was hashed under, otherwise the record
-# and its sha256 could not both be verified.
+# written. Live API identity above uses the current name; the pinned historical
+# document below keeps the name it was hashed under so its sha256 still verifies.
 HISTORICAL_REPOSITORY = OWNER + "/youtube-uploader"
 PR_NUMBER = 64
 BRANCH = "arena/7ddb0b1d-youtube-uploader"

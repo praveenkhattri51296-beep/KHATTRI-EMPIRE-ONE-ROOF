@@ -574,6 +574,12 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_ch2_master_ingest.py',
             'scripts/ch2_master_ingest.py',
             '.github/workflows/ch2-master-release.yml',
+            # PR #467: rename wiring only — identity checks plus the tests pinning them.
+            'scripts/ch1_youtube_oauth_consent.py',
+            'tests/test_ch1_youtube_oauth_consent.py',
+            'scripts/owner_validation_authorization.py',
+            'tests/test_owner_validation_authorization.py',
+            'tests/test_ci_checkout_scope.py',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

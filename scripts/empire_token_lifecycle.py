@@ -288,7 +288,7 @@ def check_meta_lane(
     app_id = os.environ.get("META_APP_ID", "").strip()
     app_secret = os.environ.get("META_APP_SECRET", "").strip()
     gh_pat = os.environ.get("GH_SECRETS_SYNC_TOKEN", "").strip()
-    repo = os.environ.get("GITHUB_REPOSITORY", "praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF").strip()
+    repo = os.environ.get("GITHUB_REPOSITORY", "praveenkhattri51296-beep/youtube-uploader").strip()
     secrets = [token, app_secret, gh_pat]
 
     # 1. Live profile verification

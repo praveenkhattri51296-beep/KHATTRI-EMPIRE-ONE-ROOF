@@ -54,7 +54,7 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.assertFalse(self.build()['ok'])
 
     def test_live_ci_requires_exact_open_pr_head_and_success(self):
-        value = {'url':'https://github.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/pull/12', 'state':'OPEN', 'isDraft':True,
+        value = {'url':'https://github.com/praveenkhattri51296-beep/youtube-uploader/pull/12', 'state':'OPEN', 'isDraft':True,
                  'headRefOid':'a'*40, 'statusCheckRollup':[{'name':'audit','workflowName':'Creator Control Plane','status':'COMPLETED','conclusion':'SUCCESS','completedAt':'2026-11-13T00:00:00Z'}]}
         with patch.object(center, 'command', return_value=json.dumps(value)):
             self.assertEqual(center.live_pr('a'*40)['state'], 'SUCCESS')
@@ -75,7 +75,7 @@ class OwnerControlCenterTests(unittest.TestCase):
 
     def test_line1_requires_receipt_control_clean_source_and_exact_ci(self):
         self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'VERIFIED', 'source_commit':'a'*40, 'tracked_worktree':'CLEAN_TRACKED'}]
-        pr = {'state':'SUCCESS', 'url':'https://github.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/pull/12', 'head':'a'*40}
+        pr = {'state':'SUCCESS', 'url':'https://github.com/praveenkhattri51296-beep/youtube-uploader/pull/12', 'head':'a'*40}
         report = self.build(live=True, receipt_ready=True, pr=pr)
         self.assertEqual(report['ch1_line_1']['state'], 'VERIFIED_READ_ONLY_OWNER_CONTROL')
         self.assertEqual(report['transition_to_line_2']['state'], 'PENDING_OWNER_CANON')
@@ -93,9 +93,9 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.assertEqual(self.build(live=True, receipt_ready=True, pr=pr)['ch1_line_1']['state'], 'PENDING_LOCAL_RECEIPT_OR_CONTROL')
 
     def test_post_merge_main_requires_exact_successful_push_audit(self):
-        sha = 'a'*40; url = 'https://github.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/actions/runs/12'
+        sha = 'a'*40; url = 'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/12'
         ref = {'object': {'sha': sha}}
-        repo = {'full_name': 'praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF'}
+        repo = {'full_name': 'praveenkhattri51296-beep/youtube-uploader'}
         run = {'id': 12, 'head_sha': sha, 'head_branch': 'main', 'event': 'push', 'status': 'completed', 'conclusion': 'success', 'html_url': url,
                'path': '.github/workflows/control-plane.yml', 'repository': repo, 'head_repository': repo}
         steps = [{'name': n, 'status':'completed', 'conclusion':'success'} for n in ('Tests', 'Strict progression and scoped evidence view')]
@@ -134,7 +134,7 @@ class OwnerControlCenterTests(unittest.TestCase):
     def test_main_and_pr_ci_cannot_substitute_for_each_other(self):
         sha = 'a'*40
         self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'VERIFIED', 'source_commit':sha, 'tracked_worktree':'CLEAN_TRACKED'}]
-        result = {'state':'SUCCESS', 'head':sha, 'url':'https://github.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/actions/runs/12'}
+        result = {'state':'SUCCESS', 'head':sha, 'url':'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/12'}
         report = self.build(branch='main', live=True, receipt_ready=True, main_audit=result)
         self.assertEqual(report['ch1_line_1']['state'], 'VERIFIED_READ_ONLY_OWNER_CONTROL')
         self.assertEqual(report['ci']['live_ci_source'], 'MAIN_PUSH_AUDIT')
@@ -207,7 +207,7 @@ class OwnerControlCenterTests(unittest.TestCase):
     def test_recorded_main_checkpoint_never_substitutes_for_feature_branch_ci(self):
         self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'VERIFIED', 'source_commit':'a'*40, 'tracked_worktree':'CLEAN_TRACKED'}]
         main = {'state':'SUCCESS', 'head':'b'*40, 'source':'MAIN_PUSH_AUDIT', 'run_id':12,
-                'url':'https://github.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/actions/runs/12'}
+                'url':'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/12'}
         report = self.build(live_main_checkpoint=True, main_audit=main, receipt_ready=True)
         self.assertEqual(report['recorded_main_checkpoint']['state'], 'SUCCESS')
         self.assertFalse(report['recorded_main_checkpoint']['matches_clean_worktree'])

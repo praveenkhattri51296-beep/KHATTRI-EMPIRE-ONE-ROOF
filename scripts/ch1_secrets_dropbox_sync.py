@@ -32,7 +32,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 MAPPING_PATH = ROOT / "config" / "ch1-secrets-dropbox.json"
-DEFAULT_REPO = "praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF"
+DEFAULT_REPO = "praveenkhattri51296-beep/youtube-uploader"
 
 
 def load_mapping(path: Path = MAPPING_PATH) -> list[dict[str, Any]]:

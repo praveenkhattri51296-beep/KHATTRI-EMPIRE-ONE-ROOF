@@ -92,7 +92,12 @@ class FailoverTests(unittest.TestCase):
             result = adapter.generate("hello")
         self.assertTrue(result["ok"])
         self.assertEqual(result["provider"], "groq")
-        self.assertEqual(result["trail"][0], {"id": "gemini", "state": "FAILED", "reason": "OSError"})
+        first = result["trail"][0]
+        self.assertEqual(first["id"], "gemini")
+        self.assertEqual(first["state"], "FAILED")
+        self.assertEqual(first["error"], "OSError")
+        # The message must survive: a bare class name hides why it died.
+        self.assertEqual(first["reason"], "boom")
 
     def test_empty_answer_counts_as_failure_not_success(self):
         with mock.patch.dict(adapter.CALLERS, {"gemini": lambda *a: "   "}), \

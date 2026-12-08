@@ -315,6 +315,7 @@
       "status": "LIVE",
       "tests": [
         "test_animatic_preflight.py",
+        "test_build_dialogue_timing.py",
         "test_nonarchive_verification.py"
       ]
     },
@@ -431,6 +432,7 @@
       "status": "LIVE",
       "tests": [
         "test_animatic_preflight.py",
+        "test_build_scratch_subtitles.py",
         "test_nonarchive_verification.py"
       ]
     },
@@ -565,7 +567,9 @@
       "purpose": "EXIF / Owner-leak scrubber + False-Strike SHA-256 counter-proof \u2014 Stage 1.",
       "scheduled_by": [],
       "status": "LIVE",
-      "tests": []
+      "tests": [
+        "test_ch1_exif_scrubber.py"
+      ]
     },
     {
       "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
@@ -578,7 +582,9 @@
       "purpose": "IG / FB God-Tier Pre-GO Prep \u2014 Stage 1 prep, report-only.",
       "scheduled_by": [],
       "status": "LIVE",
-      "tests": []
+      "tests": [
+        "test_ch1_igfb_prep.py"
+      ]
     },
     {
       "category": "CH1 \u00b7 Unfortunately Human (YouTube)",

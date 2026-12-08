@@ -571,6 +571,9 @@ class ScopedMetadataTests(unittest.TestCase):
             'dashboard/ultimate-workboard.html',
             'kit-source-v11.23/app/config/ultimate-master-workboard.json',
             'kit-source-v11.23/app/config/pipeline-registry.json',
+            'tests/test_ch2_master_ingest.py',
+            'scripts/ch2_master_ingest.py',
+            '.github/workflows/ch2-master-release.yml',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

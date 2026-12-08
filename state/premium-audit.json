@@ -687,7 +687,16 @@
     "base_quality_gate_pass",
     "length_fit_shorts"
    ]
+  },
+  {
+   "channel": "Instagram",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-08T04:38:51.047607+00:00",
+   "subject": "IG-DAILY-LATEST",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-08T04:26:45.991974+00:00"
+ "updated_at_utc": "2026-12-08T04:38:51.047767+00:00"
 }

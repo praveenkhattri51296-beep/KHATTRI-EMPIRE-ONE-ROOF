@@ -1,0 +1,36 @@
+{
+  "schema": "ONE_ROOF_KEEPALIVE_V1",
+  "observed_at_utc": "2026-12-08T11:47:27.621411+00:00",
+  "host": "https://youtube-uploader-qbs4.onrender.com",
+  "up": true,
+  "answered": {
+    "url": "https://youtube-uploader-qbs4.onrender.com/one-roof",
+    "ok": true,
+    "status": 200,
+    "bytes": 2048
+  },
+  "http_probes": [
+    {
+      "url": "https://youtube-uploader-qbs4.onrender.com/one-roof",
+      "ok": true,
+      "status": 200,
+      "bytes": 2048
+    },
+    {
+      "url": "https://youtube-uploader-qbs4.onrender.com/healthz",
+      "ok": false,
+      "status": 404,
+      "reason": "http_error"
+    },
+    {
+      "url": "https://youtube-uploader-qbs4.onrender.com/",
+      "ok": true,
+      "status": 200,
+      "bytes": 2048
+    }
+  ],
+  "tls": {
+    "skipped": "http answered"
+  },
+  "truth": "A skipped probe is not an up. This file records what the runner saw at this minute and nothing about the minutes between."
+}

@@ -145,8 +145,10 @@
       "module": "autocut.py",
       "purpose": "Conservatively tighten a video with auto-editor.",
       "scheduled_by": [],
-      "status": "DESIGNED",
-      "tests": []
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_autocut.py"
+      ]
     },
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
@@ -158,6 +160,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_autonomous_unlist_quorum.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -193,6 +196,7 @@
       ],
       "status": "LIVE",
       "tests": [
+        "test_brain_chain_proof.py",
         "test_scoped_pr_validation.py"
       ]
     },
@@ -4042,8 +4046,8 @@
   "schema": "FULL_INVENTORY_V1",
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
-    "built_idle": 73,
-    "designed": 2,
+    "built_idle": 74,
+    "designed": 1,
     "live": 162,
     "modules": 237,
     "workflows": 31

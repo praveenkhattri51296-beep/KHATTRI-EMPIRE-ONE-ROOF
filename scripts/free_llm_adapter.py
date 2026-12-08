@@ -121,7 +121,10 @@ def provider_states() -> list[dict[str, Any]]:
         rows.append({
             "id": provider["id"],
             "label": provider["label"],
-            "state": "AVAILABLE" if key else "WIRED_NO_KEY",
+            # No network call happens here, so a key alone can only ever mean
+            # KEY_PRESENT. Calling it AVAILABLE would be a lie about a probe
+            # that never ran -- the whole chain once read that way.
+            "state": "KEY_PRESENT" if key else "WIRED_NO_KEY",
             "env_present": env_name,
             "env_expected": list(provider["env"]),
             "model": provider["model"],

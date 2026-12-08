@@ -40,12 +40,20 @@ class ProviderWiringTests(unittest.TestCase):
         self.assertEqual([row["state"] for row in states],
                          ["WIRED_NO_KEY"] * len(adapter.PROVIDERS))
 
-    def test_a_key_alone_is_reported_available_and_never_echoed(self):
+    def test_a_key_alone_is_key_present_and_never_echoed(self):
+        """A key is not a probe: no network call ran, so AVAILABLE would be a lie."""
         os.environ["GEMINI_API_KEY"] = "secret-value"
         states = {row["id"]: row for row in adapter.provider_states()}
-        self.assertEqual(states["gemini"]["state"], "AVAILABLE")
+        self.assertEqual(states["gemini"]["state"], "KEY_PRESENT")
+        self.assertNotEqual(states["gemini"]["state"], "AVAILABLE")
         self.assertEqual(states["gemini"]["env_present"], "GEMINI_API_KEY")
         self.assertNotIn("secret-value", json.dumps(states))
+
+    def test_no_key_is_wired_no_key(self):
+        os.environ.pop("GEMINI_API_KEY", None)
+        os.environ.pop("GOOGLE_API_KEY", None)
+        states = {row["id"]: row for row in adapter.provider_states()}
+        self.assertEqual(states["gemini"]["state"], "WIRED_NO_KEY")
 
     def test_chain_order_is_the_one_the_owner_asked_for(self):
         # huggingface sits before the self-hosted Qwen tunnel because HF_TOKEN

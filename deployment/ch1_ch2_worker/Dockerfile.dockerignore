@@ -110,6 +110,9 @@
 !config/unattended-safety-contract.json
 !config/unattested-control-binding-proposals.json
 !config/viral-caption-seo-policy.json
+!.github/workflows/one-roof-drive-sync.yml
+!.github/workflows/one-roof-dropbox-sync.yml
+!scripts/ch1_secrets_dropbox_sync.py
 !state/env-presence-attestation.json
 !state/one-roof-keepalive.json
 !state/security-control-center.json

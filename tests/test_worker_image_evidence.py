@@ -63,6 +63,20 @@ class ImageCopyTests(unittest.TestCase):
         self.assertIn("Dockerfile.one-roof", blueprint)
         self.assertIn("autoDeploy: true", blueprint)
 
+    def test_the_two_cloud_sync_workflows_are_present(self):
+        """The probe checks for these files; the workflows live only on GitHub."""
+        for docker, _ignore in IMAGES:
+            text = docker.read_text(encoding="utf-8")
+            for name in ("one-roof-drive-sync.yml", "one-roof-dropbox-sync.yml"):
+                with self.subTest(image=docker.name, workflow=name):
+                    self.assertIn(name, text)
+
+    def test_the_dropbox_bridge_script_is_present(self):
+        for docker, _ignore in IMAGES:
+            with self.subTest(image=docker.name):
+                self.assertIn("scripts/ch1_secrets_dropbox_sync.py",
+                              docker.read_text(encoding="utf-8"))
+
     def test_the_worker_still_copies_itself(self):
         self.assertTrue(any("deployment/ch1_ch2_worker/worker.py" in line
                             for line in self.lines))

@@ -759,7 +759,8 @@
       "status": "BUILT-IDLE",
       "tests": [
         "test_ch1_secrets_dropbox_sync.py",
-        "test_one_roof_keepalive.py"
+        "test_one_roof_keepalive.py",
+        "test_worker_image_evidence.py"
       ]
     },
     {

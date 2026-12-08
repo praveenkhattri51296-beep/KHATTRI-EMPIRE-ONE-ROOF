@@ -144,6 +144,9 @@
 !scripts/ch1_workflow_status.py
 !scripts/pillar_control_plane_report.py
 !scripts/pillar_owner_approval.py
+!.github/workflows/one-roof-drive-sync.yml
+!.github/workflows/one-roof-dropbox-sync.yml
+!scripts/ch1_secrets_dropbox_sync.py
 !state/env-presence-attestation.json
 !state/one-roof-keepalive.json
 !state/security-control-center.json

@@ -1720,6 +1720,23 @@
     {
       "category": "Empire-wide orchestration + One Roof",
       "executed_by": [
+        "empire-env-attest.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_env_attest.py",
+      "purpose": "Record which required secrets exist in the runtime environment.",
+      "scheduled_by": [
+        "empire-env-attest.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_env_attest.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
         "ch1-daily-produce.yml",
         "ch3-daily-produce.yml",
         "empire-auto-ops.yml",
@@ -2162,6 +2179,7 @@
         "ch3-daily-produce.yml",
         "empire-24x7-watchdog.yml",
         "empire-auto-update.yml",
+        "empire-env-attest.yml",
         "empire-token-lifecycle.yml",
         "facebook-daily-produce.yml",
         "instagram-daily-produce.yml",
@@ -2180,6 +2198,7 @@
         "ch3-daily-produce.yml",
         "empire-24x7-watchdog.yml",
         "empire-auto-update.yml",
+        "empire-env-attest.yml",
         "empire-token-lifecycle.yml",
         "facebook-daily-produce.yml",
         "instagram-daily-produce.yml",
@@ -3937,9 +3956,9 @@
   "totals": {
     "built_idle": 68,
     "designed": 7,
-    "live": 159,
-    "modules": 234,
-    "workflows": 29
+    "live": 160,
+    "modules": 235,
+    "workflows": 30
   },
   "workflows": {
     "brain-chain-proof.yml": {
@@ -4014,6 +4033,11 @@
     },
     "empire-auto-update.yml": {
       "cron": "20 */6 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "empire-env-attest.yml": {
+      "cron": "5 * * * *",
       "has_dispatch": true,
       "scheduled": true
     },

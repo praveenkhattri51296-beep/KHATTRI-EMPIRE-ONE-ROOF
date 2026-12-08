@@ -1,0 +1,59 @@
+name: Empire — secret presence attestation
+
+# Writes the presence of every required secret into tracked state so the local
+# probe can see it without ever printing a value. Runs after any push to main
+# and on demand, and persists state/env-presence-attestation.json.
+
+on:
+  schedule:
+    - cron: "5 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: empire-env-attest
+  cancel-in-progress: false
+
+jobs:
+  attest:
+    name: Record which secrets exist (never their values)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Write presence file
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+          CH1_CHANNEL_ID: ${{ secrets.CH1_CHANNEL_ID }}
+          DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
+          GOOGLE_DRIVE_SA_JSON: ${{ secrets.GOOGLE_DRIVE_SA_JSON }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CH2_YOUTUBE_TOKEN: ${{ secrets.CH2_YOUTUBE_TOKEN }}
+          CH3_YOUTUBE_TOKEN: ${{ secrets.CH3_YOUTUBE_TOKEN }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/empire_env_attest.py --write state/env-presence-attestation.json
+
+      - name: Persist the attestation
+        run: |
+          set -euo pipefail
+          python3 -B scripts/git_persist_state.py \
+            --branch main \
+            --message "Env presence attestation [skip ci]" \
+            --files state/env-presence-attestation.json

@@ -3261,6 +3261,24 @@ def probe_no_laptop_24x7(root: Path = ROOT, *, one_roof_packaged: bool | None = 
         )
     )
     telegram_env_ok = bool(os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))
+    # A local run of this probe has no secrets, so "absent here" proves nothing.
+    # The attestation workflow records which secrets the repository actually
+    # holds; prefer that record when this process cannot see the environment.
+    if not telegram_env_ok:
+        attest_path = root / "state" / "env-presence-attestation.json"
+        if _is_regular_file(attest_path):
+            try:
+                attest = json.loads(attest_path.read_text(encoding="utf-8"))
+                present = attest.get("present") if isinstance(attest, dict) else None
+                stamp = attest.get("observed_at_utc") if isinstance(attest, dict) else None
+                if isinstance(present, dict) and isinstance(stamp, str):
+                    observed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                    age = datetime.now(timezone.utc) - observed
+                    if timedelta(0) <= age <= timedelta(days=2):
+                        telegram_env_ok = bool(present.get("TELEGRAM_BOT_TOKEN")
+                                               and present.get("TELEGRAM_CHAT_ID"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                telegram_env_ok = False
 
     sec_doc: dict[str, Any] = {}
     sec_path = root / "state" / "security-control-center.json"

@@ -98,6 +98,16 @@
       "external_publish": false,
       "destructive_actions": false
     },
+    "empire-env-attest.yml": {
+      "purpose": "Record which required secrets exist, presence only, so a local probe never confuses 'absent here' with 'absent in the repo'.",
+      "external_publish": false,
+      "destructive_actions": false,
+      "triggers": [
+        "schedule(*/1h)",
+        "workflow_dispatch",
+        "push(main)"
+      ]
+    },
     "empire-lifetime-clone.yml": {
       "purpose": "weekly private Hugging Face clone of irreplaceable owner assets (dry-run by default)",
       "schedule": "17 4 * * 1",

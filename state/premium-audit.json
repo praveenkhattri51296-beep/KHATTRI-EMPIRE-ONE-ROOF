@@ -6,20 +6,6 @@
    "ok": false,
    "score": 10,
    "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T11:53:15.653528+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
    "graded_at_utc": "2026-12-08T11:53:15.656873+00:00",
    "subject": "FB-DRAFT-001",
    "failed_criteria": [
@@ -2656,7 +2642,16 @@
     "base_quality_gate_pass",
     "length_fit_shorts"
    ]
+  },
+  {
+   "channel": "Instagram",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-08T19:07:46.746087+00:00",
+   "subject": "IG-DAILY-LATEST",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-08T18:34:16.832357+00:00"
+ "updated_at_utc": "2026-12-08T19:07:46.746511+00:00"
 }

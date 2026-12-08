@@ -43,10 +43,10 @@ jobs:
           python3 -B - <<'PY'
           import json, os
           d = json.load(open(os.environ["RUNNER_TEMP"] + "/qwen.json"))
-          print(f"::notice title=Qwen weights::verdict={d['verdict']} files={d['files']} "
-                f"gb={d['total_gb']} license={d.get('license')}")
+          print(f"::warning title=QWEN VERDICT::verdict={d['verdict']} files={d['files']} "
+                f"gb={d['total_gb']} gated={d.get('gated')} license={d.get('license')}")
           for r in d["reasons"]:
-              print(f"::warning title=Qwen reason::{r}")
+              print(f"::error title=Qwen reason::{r}")
           PY
           echo "qwen_verify_exit=$qrc (0=verified,2=too big for T4,1=unverified)"
       - name: Prove the 4-hop chain

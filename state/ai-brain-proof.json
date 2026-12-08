@@ -1,8 +1,8 @@
 {
   "schema": "EMPIRE_AI_BRAIN_PROOF_V1",
-  "observed_at_utc": "2026-12-08T13:15:37.169056+00:00",
+  "observed_at_utc": "2026-12-08T13:22:15.223971+00:00",
   "question": "Reply with exactly one word: GREEN",
-  "latency_seconds": 0.37,
+  "latency_seconds": 1.19,
   "result": {
     "answered": false,
     "answer": "",
@@ -19,14 +19,14 @@
       {
         "id": "github_models",
         "state": "FAILED",
-        "reason": "non_json_body:'OK\\r\\n'",
+        "reason": "no_candidate_model_answered: openai/gpt-4o-mini: non_json_body:'OK\\r\\n'",
         "error": "ValueError"
       },
       {
         "id": "huggingface",
         "state": "FAILED",
-        "reason": "http_400:{\"error\":{\"message\":\"The requested model 'Qwen/Qwen2.5-7B-Instruct' is not supported by any provider you have enabled.\",\"type\":\"invalid_request_error\",\"param\":\"model\",\"code\":\"model_not_supported\"}}",
-        "error": "OSError"
+        "reason": "no_candidate_model_answered: meta-llama/Llama-3.1-8B-Instruct: http_402:{\"error\":\"Purchase pre-paid credits to continue using Inference Providers. Alternatively, subscribe to PRO to get monthly included credits.\"} | Qwen/Qwen2.5-7B-Instruct: http_400:{\"error\":{\"message\":\"The requested model 'Qwen/Qw",
+        "error": "ValueError"
       },
       {
         "id": "qwen_local",
@@ -80,7 +80,7 @@
         "HF_TOKEN",
         "HUGGINGFACE_TOKEN"
       ],
-      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "model": "",
       "get_key_free": "https://huggingface.co/settings/tokens"
     },
     {

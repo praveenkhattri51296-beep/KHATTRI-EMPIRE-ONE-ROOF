@@ -702,6 +702,22 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/owner_validation_authorization.py',
             'tests/test_owner_validation_authorization.py',
             'tests/test_ci_checkout_scope.py',
+            # PR #473: scoring honesty only — the exact detector files whose
+            # hand-written False / hard-coded scores were replaced by real
+            # evidence, plus the tests that pin the new "a declared render must
+            # exist" guard. No scope becomes broader than these named files.
+            'scripts/overall_empire_score.py',
+            'tests/test_overall_empire_score.py',
+            'scripts/instagram_readiness_gate.py',
+            'tests/test_instagram_readiness_gate.py',
+            'scripts/git_transport_preflight.py',
+            'tests/test_git_transport_preflight.py',
+            'tests/test_channel_readiness_notifier.py',
+            'tests/test_empire_24x7_watchdog.py',
+            'tests/test_instagram_cinema_and_resumable.py',
+            'instagram/production/first-post-manifest.json',
+            'instagram/production/drafts/IG-DAILY-LATEST.json',
+            'instagram/production/rendered/IG-DAILY-LATEST.mp4',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

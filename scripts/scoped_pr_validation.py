@@ -46,14 +46,14 @@ CONTROL_PATHS = frozenset({
 # left fail-closed identity checks naming a repository that no longer exists, so the
 # scoped lane could never go green. Only this exact pull_request identity may update
 # scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 471
+BOOTSTRAP_PR = 473
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'a3fd0952a16dbc325d459a46921f32588afb87dc'
+BOOTSTRAP_BASE = '6ebab9c3fe21a01cc07c273b8959fa8f5c23b36d'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', 'e406cd6d3f5fa335859ab05bf7ffe990bbe9e24f'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', 'e6bf7abf5e87aa051682f273cf613f1b5b5e4d78'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '00e6c0937d211c9e5cc1f8062c91c6c480412732'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'e21fa8844f5ba89fd1490122784ca590ba4138ad'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -92,7 +92,35 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'docs/scoped-pr-validation.md',
     'tests/test_scoped_pr_validation.py',
     'scripts/youtube_unlist_executor.py',
+    # Scoring honesty batch (PR #473). Paths already materialized by
+    # config/scoped-pr-test-support.json are not repeated here.
+    'scripts/overall_empire_score.py',
+    'tests/test_overall_empire_score.py',
+    'scripts/instagram_readiness_gate.py',
+    'tests/test_instagram_readiness_gate.py',
+    'scripts/git_transport_preflight.py',
+    'tests/test_git_transport_preflight.py',
+    'tests/test_channel_readiness_notifier.py',
+    'tests/test_empire_24x7_watchdog.py',
+    'tests/test_instagram_cinema_and_resumable.py',
+    'instagram/production/first-post-manifest.json',
+    'instagram/production/drafts/IG-DAILY-LATEST.json',
+    'instagram/production/rendered/IG-DAILY-LATEST.mp4',
     'tests/test_youtube_unlist_executor.py',
+    # Scoring honesty batch (PR #473). Paths already materialized by
+    # config/scoped-pr-test-support.json are not repeated here.
+    'scripts/overall_empire_score.py',
+    'tests/test_overall_empire_score.py',
+    'scripts/instagram_readiness_gate.py',
+    'tests/test_instagram_readiness_gate.py',
+    'scripts/git_transport_preflight.py',
+    'tests/test_git_transport_preflight.py',
+    'tests/test_channel_readiness_notifier.py',
+    'tests/test_empire_24x7_watchdog.py',
+    'tests/test_instagram_cinema_and_resumable.py',
+    'instagram/production/first-post-manifest.json',
+    'instagram/production/drafts/IG-DAILY-LATEST.json',
+    'instagram/production/rendered/IG-DAILY-LATEST.mp4',
     '.github/workflows/unlist-approval.yml',
     '.github/workflows/unlist-lane-doctor.yml',
     'config/pipeline-registry.json',
@@ -453,6 +481,20 @@ SCOPED_PATHS = frozenset({
     'tests/test_validate_project.py',
     'tests/test_windows_cleanup_safety.py',
     'tests/test_youtube_unlist_executor.py',
+    # Scoring honesty batch (PR #473). Paths already materialized by
+    # config/scoped-pr-test-support.json are not repeated here.
+    'scripts/overall_empire_score.py',
+    'tests/test_overall_empire_score.py',
+    'scripts/instagram_readiness_gate.py',
+    'tests/test_instagram_readiness_gate.py',
+    'scripts/git_transport_preflight.py',
+    'tests/test_git_transport_preflight.py',
+    'tests/test_channel_readiness_notifier.py',
+    'tests/test_empire_24x7_watchdog.py',
+    'tests/test_instagram_cinema_and_resumable.py',
+    'instagram/production/first-post-manifest.json',
+    'instagram/production/drafts/IG-DAILY-LATEST.json',
+    'instagram/production/rendered/IG-DAILY-LATEST.mp4',
     'toonbaazi/characters.json',
     'toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json',
     'toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json',

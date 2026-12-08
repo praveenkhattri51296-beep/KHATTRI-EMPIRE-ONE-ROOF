@@ -54,6 +54,81 @@ class EmpireScoreTests(unittest.TestCase):
     def test_it_states_where_the_number_comes_from(self):
         self.assertIn("real file", self.doc["truth"])
 
+    def test_no_channel_cell_is_a_hand_written_false(self):
+        """A stage that is always False regardless of evidence is not a check.
+
+        On 2026-12-08 twenty-two of forty-two cells were literal `lambda: False`
+        with no detector at all, and two pillars were hand-typed constants. The
+        ones that must stay False are enumerated here so any new dead cell, or
+        any accidental unfreezing of an owner boundary, fails loudly.
+        """
+        allowed_always_false = {
+            # Owner GO pending: nothing may publish or claim audience without it.
+            ("CH1", "publish"), ("CH2", "publish"), ("CH3", "publish"),
+            ("Instagram", "publish"), ("Facebook", "publish"), ("Trading", "publish"),
+            ("CH1", "measured_audience"), ("CH2", "measured_audience"),
+            ("CH3", "measured_audience"), ("Instagram", "measured_audience"),
+            ("Facebook", "measured_audience"), ("Trading", "measured_audience"),
+            # Trading is canon-locked: every production stage is 0 on purpose.
+            ("Trading", "script"), ("Trading", "assets_and_audio"),
+            ("Trading", "render"), ("Trading", "qc_receipts"),
+        }
+        source = (ROOT / "scripts/overall_empire_score.py").read_text(encoding="utf-8")
+        blocks = source.split('"canon_and_lock":')
+        dead = []
+        for channel in self.doc["grid"]:
+            marker = f'    "{channel}": {{'
+            start = source.index(marker)
+            end = source.index("\n    },", start)
+            body = source[start:end]
+            for stage in self.doc["stages"]:
+                if f'"{stage}": lambda: False' in body:
+                    dead.append((channel, stage))
+        self.assertEqual(set(dead), allowed_always_false)
+
+    def test_pillar_scores_are_computed_not_typed(self):
+        """No pillar may hold a literal score; each must be derived."""
+        source = (ROOT / "scripts/overall_empire_score.py").read_text(encoding="utf-8")
+        for name in self.doc["pillar_scores"]:
+            with self.subTest(pillar=name):
+                self.assertNotRegex(
+                    source,
+                    r'"' + name + r'": \{[^}]*"score": [0-9]',
+                    f"{name} still has a hand-written numeric score",
+                )
+
+    def test_gate_pass_rate_is_judged_as_a_rate_not_as_a_boolean(self):
+        """A measured percentage must never be scored with `is True`."""
+        detail = self.doc["platform_detail"]
+        rate = detail.get("gate_pass_rate")
+        self.assertIsInstance(rate, float)
+        self.assertGreaterEqual(rate, 0.0)
+        # 4 booleans are true today; the rate cell must not be counted as false
+        # merely because 81.1 is not the singleton True.
+        true_booleans = sum(1 for k, v in detail.items()
+                            if v is True and k != "gate_pass_rate")
+        machine = [v for v in detail.values() if v is not None]
+        expected = round(100.0 * (true_booleans + (1 if rate >= 100.0 else 0)) / len(machine), 1)
+        self.assertAlmostEqual(self.doc["platform_percent"], expected, places=1)
+
+    def test_declared_render_must_exist_on_disk(self):
+        """The score's own render check must agree with the readiness gates."""
+        helper = (ROOT / "scripts/overall_empire_score.py").read_text(encoding="utf-8")
+        self.assertIn("def _render_media_exists", helper)
+        # A manifest naming an absent file must not score a render.
+        self.assertFalse(
+            self._render_media_exists_for("does/not/exist/manifest.json")
+        )
+
+    def _render_media_exists_for(self, rel: str) -> bool:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "score_probe", ROOT / "scripts/overall_empire_score.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module._render_media_exists(rel)
+
+
 
 if __name__ == "__main__":
     unittest.main()

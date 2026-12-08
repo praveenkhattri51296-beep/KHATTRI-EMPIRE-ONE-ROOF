@@ -41,7 +41,11 @@ class NoSilentUploadTests(unittest.TestCase):
                     if any(hint in line for hint in UPLOAD_HINTS)]
             if live:
                 if path.name not in ("ch1_youtube_publish.py", "ch2_youtube_publish.py",
-                                     "ch3_youtube_publish.py"):
+                                     "ch3_youtube_publish.py",
+                                     # Cloud backup of a finished render to the
+                                     # owner's own Drive/Dropbox. It never posts
+                                     # to YouTube and cannot publish.
+                                     "one_roof_cloud_sync.py"):
                     offenders.append(path.name)
         self.assertEqual(offenders, [], f"unexpected upload callers: {offenders}")
 

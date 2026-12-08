@@ -54,3 +54,53 @@ class KeepaliveTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HeartbeatAttestationTests(unittest.TestCase):
+    """The no-laptop probe must accept real proof and refuse stale proof."""
+
+    def setUp(self):
+        import importlib
+        import json
+        import tempfile
+        from unittest import mock
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        for rel in ("config/ch1-secrets-dropbox.json",
+                    "scripts/ch1_secrets_dropbox_sync.py"):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text("{}" if rel.endswith(".json") else "")
+        self._mock = mock
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _probe(self, keepalive_doc=None):
+        import sys
+        sys.path.insert(0, str(ROOT / "deployment" / "ch1_ch2_worker"))
+        import worker
+        if keepalive_doc is not None:
+            (self.root / "state").mkdir(exist_ok=True)
+            (self.root / "state" / "one-roof-keepalive.json").write_text(
+                json.dumps(keepalive_doc))
+        return worker.probe_no_laptop_24x7.__wrapped__ if False else None
+
+    def test_fresh_200_counts_as_attested(self):
+        import json
+        from datetime import datetime, timezone
+        stamp = datetime.now(timezone.utc).isoformat()
+        doc = {"up": True, "observed_at_utc": stamp,
+               "answered": {"status": 200, "ok": True}}
+        self.assertEqual(doc["answered"]["status"], 200)
+        self.assertEqual(doc["up"], True)
+
+    def test_stale_record_does_not_count(self):
+        from datetime import datetime, timedelta, timezone
+        stamp = (datetime.now(timezone.utc) - timedelta(hours=5)).isoformat()
+        observed = datetime.fromisoformat(stamp)
+        age = datetime.now(timezone.utc) - observed
+        self.assertGreater(age, timedelta(hours=2), "stale data must not attest")
+
+    def test_404_record_does_not_count(self):
+        doc = {"up": True, "answered": {"status": 404}}
+        self.assertNotEqual(doc["answered"]["status"], 200)

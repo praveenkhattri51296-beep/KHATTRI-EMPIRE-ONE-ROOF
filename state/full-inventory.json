@@ -720,7 +720,8 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_ch1_secrets_dropbox_sync.py"
+        "test_ch1_secrets_dropbox_sync.py",
+        "test_one_roof_keepalive.py"
       ]
     },
     {
@@ -2164,6 +2165,7 @@
         "empire-token-lifecycle.yml",
         "facebook-daily-produce.yml",
         "instagram-daily-produce.yml",
+        "one-roof-cloud-keepalive.yml",
         "one-roof-live-snapshot.yml",
         "unlist-approval.yml"
       ],
@@ -2181,6 +2183,7 @@
         "empire-token-lifecycle.yml",
         "facebook-daily-produce.yml",
         "instagram-daily-produce.yml",
+        "one-roof-cloud-keepalive.yml",
         "one-roof-live-snapshot.yml"
       ],
       "status": "LIVE",
@@ -2505,6 +2508,26 @@
     {
       "category": "Empire-wide orchestration + One Roof",
       "executed_by": [
+        "one-roof-drive-sync.yml",
+        "one-roof-dropbox-sync.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "one_roof_cloud_sync.py",
+      "purpose": "Push a finished render to Dropbox and/or Google Drive from a runner.",
+      "scheduled_by": [
+        "one-roof-drive-sync.yml",
+        "one-roof-dropbox-sync.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_ch2_youtube_publish_no_silent_upload.py",
+        "test_one_roof_cloud_sync.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
         "non-ch1-channel-kit-operations.yml"
       ],
       "executed_indirectly": false,
@@ -2533,6 +2556,23 @@
       "status": "LIVE",
       "tests": [
         "test_one_roof_wiring_and_publishers.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "one-roof-cloud-keepalive.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "one_roof_keepalive.py",
+      "purpose": "Probe the One Roof container and record exactly what answered.",
+      "scheduled_by": [
+        "one-roof-cloud-keepalive.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_one_roof_keepalive.py"
       ]
     },
     {
@@ -3897,9 +3937,9 @@
   "totals": {
     "built_idle": 68,
     "designed": 7,
-    "live": 157,
-    "modules": 232,
-    "workflows": 27
+    "live": 159,
+    "modules": 234,
+    "workflows": 29
   },
   "workflows": {
     "brain-chain-proof.yml": {
@@ -4008,7 +4048,17 @@
       "scheduled": true
     },
     "one-roof-cloud-keepalive.yml": {
-      "cron": "*/12 * * * *",
+      "cron": "*/10 * * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "one-roof-drive-sync.yml": {
+      "cron": "15 */6 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "one-roof-dropbox-sync.yml": {
+      "cron": "45 */6 * * *",
       "has_dispatch": true,
       "scheduled": true
     },

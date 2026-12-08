@@ -73,8 +73,11 @@ class QwenVerifyTests(unittest.TestCase):
 
 class ChainTests(unittest.TestCase):
     def test_fourth_brain_is_last_in_the_chain(self):
-        self.assertEqual([p["id"] for p in adapter.PROVIDERS],
-                         ["gemini", "groq", "github_models", "qwen_local"])
+        """The self-hosted Qwen tunnel stays last; hosted hops precede it."""
+        chain = [p["id"] for p in adapter.PROVIDERS]
+        self.assertEqual(chain[-1], "qwen_local")
+        self.assertEqual(chain[:3], ["gemini", "groq", "github_models"])
+        self.assertIn("huggingface", chain)
 
     def test_qwen_hop_needs_a_url_not_a_key(self):
         provider = next(p for p in adapter.PROVIDERS if p["id"] == "qwen_local")
@@ -101,14 +104,15 @@ class ChainTests(unittest.TestCase):
         self.assertTrue(captured["url"].endswith("/v1/chat/completions"))
         self.assertEqual(captured["payload"]["model"], provider["model"])
 
-    def test_no_key_anywhere_gives_an_honest_four_hop_trail(self):
+    def test_no_key_anywhere_gives_an_honest_trail(self):
         cleared = {name: "" for p in adapter.PROVIDERS for name in p["env"]}
         with mock.patch.dict(os.environ, cleared):
             for name in cleared:
                 os.environ.pop(name, None)
             result = adapter.generate("hello")
         self.assertFalse(result["ok"])
-        self.assertEqual([r["state"] for r in result["trail"]], ["WIRED_NO_KEY"] * 4)
+        self.assertEqual([r["state"] for r in result["trail"]],
+                         ["WIRED_NO_KEY"] * len(adapter.PROVIDERS))
 
 
 if __name__ == "__main__":

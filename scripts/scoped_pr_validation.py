@@ -1293,7 +1293,14 @@ def main() -> int:
         if stop_requested(root):
             raise ScopeError('stopped')
         verify_checkout(root, identity)
-    except (ScopeError, OSError, ValueError, TypeError, subprocess.SubprocessError):
+    except (ScopeError, OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+        # Emit only the exception class, and the message only for ScopeError, whose
+        # messages are fixed literals. OS/subprocess messages can carry runner paths,
+        # so those never reach the log.
+        reason = type(exc).__name__
+        if type(exc) is ScopeError:
+            reason += ': ' + str(exc)[:120]
+        print('::error title=Scoped guard::' + reason, file=sys.stderr)
         print('Scoped PR authorization or checkout unavailable.', file=sys.stderr)
         return 1
     print('Scoped exact-head authorization revalidated; no protected or history blob access authorized.')

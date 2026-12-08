@@ -18,7 +18,7 @@ REQUIRED = {
     "TELEGRAM_CHAT_ID": "destination chat for those messages",
     "YT_CREDENTIALS": "CH1 YouTube OAuth client",
     "YT_TOKENS_MAIN": "CH1 YouTube upload token",
-    "CH1_CHANNEL_ID": "CH1 channel identity",
+    "EXPECTED_CHANNEL_ID": "CH1 channel identity (the name envcheck already uses)",
     "DROPBOX_TOKEN": "runner-side Dropbox backup sync",
     "GOOGLE_DRIVE_SA_JSON": "runner-side Drive backup sync",
     "GOOGLE_DRIVE_FOLDER_ID": "Drive destination folder",

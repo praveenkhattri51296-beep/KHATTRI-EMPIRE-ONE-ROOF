@@ -48,7 +48,7 @@ CONTROL_PATHS = frozenset({
 # scoped controls and the identity-bearing files listed below.
 BOOTSTRAP_PR = 467
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'fd97b5d1a6f14e5b81d4056ed797fc1e0cbd1f7e'
+BOOTSTRAP_BASE = 'fec0b25bb84ea0649d4e140855c2f90008387aa9'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
     '.github/workflows/control-plane.yml': ('100644', 'blob', '03d234c10156086de549981c44d099baefe2ad83'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),

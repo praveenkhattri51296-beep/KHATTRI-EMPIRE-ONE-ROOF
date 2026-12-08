@@ -113,3 +113,38 @@ class ChainTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuantPlanTests(unittest.TestCase):
+    """The 4-bit plan must be arithmetic on measured bytes, not a promise."""
+
+    def _result(self, total_bytes):
+        return {"total_bytes": total_bytes, "total_gb": round(total_bytes / 1e9, 2),
+                "weights_supported": total_bytes > 0, "weight_names": ["m.safetensors"]}
+
+    def test_measured_pack_reports_honest_q4_and_does_not_claim_fit(self):
+        plan = qwen.quant_plan(self._result(33_430_000_000))
+        self.assertEqual(plan["verdict"], "Q3_FITS_FREE_T4")
+        self.assertFalse(plan["fits_free_t4_q4"])
+        self.assertTrue(plan["fits_free_t4_q3"])
+        self.assertGreater(plan["q4_gb_estimate"], qwen.T4_USABLE_VRAM_GB)
+        self.assertFalse(plan["paid_service_used"])
+
+    def test_bits_that_fit_is_the_inverse_of_the_measured_pack(self):
+        plan = qwen.quant_plan(self._result(33_430_000_000))
+        self.assertLess(plan["bits_that_fit_t4"], plan["inferred_bits"])
+        self.assertAlmostEqual(plan["q4_gb_estimate"], 17.5, places=1)
+
+    def test_a_smaller_model_fits_q4_and_a_35b_one_cannot(self):
+        # Q4 of N parameters is always N*0.5 bytes: 35B -> 17.5GB (never fits a
+        # 16GB card), 14B -> 7GB (fits). Scaling the pack does not change that.
+        big = qwen.quant_plan(self._result(33_430_000_000))
+        self.assertFalse(big["fits_free_t4_q4"])
+        small = qwen.quant_plan(self._result(28_000_000_000), params=14_000_000_000)
+        self.assertEqual(small["verdict"], "Q4_FITS_FREE_T4")
+        self.assertAlmostEqual(small["q4_gb_estimate"], 7.0, places=1)  # 14B at 4 bits
+
+    def test_no_weights_means_no_plan(self):
+        plan = qwen.quant_plan({"total_bytes": 0, "weights_supported": False})
+        self.assertEqual(plan["verdict"], "NO_WEIGHTS")
+        self.assertIsNone(plan["q4_gb_estimate"])

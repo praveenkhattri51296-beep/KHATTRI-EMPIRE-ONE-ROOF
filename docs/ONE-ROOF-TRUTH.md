@@ -566,3 +566,82 @@ Every single one of those needs the same three things, in this order:
 3. The publish flag (owner-only)
 
 **The code has been waiting for a human, not for more code.**
+
+---
+
+# ⭐ THE ONE OVERALL NUMBER
+
+`scripts/overall_empire_score.py` — new, machine-generated, nothing estimated.
+
+## **35.0% OVERALL**
+
+```
+content   28.6%   (weight 70%)
+platform  50.0%   (weight 30%)
+overall   35.0%
+```
+
+### Why 35% and not 45% or 92%
+
+| Old number | What it really measured | Verdict |
+|---|---|---|
+| 45% (`ultimate_status`) | weighted milestones incl. backend work | optimistic — counts process as progress |
+| 92% (`production_scoreboard`) | lanes "packaged" | **wrong** — packaged ≠ live |
+| **35%** (this script) | **finished, provable work per channel** | the honest one |
+
+The 35% is lower because it only counts a cell when a **real file, directory or executed gate** proves it. Process, plans and contracts score **zero**.
+
+## EVERY CHANNEL, EVERY STAGE
+
+| Channel | canon | script | assets | render | QC | publish | audience | **score** |
+|---|---|---|---|---|---|---|---|---|
+| **CH2** | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | **42.9%** |
+| CH1 | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | **28.6%** |
+| CH3 | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | **28.6%** |
+| Instagram | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | **28.6%** |
+| Facebook | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | **28.6%** |
+| Trading | ✅ (locked) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **14.3%** |
+
+### Read the columns, not the totals
+
+- **canon_and_lock** — 6/6 ✅ every channel has its lock/branding/manifest
+- **script** — 5/6 ✅ every channel has text ready
+- **assets_and_audio** — **3/6** (CH1, CH2 only; CH3/IG/FB have no media at all)
+- **render** — **0/6** ← the wall
+- **qc_receipts** — **0/6**
+- **publish** — **0/6**
+- **measured_audience** — **0/6**
+
+**Three columns are entirely zero across all six channels: render, publish, audience.**
+That is the entire 65-point gap. It is not scattered — it is the same three stages everywhere.
+
+## PLATFORM SCORE DETAIL
+
+| Cell | Value |
+|---|---|
+| gate_pass_rate | **83.8%** (real: gates that returned `ok: true`) |
+| agents_defined | ✅ |
+| treasury_audited | ✅ 100 layers |
+| cloud_attested | ❌ |
+| tests_green / watchdog / secrets | `null` — not machine-provable from here |
+
+## THE THREE-LINE SUMMARY
+
+> **Platform 50%** — the machine works: 12/12 workflows green, 83.8% of gates pass, treasury audited.
+> **Content 28.6%** — every channel has canon + script, but render/publish/audience are 0/6.
+> **Overall 35%** — because 70% of the weight is on finished work, and there is no finished work yet.
+
+## WHAT MOVES THE NUMBER FASTEST
+
+Each of these three stages is worth **6 channels × 1 stage = 1/7 of content = ~10 points of overall**:
+
+| Fix | Stage moved | Overall gain |
+|---|---|---|
+| Render CH2 EP01 (already running) | render: +1 cell | +1.4 pts |
+| Render all 5 channels | render: +5 cells | **+7.1 pts** |
+| Generate QC receipts for all 5 | qc: +5 cells | **+7.1 pts** |
+| Publish one video per channel | publish: +5 cells | **+7.1 pts** |
+| Measure audience once | audience: +1 cell | +1.4 pts |
+
+**Rendering + receipts + one publish per channel = 35% → ~56%.**
+Everything after that is audience.

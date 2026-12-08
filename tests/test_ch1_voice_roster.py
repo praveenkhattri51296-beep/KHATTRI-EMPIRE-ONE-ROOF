@@ -118,3 +118,87 @@ def test_invariants_block_automatic_voice_invention(roster: dict) -> None:
     assert inv["render_fails_closed_on_provider_mismatch"] is True
     assert inv["reference_only_layers_are_not_synthesized"] is True
     assert inv["heavy_bed_is_not_a_narration_voice"] is True
+
+
+# ---------------------------------------------------------------------------
+# The roster is consumed by scripts/ch1_voiceover.py, not just stored. These
+# prove the entry point fails closed on drift instead of quietly ignoring it.
+# ---------------------------------------------------------------------------
+from scripts import ch1_voiceover as _voiceover  # noqa: E402
+
+
+def test_voiceover_loads_the_real_roster() -> None:
+    roster = _voiceover.load_voice_roster(ROOT)
+    assert _voiceover.roster_primary_voice_id(roster) == "kokoro_onnx:am_onyx"
+
+
+def test_voiceover_rejects_a_missing_roster(tmp_path: Path) -> None:
+    with pytest.raises(_voiceover.VoiceoverError) as exc:
+        _voiceover.load_voice_roster(tmp_path)
+    assert "voice_roster_unavailable" in str(exc.value)
+
+
+def test_voiceover_rejects_a_roster_without_a_primary_layer(tmp_path: Path) -> None:
+    cfg = tmp_path / "config"
+    cfg.mkdir()
+    doc = _load(ROSTER_PATH)
+    for layer in doc["layers"]:
+        if layer["role"] == "primary_narration":
+            layer["role"] = "alternate_narration"
+    (cfg / "ch1-voice-roster.json").write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(_voiceover.VoiceoverError) as exc:
+        _voiceover.load_voice_roster(tmp_path)
+    assert "primary_narration" in str(exc.value)
+
+
+def test_voiceover_rejects_two_primary_layers(tmp_path: Path) -> None:
+    cfg = tmp_path / "config"
+    cfg.mkdir()
+    doc = _load(ROSTER_PATH)
+    doc["layers"].append(dict(doc["layers"][0]))
+    (cfg / "ch1-voice-roster.json").write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(_voiceover.VoiceoverError) as exc:
+        _voiceover.load_voice_roster(tmp_path)
+    assert "primary_narration" in str(exc.value)
+
+
+def test_voiceover_rejects_malformed_json(tmp_path: Path) -> None:
+    cfg = tmp_path / "config"
+    cfg.mkdir()
+    (cfg / "ch1-voice-roster.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(_voiceover.VoiceoverError) as exc:
+        _voiceover.load_voice_roster(tmp_path)
+    assert "voice_roster_invalid" in str(exc.value)
+
+
+def test_voiceover_rejects_all_layers_disabled(tmp_path: Path) -> None:
+    cfg = tmp_path / "config"
+    cfg.mkdir()
+    doc = _load(ROSTER_PATH)
+    for layer in doc["layers"]:
+        layer["enabled"] = False
+    (cfg / "ch1-voice-roster.json").write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(_voiceover.VoiceoverError) as exc:
+        _voiceover.load_voice_roster(tmp_path)
+    assert "no_enabled_layer" in str(exc.value)
+
+
+def test_cli_blocks_when_roster_disagrees_with_the_master_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    doc = _load(ROSTER_PATH)
+    for layer in doc["layers"]:
+        if layer["role"] == "primary_narration":
+            layer["approved_voice_id"] = "kokoro_onnx:am_michael"
+    roster_path = tmp_path / "roster.json"
+    roster_path.write_text(json.dumps(doc), encoding="utf-8")
+    monkeypatch.setattr(_voiceover, "ROOT", tmp_path)
+    monkeypatch.setattr(_voiceover, "VOICE_ROSTER_REL", Path("roster.json"))
+    monkeypatch.setattr(
+        _voiceover.voice_theme_heal, "approved_voice_id",
+        lambda *a, **k: "kokoro_onnx:am_onyx",
+    )
+    code = _voiceover.main(["--text-file", str(tmp_path / "t.txt"), "--out", str(tmp_path / "o.mp3")])
+    assert code == 1
+    payload = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert payload["reason"] == "voice_roster_blocked:master_lock_disagrees"

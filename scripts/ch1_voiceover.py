@@ -25,9 +25,64 @@ from scripts import owner_voice_theme_heal as voice_theme_heal  # noqa: E402
 
 DEFAULT_VOICE = "en-US-AndrewMultilingualNeural"
 
+# The explicit CH1 voice roster (config/ch1-voice-roster.json) names the four
+# layers the owner asked for: Deep (primary narration), Dark and Cinema
+# (reference alternates), and the Heavy sub-bass bed. The roster never picks a
+# voice -- the master lock stays owner-voice-theme-heal -> kokoro_onnx:am_onyx
+# -- but loading it here means a drifted or deleted roster fails loudly at the
+# entry point instead of being a dead config file nobody reads.
+VOICE_ROSTER_REL = Path("config/ch1-voice-roster.json")
+MAX_VOICE_ROSTER_BYTES = 64 * 1024
+PRIMARY_NARRATION_ROLE = "primary_narration"
+
 
 class VoiceoverError(Exception):
     pass
+
+
+def load_voice_roster(root: Path | None = None) -> dict[str, Any]:
+    """Load and validate the CH1 voice roster; fail closed on any drift.
+
+    Returns the roster document. Raises VoiceoverError when the roster is
+    missing, malformed, names no enabled primary narration layer, or when that
+    primary layer disagrees with the owner's approved provider id.
+    """
+    base = Path(root or ROOT).resolve()
+    path = base / VOICE_ROSTER_REL
+    if path.is_symlink() or not path.is_file():
+        raise VoiceoverError("voice_roster_unavailable:missing_or_unsafe")
+    try:
+        raw = path.read_bytes()
+        if len(raw) > MAX_VOICE_ROSTER_BYTES:
+            raise VoiceoverError("voice_roster_invalid:too_large")
+        roster = json.loads(raw.decode("utf-8"))
+    except VoiceoverError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise VoiceoverError("voice_roster_invalid:unreadable") from exc
+    if type(roster) is not dict or type(roster.get("layers")) is not list:
+        raise VoiceoverError("voice_roster_invalid:shape")
+
+    layers = [layer for layer in roster["layers"] if type(layer) is dict]
+    if len(layers) != len(roster["layers"]) or not layers:
+        raise VoiceoverError("voice_roster_invalid:layers")
+
+    enabled = [layer for layer in layers if layer.get("enabled") is True]
+    if not enabled:
+        raise VoiceoverError("voice_roster_invalid:no_enabled_layer")
+
+    primary = [layer for layer in enabled if layer.get("role") == PRIMARY_NARRATION_ROLE]
+    if len(primary) != 1:
+        raise VoiceoverError("voice_roster_invalid:primary_narration")
+    return roster
+
+
+def roster_primary_voice_id(roster: dict[str, Any]) -> str:
+    """Return the single enabled primary_narration voice id from the roster."""
+    for layer in roster.get("layers") or []:
+        if type(layer) is dict and layer.get("enabled") is True and layer.get("role") == PRIMARY_NARRATION_ROLE:
+            return str(layer.get("approved_voice_id") or "")
+    raise VoiceoverError("voice_roster_invalid:primary_narration")
 
 
 async def _synthesize(text: str, voice: str, out_path: Path) -> None:
@@ -178,10 +233,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--voice", default=DEFAULT_VOICE)
     args = parser.parse_args(argv)
 
+    # Both the explicit roster and the master lock must agree before a single
+    # byte of audio is synthesized. Either one drifting fails the run closed.
     try:
+        roster = load_voice_roster(ROOT)
+        roster_voice_id = roster_primary_voice_id(roster)
         exact_voice_id = voice_theme_heal.approved_voice_id("CH1", root=ROOT)
     except voice_theme_heal.VoiceThemeLockError as exc:
         print(json.dumps({"ok": False, "reason": f"voice_lock_blocked:{exc.code}"}))
+        return 1
+    except VoiceoverError as exc:
+        print(json.dumps({"ok": False, "reason": f"voice_roster_blocked:{exc}"}))
+        return 1
+    if roster_voice_id != exact_voice_id:
+        print(json.dumps({
+            "ok": False,
+            "reason": "voice_roster_blocked:master_lock_disagrees",
+            "roster_voice_id": roster_voice_id,
+            "approved_voice_id": exact_voice_id,
+        }))
         return 1
 
     try:

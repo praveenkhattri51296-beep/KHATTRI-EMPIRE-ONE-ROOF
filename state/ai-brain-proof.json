@@ -1,8 +1,8 @@
 {
   "schema": "EMPIRE_AI_BRAIN_PROOF_V1",
-  "observed_at_utc": "2026-12-08T13:04:17.980202+00:00",
+  "observed_at_utc": "2026-12-08T13:15:37.169056+00:00",
   "question": "Reply with exactly one word: GREEN",
-  "latency_seconds": 0.3,
+  "latency_seconds": 0.37,
   "result": {
     "answered": false,
     "answer": "",
@@ -25,7 +25,7 @@
       {
         "id": "huggingface",
         "state": "FAILED",
-        "reason": "http_403:{\"error\":\"This authentication method does not have sufficient permissions to call Inference Providers on behalf of user khattrisupreme\"}",
+        "reason": "http_400:{\"error\":{\"message\":\"The requested model 'Qwen/Qwen2.5-7B-Instruct' is not supported by any provider you have enabled.\",\"type\":\"invalid_request_error\",\"param\":\"model\",\"code\":\"model_not_supported\"}}",
         "error": "OSError"
       },
       {

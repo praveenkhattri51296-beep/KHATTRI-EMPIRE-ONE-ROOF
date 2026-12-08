@@ -39,12 +39,12 @@
       "dropbox_sync_and_security_verified",
       "live_cloud_host_heartbeat_attested"
     ],
-    "observed_at_utc": "2026-12-08T03:38:20.840962Z",
+    "observed_at_utc": "2026-12-08T06:18:33.883850Z",
     "passed": 5,
     "state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE",
     "total": 10
   },
-  "generated_at_utc": "2026-12-08T03:38:22+00:00",
+  "generated_at_utc": "2026-12-08T06:18:35+00:00",
   "lane_states": {
     "ch1": "OWNER_PROTECTED_STATUS_ONLY",
     "ch2": "BLOCKED_PRODUCTION_NOT_READY",
@@ -111,7 +111,7 @@
     },
     {
       "blocker": "bot token alive, approval gate waiting on the owner",
-      "evidence": "token=BOT_ALIVE at 2026-12-08T02:29:56+00:00",
+      "evidence": "token=BOT_ALIVE at 2026-12-08T03:41:45+00:00",
       "label": "Telegram approval gate",
       "lane": "TELEGRAM",
       "live_state": "GATE_TOKEN_ALIVE",

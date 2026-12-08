@@ -1,6 +1,6 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-07T22:56:51+00:00`
+Generated: `2026-12-08T03:25:59+00:00`
 
 ## Three numbers, three different questions
 
@@ -12,6 +12,23 @@ Generated: `2026-12-07T22:56:51+00:00`
 
 Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi karta.
 
+
+## One roof — lanes, honestly
+
+Packaged: **6/6** · blocked by their own gate: **6**
+
+| Lane | State | Blocker | Kaun clear karega |
+|---|---|---|---|
+| CH1 | `OWNER_PROTECTED_STATUS_ONLY` | publish receipts (owner run) not recorded | mixed |
+| CH2 | `BLOCKED_OPERATIONAL` | 7 creative/owner checks + 1 technical QC pending | mixed |
+| CH3 | `BLOCKED_OPERATIONAL` | no live research feed wired yet | agent |
+| FACEBOOK | `BLOCKED_OPERATIONAL` | waits on a released CH2 master | agent |
+| INSTAGRAM | `BLOCKED_OPERATIONAL` | independent IG content not produced yet | agent |
+| TELEGRAM | `GATE_TOKEN_ALIVE` | bot token alive, approval gate waiting on the owner | mixed |
+
+CH2 review: **7/15** checks pass · master videos in repo: **0**
+
+**NEXT:** render the CH2 ep01 master (no video file exists yet) (+24 pts, agent + owner gates)
 
 ## Cloud
 
@@ -31,7 +48,7 @@ Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi
 | YouTube — CH3 shorts | `BLOCKED_OPERATIONAL` | — | status=CH3_TOPIC_ROTATION_V1 |
 | Facebook | `BLOCKED_OPERATIONAL` | — | status=ARMED_24X7_FAIL_CLOSED |
 | Instagram | `BLOCKED_OPERATIONAL` | — | status=INSTAGRAM_TOPIC_ROTATION_V1 |
-| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-07T08:50:59+00:00 |
+| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-08T02:29:56+00:00 |
 
 ## Build checks that are failing
 
@@ -56,4 +73,4 @@ Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi
 
 ---
 
-Every number is copied from a committed verifier or state file. A missing input is UNKNOWN, never green. This file never authorizes publishing and performs no uploads.
+Every number is copied from a committed verifier or state file. A missing input is UNKNOWN, never green. A lane is never called live because a plan exists, and audio samples are not counted as a released master. This file never authorizes publishing and performs no uploads.

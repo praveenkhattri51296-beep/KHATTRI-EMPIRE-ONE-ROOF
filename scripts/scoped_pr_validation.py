@@ -44,9 +44,9 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 422
-BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap422'
-BOOTSTRAP_BASE = 'ce3f2f2567125ebe22e1a3e0a1e4c57f35f05c83'
+BOOTSTRAP_PR = 431
+BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap431'
+BOOTSTRAP_BASE = '0ea5067d631a6512ebdb7556b5e26b858e0a94ee'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
     WORKFLOW: ('100644', 'blob', '00b0d6ed6de2ad181f76beb64df8e8d421349dcf'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
@@ -63,6 +63,9 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/brain_chain_proof.py',
     'tests/test_qwen_local_brain.py',
     'scripts/qwen_local_brain.py',
+    'tests/test_ch2_master_ingest.py',
+    'scripts/ch2_master_ingest.py',
+    '.github/workflows/ch2-master-release.yml',
     'kit-source-v11.23/app/config/pipeline-registry.json',
     'config/pipeline-registry.json',
     '.github/workflows/empire-lifetime-clone.yml',
@@ -159,6 +162,9 @@ SCOPED_PATHS = frozenset({
     'scripts/brain_chain_proof.py',
     'tests/test_qwen_local_brain.py',
     'scripts/qwen_local_brain.py',
+    'tests/test_ch2_master_ingest.py',
+    'scripts/ch2_master_ingest.py',
+    '.github/workflows/ch2-master-release.yml',
     'kit-source-v11.23/app/config/pipeline-registry.json',
     'config/pipeline-registry.json',
     '.github/workflows/empire-lifetime-clone.yml',

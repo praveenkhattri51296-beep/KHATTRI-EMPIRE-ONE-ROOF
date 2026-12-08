@@ -154,6 +154,14 @@
       "schedule": "43 5 * * *",
       "external_publish": false,
       "destructive_actions": false
+    },
+    "ch2-master-release.yml": {
+      "purpose": "ingest + measure the owner's finished CH2 master from Drive, send it to the owner on Telegram, and invoke ONLY the single gated publisher script; never publishes on its own \u2014 the owner-only lock flag must be true first",
+      "schedule": "manual only",
+      "external_publish": false,
+      "destructive_actions": false,
+      "publish_path": "scripts/ch2_youtube_publish.py (refuses unless the owner lock flag is true)",
+      "owner_lock_flag": "config/toonbaazi-channel-lock.json external_publish_authorized"
     }
   },
   "retired_workflows": [

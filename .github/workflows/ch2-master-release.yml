@@ -1,0 +1,176 @@
+name: CH2 master release (ingest -> Telegram -> publish when the owner flag is on)
+
+# The owner's finished EP01 master lives in Google Drive. This lane pulls that
+# exact file, measures it, tells the owner on Telegram, and publishes only when
+# the owner-only flag config/toonbaazi-channel-lock.json external_publish_authorized
+# is true. With the flag off it stops after Telegram and says so — it never
+# pretends to have published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also publish to YouTube if the owner-only flag allows it"
+        required: false
+        type: boolean
+        default: true
+      privacy:
+        description: "YouTube privacy when publishing"
+        required: false
+        type: choice
+        options: [unlisted, private, public]
+        default: unlisted
+      send_telegram:
+        description: "Send the master to the owner on Telegram"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch2-master-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Ingest the master, report, then obey the owner flag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      DRIVE_OAUTH_TOKEN: ${{ secrets.DRIVE_OAUTH_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      CH2_YT_CREDENTIALS: ${{ secrets.CH2_YT_CREDENTIALS }}
+      CH2_YT_TOKENS_MAIN: ${{ secrets.CH2_YT_TOKENS_MAIN }}
+      CH2_EXPECTED_CHANNEL_ID: ${{ secrets.CH2_EXPECTED_CHANNEL_ID }}
+      WANT_PUBLISH: ${{ inputs.publish || false }}
+      WANT_TELEGRAM: ${{ inputs.send_telegram || false }}
+      PRIVACY: ${{ inputs.privacy || 'unlisted' }}
+    steps:
+      - name: Fetch the tree (read-only, no credentials persisted)
+        run: |
+          set -euo pipefail
+          git init -q .
+          git config core.hooksPath /dev/null
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA" >/dev/null 2>&1
+          git checkout --force --detach "$GITHUB_SHA" >/dev/null 2>&1
+
+      - name: Say out loud whether a Drive token exists (never its value)
+        run: |
+          set -euo pipefail
+          if [ -n "${DRIVE_OAUTH_TOKEN:-}" ]; then
+            echo "::notice title=CH2 ingest::drive_token=PRESENT"
+          else
+            echo "::warning title=CH2 ingest::drive_token=MISSING — add DRIVE_OAUTH_TOKEN to pull the master"
+          fi
+
+      - name: Install ffmpeg for real measurement
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffprobe -version | head -1
+
+      - name: Ingest the owner's EP01 master and measure it
+        id: ingest
+        run: |
+          set -euo pipefail
+          set +e
+          python3 -B scripts/ch2_master_ingest.py --receipt "$RUNNER_TEMP/receipt.json" \
+            > "$RUNNER_TEMP/ingest.json" 2>&1
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/ingest.json"
+          if [ -f "$RUNNER_TEMP/receipt.json" ]; then
+            python3 -B - <<'PY'
+          import json, os
+          r = json.load(open(os.environ["RUNNER_TEMP"] + "/receipt.json"))
+          print(f"::notice title=CH2 master::mib={r['mib']} sha256_recorded={bool(r['sha256'])} "
+                f"duration={r['facts'].get('duration_seconds')} "
+                f"resolution={r['facts'].get('width')}x{r['facts'].get('height')} "
+                f"audio={r['facts'].get('has_audio')} ready={r['ready_for_release_gate']}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+              s.write("## CH2 master ingest\n\n```json\n" + json.dumps(r, indent=2) + "\n```\n")
+          PY
+          fi
+          echo "ingest_rc=$rc"
+          exit 0
+
+      - name: Send the master to the owner on Telegram (and ask Accept)
+        if: ${{ env.WANT_TELEGRAM == 'true' }}
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, pathlib, sys
+          sys.path.insert(0, ".")
+          from scripts import ch2_telegram_clip_gate as gate
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+          chat = os.environ.get("TELEGRAM_CHAT_ID", "")
+          video = pathlib.Path("runtime/ch2-master-ep01.mp4")
+          if not (token and chat):
+              print("::warning title=Telegram::token/chat missing — skipped, not failed")
+              raise SystemExit(0)
+          if not video.exists():
+              print("::warning title=Telegram::master not downloaded — skipped")
+              raise SystemExit(0)
+          import hashlib
+          digest = hashlib.sha256()
+          with open(video, "rb") as handle:
+              for chunk in iter(lambda: handle.read(1 << 20), b""):
+                  digest.update(chunk)
+          hexdigest = digest.hexdigest()
+          print(f"::notice title=Telegram::sending master sha256={hexdigest[:16]}…")
+          ok = gate.request_clip_approval(
+              token, chat, clip_sha256=hexdigest, episode="tb-s01e01",
+              clip_seconds=449, drive_or_file_reference="google_drive:1qFeFUcRCzSTGqS7fs2shLLndHT5G_P9l",
+              video_path=video, force_sample=True)
+          print(f"::notice title=Telegram::sent={ok}")
+          PY
+
+      - name: Publish only if the owner-only flag says yes
+        id: publish
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import json, os, pathlib, subprocess, sys
+          flag = json.load(open("config/toonbaazi-channel-lock.json"))
+          allowed = flag.get("external_publish_authorized") is True
+          want = os.environ.get("WANT_PUBLISH") == "true"
+          video = pathlib.Path("runtime/ch2-master-ep01.mp4")
+          print(f"::notice title=CH2 release::owner_flag={allowed} want_publish={want} "
+                f"master_present={video.exists()}")
+          if not (allowed and want and video.exists()):
+              print("::warning title=CH2 release::holding — owner flag is off, nothing was "
+                    "published. Flip config/toonbaazi-channel-lock.json "
+                    "external_publish_authorized to true when you want it live.")
+              raise SystemExit(0)
+          cmd = [sys.executable, "-B", "scripts/ch2_youtube_publish.py", str(video),
+                 "--title", "Toonbaazi EP01 — Unfortunately Human",
+                 "--description", "Toonbaazi S01E01 (CH2).",
+                 "--privacy-status", os.environ.get("PRIVACY", "unlisted")]
+          print("::notice title=CH2 release::publishing through the gated publisher")
+          result = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, check=False)
+          sys.stdout.write(result.stdout[-4000:])
+          sys.stderr.write(result.stderr[-2000:])
+          print(f"publish_rc={result.returncode}")
+          PY
+
+      - name: Print the final truth for this run
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import json, os, pathlib
+          receipt = os.environ["RUNNER_TEMP"] + "/receipt.json"
+          if pathlib.Path(receipt).exists():
+              r = json.load(open(receipt))
+              print(f"::warning title=CH2 RELEASE::{r['mib']}MiB ingested "
+                    f"| ready={r['ready_for_release_gate']} "
+                    f"| published=False unless the owner flag was on")
+          else:
+              print("::warning title=CH2 RELEASE::master not ingested this run")
+          PY

@@ -169,3 +169,97 @@ Steps 1–2 are the real work. Step 3–4 are receipts. **None of it is invented
 | Videos rendered before this session | **0** |
 | Videos rendered this session | **1 sample (20s)** |
 | Highest premium score ever recorded | **30/100** |
+
+## EVERY CHANNEL'S EXACT 100-POINT RUBRIC
+
+Read from `scripts/empire_premium_grade_gate.py` `_criteria()`. All five sum to exactly 100.
+
+### CH1 — Unfortunately Human (dark psychology / noir)
+| Criterion | Weight |
+|---|---|
+| technical_render_qc | 30 |
+| audio_stream_mastered | 15 |
+| noir_theme_visual_metaphor | 20 |
+| dark_psychology_script_structure | 15 |
+| packaging_promise_complete | 10 |
+| word_timed_captions | 10 |
+| **TOTAL** | **100** |
+
+Needs: a noir palette + visual metaphor, a dark-psychology beat structure, mastered audio (-14 LUFS target), and **word-level timed captions** (not sentence-level).
+
+### CH2 — Toonbaazi (Hinglish cafe comedy-thriller)
+| Criterion | Weight |
+|---|---|
+| technical_render_qc | 30 |
+| episode_cues_present | 25 |
+| voice_cast_locked | 20 |
+| rights_and_originality_clean | 15 |
+| packaging_promise_complete | 10 |
+| **TOTAL** | **100** |
+
+### CH3 — Research Desk (verified tech/AI explainer shorts)
+| Criterion | Weight |
+|---|---|
+| base_quality_gate_pass | 35 |
+| ai_disclosure_present | 15 |
+| source_citations_present | 20 |
+| hook_and_cta_structure | 20 |
+| length_fit_shorts | 10 |
+| **TOTAL** | **100** |
+
+### Instagram (vertical reels)
+| Criterion | Weight |
+|---|---|
+| base_quality_gate_pass | 30 |
+| vertical_reel_format | 20 |
+| snappy_hook_present | 20 |
+| ai_disclosure_present | 15 |
+| caption_text_present | 15 |
+| **TOTAL** | **100** |
+
+### Facebook (muted autoplay)
+| Criterion | Weight |
+|---|---|
+| base_quality_gate_pass | 30 |
+| muted_autoplay_hook_text | 25 |
+| source_rights_cleared | 20 |
+| ai_disclosure_present | 15 |
+| post_text_complete | 10 |
+| **TOTAL** | **100** |
+
+Note the per-platform craft difference encoded in the weights:
+- Facebook demands **muted_autoplay_hook_text** (25 pts) because feed video plays silent.
+- Instagram demands **vertical_reel_format** (20 pts) because 16:9 gets cropped.
+- CH1 demands **word_timed_captions** (10 pts) — sentence captions are not enough.
+- CH3 demands **source_citations** (20 pts) — an unsourced claim cannot pass.
+
+## THE FAIL-CLOSED CONTRACT (this is the "super tight" part)
+
+`is_ch2_premium_100(report)` does not trust a summary. It rejects unless **all** of these hold:
+
+- `schema == "KHATTRI_PREMIUM_GRADE_GATE_V1"`
+- `channel == "CH2"`, `ok is True`, `score == 100`, `verdict == "PREMIUM_100"`
+- criteria list exists, every row is a dict with a string name and int weight
+- **weights sum to exactly 100**
+- breakdown has exactly as many rows as criteria
+- **for every row**: criterion name matches, weight matches, earned equals the full weight, `passed is True`
+
+A bare `{"ok": true, "score": 100}` is explicitly rejected. A truncated report is rejected. A report with a reordered criterion is rejected. **There is no way to fake a pass.**
+
+Downstream gates consume this one function, so a non-100 blocks the whole chain by construction.
+
+## THE 8-STEP PUBLISH CHAIN, IN ORDER
+
+```
+1. channel_kit_lane_gate.py          -> is the lane allowed to work at all
+2. empire_premium_grade_gate.py      -> must reach PREMIUM_100
+3. <channel>_quality_gate.py         -> format-specific base quality
+4. production_gate.py                -> 7 evidence receipts VERIFIED
+5. <channel>_publish_authority_gate  -> authority to publish
+6. release_gate.py                   -> release evidence
+7. ch2_telegram_publish_gate.py      -> OWNER taps accept on Telegram
+8. config/toonbaazi-channel-lock.json -> external_publish_authorized
+```
+
+Steps 1-6 are machine-checkable and already written.
+Steps 7-8 are **owner-only by design** and no code path may flip them.

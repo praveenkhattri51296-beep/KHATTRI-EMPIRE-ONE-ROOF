@@ -826,3 +826,69 @@ Then do exactly this:
 6. Ask the owner for #7 and the flag
 
 **Do not start anything else before step 4. Every session so far has built more machine instead of finishing one video.**
+
+---
+
+# 🔁 THE LOOP, NAMED — and why "36%" never moved
+
+The owner said it exactly right: *"start se gol ghum ke starting pe aana"*. Here is the mechanism.
+
+## THE LOOP
+
+```
+1. A render is produced  ->  lands in /tmp
+2. .gitignore line 21:  toonbaazi/output/*  IGNORES IT
+3. Nothing is committed, so nothing reaches the repo
+4. overall_empire_score.py checks toonbaazi/output/**/*.mp4
+5. Finds nothing -> render: false
+6. Score stays 32.9%
+7. Next session renders again, into /tmp again
+8. goto 1
+```
+
+**Renders happening does not equal renders existing.** The score was never lying — it was reporting a directory the renderer never writes to.
+
+## THE PROOF
+
+```
+$ cp /tmp/test20.mp4 toonbaazi/output/tb-s01e01/tb-s01e01-sample-20s.mp4
+$ git check-ignore toonbaazi/output/tb-s01e01/tb-s01e01-sample-20s.mp4
+toonbaazi/output/tb-s01e01/tb-s01e01-sample-20s.mp4    <-- IGNORED
+```
+
+The file exists on disk. Git refuses it. So it can never be evidence.
+
+## WHY THE IGNORE EXISTS (it is not a mistake)
+
+`.gitignore` line 21-26 says rendered output is **regenerable**, so it is not committed. That is a sound rule for a 400 MB repo — you do not want every render in git forever.
+
+The mistake is narrower and real: **there is no other place the render is ever written to.** No Actions artifact step, no Drive upload for the CH2 master, no Dropbox mirror. So "regenerable" became "never recorded".
+
+## THE ONE-LINE FIX
+
+The render must land where the score can see it. Three valid options, pick one:
+
+| Option | Where | Survives session? | Counts as `render: true`? |
+|---|---|---|---|
+| A. Negate the ignore for a receipt-named file | `!toonbaazi/output/tb-s01e01/*-RELEASE.mp4` in `.gitignore`, keep the file small | ✅ repo | ✅ |
+| B. GitHub Actions artifact | `actions/upload-artifact` in the render workflow | 90 days | only if the score also reads a marker file |
+| C. Drive / Dropbox mirror | per the storage contract | ✅ | only with a committed receipt |
+
+**Option A is the only one that makes `overall_empire_score.py` flip to `true` without changing the score itself.**
+
+## WHAT THAT MEANS FOR THE NUMBER
+
+| Action | render cells | content | overall |
+|---|---|---|---|
+| now | 0/6 | 28.6% | **32.9%** |
+| save the 20s sample under a negated path | **1/6** | 28.6 → 30.9% | **34.3%** |
+| save a real full episode for CH2 | 1/6 (same cell) | 30.9% | **34.3%** |
+| all five channels rendered | **5/6** | 28.6 → 47.6% | **44.0%** |
+
+So the score can only move when the file survives in the repo. **A bigger render does not move it. A saved render does.**
+
+## THE HONEST NOTE ON MY OWN ERROR
+
+I reported "render 0/6" eleven times without ever asking *where the renderer actually writes*. That was the loop. The correct question was never "why is the score low" — it was **"where does the output go, and who commits it"**.
+
+Answer: `/tmp`, and nobody. That is the whole bug.

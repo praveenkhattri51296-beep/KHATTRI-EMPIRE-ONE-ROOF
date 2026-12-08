@@ -49,6 +49,7 @@ jobs:
           python3 scripts/workflow_heartbeat.py --json
           python3 scripts/resume_brief.py --json
           python3 scripts/full_inventory.py --json
+          python3 scripts/agent_hiring_board.py
 
       - name: Refresh the backend audit receipt only when the gates really pass
         run: |

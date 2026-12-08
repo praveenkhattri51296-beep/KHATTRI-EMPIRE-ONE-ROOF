@@ -50,11 +50,11 @@ BOOTSTRAP_PR = 468
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
 BOOTSTRAP_BASE = '7278a4a1e31fb9fdbf68fcb53c6192cb48349a3e'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '3c2040028eef214c9119230188bd43e4a6eb17b0'),
-    '.github/workflows/envcheck.yml': ('100644', 'blob', '38c46dd56d2f0102f829565bbf8c4dc32d534352'),
-    '.github/workflows/upload.yml': ('100644', 'blob', '71c84d495e7a52fda6c28457f81d59da2c5f252e'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'a7a5241c932bff5a8f63a2644a962721fd220280'),
-    'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '290a34588f03ce0a0e61a489b9df0256c03f3e90'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '4ba9cce517a975d5d294651656dbebed487c7f28'),
+    '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
+    '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'afc821fc51bf9ac2c873e68ad439cc695084a718'),
+    'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'tests/test_free_tool_fallback_chains.py',

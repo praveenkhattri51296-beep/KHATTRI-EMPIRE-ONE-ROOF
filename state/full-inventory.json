@@ -450,6 +450,7 @@
       ],
       "status": "LIVE",
       "tests": [
+        "test_build_ultimate_workboard.py",
         "test_ultimate_workboard.py"
       ]
     },
@@ -1202,6 +1203,7 @@
       "scheduled_by": [],
       "status": "LIVE",
       "tests": [
+        "test_ch2_telegram_publish_gate_extra.py",
         "test_channel_publish_safety.py"
       ]
     },
@@ -1432,7 +1434,7 @@
       "tests": [
         "test_ch2_youtube_publish_no_silent_upload.py",
         "test_ch3_live_feed_and_publish.py",
-        "test_cross_channel_quality_and_dedup.py"
+        "test_ch3_youtube_publish.py"
       ]
     },
     {
@@ -2629,6 +2631,7 @@
       "scheduled_by": [],
       "status": "LIVE",
       "tests": [
+        "test_one_roof_gmail_notifier.py",
         "test_one_roof_wiring_and_publishers.py"
       ]
     },

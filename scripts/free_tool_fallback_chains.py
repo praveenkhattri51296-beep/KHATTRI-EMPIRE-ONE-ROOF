@@ -47,6 +47,9 @@ CHAINS: dict[str, dict] = {
             {"id": "github_models", "label": "GitHub Models",
              "adapter": "scripts/free_llm_adapter.py", "env": ["GITHUB_MODELS_TOKEN", "GITHUB_TOKEN"],
              "note": "token is host-pinned; refused off models.github.ai"},
+            {"id": "qwen_local", "label": "Qwen on free Kaggle/Colab T4 (own tunnel)",
+             "adapter": "scripts/qwen_local_brain.py", "env": ["QWEN_LOCAL_URL"],
+             "note": "weights verified from HF at run time; tunnel is the owner's free T4"},
         ],
     },
     "gpu_render": {

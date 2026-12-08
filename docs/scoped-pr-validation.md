@@ -86,6 +86,28 @@ delete operation; its default is network-free dry-run, and writes require a
 private Telegram owner-chat callback bound to the exact action's SHA-256,
 followed by an ETag-bound read-before/write/read-after sequence.
 
+## Bootstrap #422 — fourth brain surface
+
+The owner asked for a fourth free brain: Qwen weights running on a free
+Kaggle/Colab T4 behind the owner's own tunnel. This bootstrap is pinned to PR
+#422, branch `arena/3c89366c-bootstrap422`, exact base
+`ce3f2f2567125ebe22e1a3e0a1e4c57f35f05c83` (the #421 merge), and registers eight
+paths so the hop can land in normal PRs:
+
+- `scripts/qwen_local_brain.py` — verifies the Hugging Face weight repo (file
+  list, total size, 16 GB T4 fit) **without downloading it**. Verdicts:
+  `WEIGHTS_VERIFIED`, `TOO_BIG_FOR_FREE_T4`, `WEIGHTS_NOT_FOUND`, `UNVERIFIED`.
+- `scripts/brain_chain_proof.py` — live 4-hop probe; a hop is `AVAILABLE` only
+  when its credential exists **and** the endpoint answered (and, for Qwen, the
+  weights verified). Missing keys stay `WIRED_NO_KEY`.
+- `.github/workflows/brain-chain-proof.yml` — read-only daily proof; no
+  artifacts, no commits, no publishing.
+- the free-LLM adapter, fallback-chain script, their tests, and the pipeline
+  registry entry for the new read-only workflow.
+
+The base control blobs are re-pinned to the #421 merge. No gate is relaxed, and
+weights are never downloaded in CI.
+
 ## Bootstrap #419 — lifetime clone surface
 
 The owner asked for a real clone of the things that cannot be regenerated. The

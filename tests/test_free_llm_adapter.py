@@ -37,7 +37,7 @@ class ProviderWiringTests(unittest.TestCase):
 
     def test_every_hop_is_wired_no_key_when_environment_is_empty(self):
         states = adapter.provider_states()
-        self.assertEqual([row["state"] for row in states], ["WIRED_NO_KEY"] * 3)
+        self.assertEqual([row["state"] for row in states], ["WIRED_NO_KEY"] * 4)
 
     def test_a_key_alone_is_reported_available_and_never_echoed(self):
         os.environ["GEMINI_API_KEY"] = "secret-value"
@@ -47,7 +47,8 @@ class ProviderWiringTests(unittest.TestCase):
         self.assertNotIn("secret-value", json.dumps(states))
 
     def test_chain_order_is_the_one_the_owner_asked_for(self):
-        self.assertEqual([p["id"] for p in adapter.PROVIDERS], ["gemini", "groq", "github_models"])
+        self.assertEqual([p["id"] for p in adapter.PROVIDERS],
+                         ["gemini", "groq", "github_models", "qwen_local"])
 
     def test_no_adapter_requires_a_paid_plan_or_card(self):
         for provider in adapter.PROVIDERS:

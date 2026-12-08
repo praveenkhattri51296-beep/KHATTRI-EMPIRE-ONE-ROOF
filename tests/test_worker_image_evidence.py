@@ -17,7 +17,11 @@ IMAGES = (
 DOCKERFILE = IMAGES[0][0]
 IGNORE = IMAGES[0][1]
 
-ALLOWED = {"state/env-presence-attestation.json", "state/one-roof-keepalive.json"}
+ALLOWED = {
+    "state/env-presence-attestation.json",   # boolean presence map
+    "state/one-roof-keepalive.json",         # HTTP 200 receipt
+    "state/security-control-center.json",    # provider security verdicts
+}
 
 
 class ImageCopyTests(unittest.TestCase):
@@ -86,6 +90,20 @@ class EvidenceContentTests(unittest.TestCase):
         self.assertIn("answered", doc)
         self.assertIsInstance(doc["answered"]["status"], int)
         self.assertNotIn("access_token", json.dumps(doc).lower())
+
+    def test_the_security_centre_carries_no_token(self):
+        blob = (ROOT / "state" / "security-control-center.json").read_text().lower()
+        for marker in ("ya29.", "eaag", "ghp_", "1//", "begin private key",
+                       "access_token", "client_secret", "refresh_token"):
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, blob)
+
+    def test_the_security_centre_holds_verdicts_not_credentials(self):
+        doc = json.loads((ROOT / "state" / "security-control-center.json").read_text())
+        for name, service in doc["services"].items():
+            with self.subTest(service=name):
+                self.assertIn(service.get("credential_validation"), {"PASS", None},
+                              "a credential verdict, never a credential")
 
     def test_the_keepalive_file_carries_no_header_material(self):
         blob = (ROOT / "state" / "one-roof-keepalive.json").read_text().lower()

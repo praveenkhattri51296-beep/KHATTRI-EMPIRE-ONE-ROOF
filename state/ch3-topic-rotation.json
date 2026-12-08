@@ -1,7 +1,7 @@
 {
   "schema": "CH3_TOPIC_ROTATION_V1",
-  "edition_index": 8,
-  "last_url": "https://science.nasa.gov/image-article/apod-2026-december-7-deep-andromeda/",
+  "edition_index": 9,
+  "last_url": "https://www.nasa.gov/image-article/nasas-roman-space-telescope-first-images-revealed/",
   "used_urls": [
     "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/",
     "https://www.bbc.co.uk/news/articles/c6wy48yv4xw7o?at_medium=RSS&at_campaign=rss",
@@ -10,7 +10,8 @@
     "https://science.nasa.gov/image-article/apod-2026-december-6-parker-sounds-of-the-solar-wind/",
     "https://www.dogatekin.com/blog/zurich-cryptogram/",
     "https://www.bbc.co.uk/news/articles/c54gn3mwgx8no?at_medium=RSS&at_campaign=rss",
-    "https://science.nasa.gov/image-article/apod-2026-december-7-deep-andromeda/"
+    "https://science.nasa.gov/image-article/apod-2026-december-7-deep-andromeda/",
+    "https://www.nasa.gov/image-article/nasas-roman-space-telescope-first-images-revealed/"
   ],
-  "updated_at": "2026-12-07T13:34:34+00:00"
+  "updated_at": "2026-12-08T04:26:45+00:00"
 }

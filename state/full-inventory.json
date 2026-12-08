@@ -918,8 +918,10 @@
       "module": "ch2_asset_provenance_ledger.py",
       "purpose": "Automated provenance ledger for assets generated INSIDE this tool's own",
       "scheduled_by": [],
-      "status": "DESIGNED",
-      "tests": []
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_ch2_asset_provenance_ledger.py"
+      ]
     },
     {
       "category": "CH2 \u00b7 Toonbaazi (YouTube)",
@@ -981,8 +983,8 @@
       "status": "LIVE",
       "tests": [
         "test_ch2_autonomy_dedup_and_strict_qc.py",
-        "test_ch2_render_technical_qc.py",
-        "test_ch2_video_assembler.py"
+        "test_ch2_daily_autopilot.py",
+        "test_ch2_render_technical_qc.py"
       ]
     },
     {
@@ -1081,7 +1083,7 @@
       "tests": [
         "test_ch2_autonomy_dedup_and_strict_qc.py",
         "test_ch2_flap2d_lipsync.py",
-        "test_ch2_video_assembler.py"
+        "test_ch2_quality_gate_runner.py"
       ]
     },
     {
@@ -1157,6 +1159,7 @@
       "status": "LIVE",
       "tests": [
         "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_ch2_telegram_clip_gate.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -1310,9 +1313,9 @@
       ],
       "status": "LIVE",
       "tests": [
+        "test_ch3_live_feed.py",
         "test_ch3_live_feed_and_publish.py",
-        "test_cross_channel_quality_and_dedup.py",
-        "test_scoped_pr_validation.py"
+        "test_cross_channel_quality_and_dedup.py"
       ]
     },
     {
@@ -2287,9 +2290,9 @@
       ],
       "status": "LIVE",
       "tests": [
+        "test_hygiene_gate.py",
         "test_owner_doctor.py",
-        "test_repository_hygiene.py",
-        "test_storage_hygiene_gate.py"
+        "test_repository_hygiene.py"
       ]
     },
     {
@@ -2807,6 +2810,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_owner_priority_loyalty_gate.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -3974,8 +3978,8 @@
   "schema": "FULL_INVENTORY_V1",
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
-    "built_idle": 68,
-    "designed": 7,
+    "built_idle": 69,
+    "designed": 6,
     "live": 161,
     "modules": 236,
     "workflows": 31

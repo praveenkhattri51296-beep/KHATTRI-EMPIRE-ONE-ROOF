@@ -2,7 +2,7 @@
 
 Generated from the repository by `scripts/full_inventory.py`. Read-only: no publishing, no network, no secrets.
 
-**236 modules** · **161 LIVE** · **68 BUILT-IDLE** · **7 DESIGNED** · **31 workflows**
+**236 modules** · **161 LIVE** · **69 BUILT-IDLE** · **6 DESIGNED** · **31 workflows**
 
 | Status | Meaning |
 |---|---|
@@ -48,14 +48,14 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 32 | `ep01_stage3_preflight.py` | Deterministic internal originality and policy preflight for active EP01. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 33 | `ep01_stage_score.py` | Verify EP01 exact-candidate page scores and fail-closed stage state. | **LIVE** | workflow runs it: `control-plane.yml` |
 
-## CH2 · Toonbaazi (YouTube) — 35 modules (27 live / 5 idle / 3 designed)
+## CH2 · Toonbaazi (YouTube) — 35 modules (27 live / 6 idle / 2 designed)
 
 | # | Module | What it does | Status | Proof |
 |---|---|---|---|---|
 | 1 | `build_ch2_prevoice_board.py` | Build the line-wise CH2 blueprint-to-voice-entry truth board. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 2 | `ch2_2d_rig_engine.py` | CH2 Toonbaazi 2.5D Keyframe Motion-Comic Fallback Engine (V2, Honest CPU Tier). | **LIVE** | imported and called by `ch2_video_assembler.py` |
 | 3 | `ch2_3d_blender_rig.py` | CH2 Toonbaazi Blender 3D & Blender+Cutout Rig Engine (V3). | **LIVE** | imported and called by `ch2_video_assembler.py` |
-| 4 | `ch2_asset_provenance_ledger.py` | Automated provenance ledger for assets generated INSIDE this tool's own | **DESIGNED** | no workflow, no test |
+| 4 | `ch2_asset_provenance_ledger.py` | Automated provenance ledger for assets generated INSIDE this tool's own | **BUILT-IDLE** | unit-tested in `test_ch2_asset_provenance_ledger.py`, nothing executes it |
 | 5 | `ch2_automated_animatic_qc.py` | Deterministic CH2 EP01 automated animatic blueprint & timing QC. | **LIVE** | imported and called by `ch2_quality_gate_runner.py` |
 | 6 | `ch2_automated_table_read.py` | Automated (non-human) table-read timing QC for a CH2 episode. | **LIVE** | imported and called by `ch2_quality_gate_runner.py` |
 | 7 | `ch2_control_gate.py` | Read-only CH2 (Toonbaazi) owner-control / autonomy readiness gate. | **LIVE** | imported and called by `ch2_daily_autopilot.py`, `ch2_youtube_publish.py` |
@@ -233,7 +233,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 54 | `owner_doctor.py` | Read-only watchdog and auto-doctor for the owner control plane. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 55 | `owner_intervention_gate.py` | Enforce the no-manual-routine-work, approval-only owner boundary. | **BUILT-IDLE** | unit-tested in `test_owner_intervention_gate.py`, nothing executes it |
 | 56 | `owner_memory_lock.py` | Verify the persistent owner operating-memory and dangerous-action lock. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 57 | `owner_priority_loyalty_gate.py` | Fail-Closed Owner KHATTRI Priority & Loyalty Enforcement Gate. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 57 | `owner_priority_loyalty_gate.py` | Fail-Closed Owner KHATTRI Priority & Loyalty Enforcement Gate. | **BUILT-IDLE** | unit-tested in `test_owner_priority_loyalty_gate.py`, nothing executes it |
 | 58 | `owner_status.py` | Build one privacy-minimal, read-only owner status report. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 59 | `owner_validation_authorization.py` | Verify the owner's detached PR authorization and bind it to a checkout. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 60 | `owner_voice_theme_heal.py` | Owner-approval-gated voice-lock verification and bounded repair primitive. | **LIVE** | imported and called by `ch1_daily_autopilot.py`, `ch1_voiceover.py` |

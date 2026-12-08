@@ -571,6 +571,9 @@ class ScopedMetadataTests(unittest.TestCase):
             'dashboard/ultimate-workboard.html',
             'kit-source-v11.23/app/config/ultimate-master-workboard.json',
             'kit-source-v11.23/app/config/pipeline-registry.json',
+            'tests/test_empire_one_roof_audit.py',
+            'scripts/empire_one_roof_audit.py',
+            '.github/workflows/one-roof-audit.yml',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

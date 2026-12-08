@@ -1,0 +1,63 @@
+name: One Roof Audit (read-only, whole empire)
+
+# One question, one answer: how complete is ONE ROOF really? Every number is
+# re-derived from repository files, so the answer cannot drift from truth.
+# Read-only by construction: contents: read, no artifacts, no secrets printed,
+# no card, no paid step. The verdict appears as one annotation plus the summary.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "37 5 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: one-roof-audit
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Re-derive every number and print the gaps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Fetch the tree (read-only, no credentials persisted)
+        run: |
+          set -euo pipefail
+          git init -q .
+          git config core.hooksPath /dev/null
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA" >/dev/null 2>&1
+          git checkout --force --detach "$GITHUB_SHA" >/dev/null 2>&1
+
+      - name: Run the audit
+        run: |
+          set -euo pipefail
+          python3 -B scripts/empire_one_roof_audit.py --json --out "$RUNNER_TEMP/audit.json" > "$RUNNER_TEMP/audit.txt" || true
+          cat "$RUNNER_TEMP/audit.txt"
+          python3 -B - <<'PY'
+          import json, os
+          doc = json.load(open(os.environ["RUNNER_TEMP"] + "/audit.json"))
+          action = doc["next_best_action"]
+          print(f"::warning title=ONE ROOF::overall={doc['overall_percent']}% "
+                f"build={doc['build_percent']}% live_24x7={doc['live_24x7_percent']}% "
+                f"lanes_live={doc['lanes_live']}/{doc['lanes_total']} "
+                f"ch2_review={doc['ch2_review']['checks_exact_pass']}/{doc['ch2_review']['checks_total']} "
+                f"masters={doc['ch2_media']['master_count']} paid=False")
+          print(f"::notice title=NEXT BEST ACTION::{action['action']} (+{action['points_available']} pts, {action['who']})")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+              s.write("## ONE ROOF audit\n\n")
+              s.write(f"overall **{doc['overall_percent']}%** · build {doc['build_percent']}% · "
+                      f"live 24x7 {doc['live_24x7_percent']}% · lanes {doc['lanes_live']}/{doc['lanes_total']}\n\n")
+              s.write("| lane | state | blocker | who clears it |\n|---|---|---|---|\n")
+              for row in doc["lanes"]:
+                  s.write(f"| {row['lane']} | {row['status']} | {row['blocker']} | {row['only_owner_can_clear']} |\n")
+              s.write("\n**Biggest gaps (points)**\n\n")
+              for gap in doc["biggest_gaps"]:
+                  s.write(f"- -{gap['cost']} `{gap['area']}.{gap['milestone']}`\n")
+              s.write(f"\n**Next best action:** {action['action']} (+{action['points_available']} pts)\n")
+          PY

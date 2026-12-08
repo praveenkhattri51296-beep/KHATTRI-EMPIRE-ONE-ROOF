@@ -46,12 +46,12 @@ CONTROL_PATHS = frozenset({
 # Only this pull_request identity may add these paths and update scoped controls.
 BOOTSTRAP_PR = 422
 BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap422'
-BOOTSTRAP_BASE = 'ce3f2f2567125ebe22e1a3e0a1e4c57f35f05c83'
+BOOTSTRAP_BASE = 'ee523e14c4d045fc14a43a0eb0b79af3b24b84fc'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '00b0d6ed6de2ad181f76beb64df8e8d421349dcf'),
+    WORKFLOW: ('100644', 'blob', 'a798d40333d8fcca0c5145c2777a95936b24044f'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', 'dfef6da6db3206e64c5b2e458fc6b5b98978b6ec'),
+    VERIFIER: ('100644', 'blob', '628ac971c922ae18d2928b06a6a1c4324a4a003f'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -63,6 +63,9 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/brain_chain_proof.py',
     'tests/test_qwen_local_brain.py',
     'scripts/qwen_local_brain.py',
+    'tests/test_empire_one_roof_audit.py',
+    'scripts/empire_one_roof_audit.py',
+    '.github/workflows/one-roof-audit.yml',
     'kit-source-v11.23/app/config/pipeline-registry.json',
     'config/pipeline-registry.json',
     '.github/workflows/empire-lifetime-clone.yml',
@@ -159,6 +162,9 @@ SCOPED_PATHS = frozenset({
     'scripts/brain_chain_proof.py',
     'tests/test_qwen_local_brain.py',
     'scripts/qwen_local_brain.py',
+    'tests/test_empire_one_roof_audit.py',
+    'scripts/empire_one_roof_audit.py',
+    '.github/workflows/one-roof-audit.yml',
     'kit-source-v11.23/app/config/pipeline-registry.json',
     'config/pipeline-registry.json',
     '.github/workflows/empire-lifetime-clone.yml',

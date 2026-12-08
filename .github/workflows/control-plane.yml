@@ -16,7 +16,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   audit:
-    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 64) || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    # The full historical audit reads protected material and history, so it stays
+    # bound to PR #64's owner delegation. On push/schedule/dispatch the pre-checkout
+    # guard refused and exited 1, which painted every main commit red for a grant
+    # that was never given. The job is now simply not scheduled for those events:
+    # nothing is checked out, nothing is read, and no authority is created. The
+    # guard below is unchanged and still fails closed if this condition ever drifts.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 64 }}
     runs-on: ubuntu-24.04
     env:
       GIT_ALLOW_PROTOCOL: ''

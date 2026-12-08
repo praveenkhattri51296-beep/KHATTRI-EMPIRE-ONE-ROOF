@@ -47,6 +47,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.hf_storage_adapter import looks_like_secret, redact  # noqa: E402
+
 SCHEMA = "EMPIRE_CLONE_PLAN_V1"
 
 # Directories worth cloning, mapped to a stable remote prefix.
@@ -196,11 +198,15 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.out).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     if args.upload:
+        if looks_like_secret(args.repo):
+            print(json.dumps({"ok": False, "reason": "argument_looks_like_a_token"},
+                             indent=2, sort_keys=True))
+            return 1
         if not args.repo:
             print(json.dumps({"ok": False, "reason": "no_repo"}, indent=2))
             return 1
         result = upload(doc, args.repo)
-        print(json.dumps({**result, "planned": doc["files"]}, indent=2, sort_keys=True))
+        print(redact(json.dumps({**result, "planned": doc["files"]}, indent=2, sort_keys=True)))
         return 0 if result["ok"] else 1
 
     if args.json:

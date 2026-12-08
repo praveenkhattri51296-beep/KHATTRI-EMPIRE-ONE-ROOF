@@ -120,3 +120,43 @@ class ChainIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class RedactionTests(unittest.TestCase):
+    """A pasted token must never survive into output, arguments or receipts."""
+
+    def test_known_token_shapes_are_masked(self):
+        samples = ["hf_" + "a" * 30, "ghp_" + "b" * 30, "sk-" + "c" * 30,
+                   "AIza" + "d" * 35, "AKIA" + "E" * 16, "xoxb-" + "1" * 12]
+        for sample in samples:
+            out = hf.redact(f"failed with {sample} here")
+            self.assertNotIn(sample, out)
+            self.assertIn(hf.REDACTED, out)
+
+    def test_normal_text_is_untouched(self):
+        self.assertEqual(hf.redact("owner/repo main 200"), "owner/repo main 200")
+
+    def test_token_pasted_as_repo_is_refused_and_not_echoed(self):
+        import io
+        from contextlib import redirect_stdout
+        os.environ["HF_TOKEN"] = "hf_" + "z" * 30
+        buffer = io.StringIO()
+        try:
+            with redirect_stdout(buffer):
+                rc = hf.main(["--list", "--repo", "hf_" + "z" * 30])
+        finally:
+            os.environ.pop("HF_TOKEN", None)
+        self.assertEqual(rc, 1)
+        self.assertIn("argument_looks_like_a_token", buffer.getvalue())
+        self.assertNotIn("z" * 30, buffer.getvalue())
+
+    def test_probe_output_is_redacted(self):
+        import io
+        from contextlib import redirect_stdout
+        os.environ["HF_TOKEN"] = "hf_" + "q" * 30
+        buffer = io.StringIO()
+        try:
+            with redirect_stdout(buffer):
+                hf.main(["--probe"])
+        finally:
+            os.environ.pop("HF_TOKEN", None)
+        self.assertNotIn("q" * 30, buffer.getvalue())

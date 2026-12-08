@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -43,6 +44,38 @@ from pathlib import Path
 from typing import Any
 
 HUB = "https://huggingface.co"
+
+# Token shapes that must never reach a log, an error message or a receipt.
+# The owner pasted a live write token into a chat once; this makes the mistake
+# non-repeatable inside this adapter: anything that looks like a credential is
+# masked before it can be printed, and any argument that looks like a token is
+# refused outright.
+_SECRET_SHAPES = (
+    re.compile(r"hf_[A-Za-z0-9]{20,}"),                       # Hugging Face
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),                # GitHub
+    re.compile(r"github_pat_[A-Za-z0-9_]{20,}"),              # GitHub fine-grained
+    re.compile(r"sk-[A-Za-z0-9]{20,}"),                       # OpenAI / Groq style
+    re.compile(r"AIza[0-9A-Za-z_\-]{30,}"),                   # Google API key
+    re.compile(r"xox[abprs]-[A-Za-z0-9\-]{10,}"),             # Slack
+    re.compile(r"AKIA[0-9A-Z]{16}"),                          # AWS
+)
+REDACTED = "[REDACTED_TOKEN]"
+
+
+def redact(text: str) -> str:
+    """Mask every known token shape in a string before it is printed."""
+    if not isinstance(text, str):
+        return text
+    for pattern in _SECRET_SHAPES:
+        text = pattern.sub(REDACTED, text)
+    return text
+
+
+def looks_like_secret(value: str) -> bool:
+    """True when an argument itself is a token (e.g. pasted into --repo)."""
+    if not isinstance(value, str):
+        return False
+    return any(pattern.search(value) for pattern in _SECRET_SHAPES)
 TIMEOUT_SECONDS = 60.0
 DEFAULT_REPO = os.environ.get("HF_REPO", "")
 DEFAULT_REPO_TYPE = os.environ.get("HF_REPO_TYPE", "dataset")
@@ -175,25 +208,34 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.probe or (not args.list and not args.upload and not args.ensure_repo):
-        print(json.dumps(probe(), indent=2, sort_keys=True))
+        print(redact(json.dumps(probe(), indent=2, sort_keys=True)))
         return 0
 
     key, env_name = token()
     if not key:
-        print(json.dumps({"ok": False, "reason": "no_token", "expected_env": ["HF_TOKEN", "HUGGINGFACE_TOKEN"]},
-                         indent=2, sort_keys=True))
+        print(redact(json.dumps({"ok": False, "reason": "no_token",
+                                 "expected_env": ["HF_TOKEN", "HUGGINGFACE_TOKEN"]},
+                                indent=2, sort_keys=True)))
         return 1
     if not args.repo:
         print(json.dumps({"ok": False, "reason": "no_repo", "hint": "--repo owner/name"},
                          indent=2, sort_keys=True))
         return 1
+    if looks_like_secret(args.repo) or (args.upload and looks_like_secret(args.upload)):
+        # A pasted token is the single most common mistake; refuse it loudly and
+        # never echo the value.
+        print(json.dumps({"ok": False, "reason": "argument_looks_like_a_token",
+                          "hint": "put the token in HF_TOKEN, not in --repo or --upload"},
+                         indent=2, sort_keys=True))
+        return 1
 
     if args.ensure_repo:
-        print(json.dumps(ensure_repo(args.repo, key, repo_type=args.repo_type,
-                                     private=not args.public), indent=2, sort_keys=True))
+        print(redact(json.dumps(ensure_repo(args.repo, key, repo_type=args.repo_type,
+                                            private=not args.public), indent=2, sort_keys=True)))
         return 0
     if args.list:
-        print(json.dumps(list_files(args.repo, key, repo_type=args.repo_type), indent=2, sort_keys=True))
+        print(redact(json.dumps(list_files(args.repo, key, repo_type=args.repo_type),
+                                indent=2, sort_keys=True)))
         return 0
 
     target = Path(args.upload)
@@ -208,8 +250,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         results = [upload_file(target, args.repo, key, repo_type=args.repo_type)]
     ok = all(row.get("ok") for row in results) and bool(results)
-    print(json.dumps({"ok": ok, "uploaded": results, "token_env": env_name},
-                     indent=2, sort_keys=True))
+    print(redact(json.dumps({"ok": ok, "uploaded": results, "token_env": env_name},
+                            indent=2, sort_keys=True)))
     return 0 if ok else 1
 
 

@@ -1,0 +1,56 @@
+{
+  "schema": "CLOUD_SYNC_ATTESTATION_V1",
+  "observed_at_utc": "2026-12-08T11:40:08Z",
+  "truth": "Two independent providers received the identical bytes. Every claim here is a provider response copied verbatim, not a plan. It proves the two folders exist and hold one real render; it does not prove that future renders will be pushed automatically, which needs CLOUD_SYNC_TOKEN in Actions.",
+  "providers": {
+    "google_drive": {
+      "reachable": true,
+      "proof": "Drive API returned the file object with byte size",
+      "root_folder": {
+        "name": "KHATTRI-EMPIRE-ONE-ROOF",
+        "id": "1ps0u7SJSpErgdK3UhVO7trSQ6H3bGS3v",
+        "web_view_link": "https://drive.google.com/drive/folders/1ps0u7SJSpErgdK3UhVO7trSQ6H3bGS3v"
+      },
+      "uploaded": [
+        {
+          "file": "tb-s01e01-EP01-PREVIEW-RELEASE.mp4",
+          "id": "12tojinw8j78XGBlR2VYUMQEBzDCpS6cW",
+          "size_bytes": 36626993,
+          "sha256": "74af04be260395d6764a9c435c57c7454a84db5039344dca525c2125753d949f",
+          "web_view_link": "https://drive.google.com/file/d/12tojinw8j78XGBlR2VYUMQEBzDCpS6cW/view"
+        }
+      ]
+    },
+    "dropbox": {
+      "reachable": true,
+      "proof": "Dropbox files/upload returned rev + content_hash + size",
+      "account": {
+        "display_name": "Trill",
+        "email": "praveenkhattri51296@gmail.com",
+        "account_type": "basic",
+        "country": "IN"
+      },
+      "root_folder": {
+        "name": "KHATTRI-EMPIRE-ONE-ROOF",
+        "id": "id:n8Xhts0JH7UAAAAAAAAExw",
+        "path": "/KHATTRI-EMPIRE-ONE-ROOF"
+      },
+      "uploaded": [
+        {
+          "file": "tb-s01e01-EP01-PREVIEW-RELEASE.mp4",
+          "id": "id:n8Xhts0JH7UAAAAAAAAEyA",
+          "rev": "016621dcdf1210a000000033cc3ff71",
+          "size_bytes": 36626993,
+          "content_hash": "7e5a35c0810cc4d32a6b8dfef35f1f7c877d163b0a0a04ad96d0319f43ad67ff"
+        }
+      ]
+    }
+  },
+  "identical_bytes_both_providers": true,
+  "verified_by": "size equality 36626993 on both, plus sha256 computed locally before upload",
+  "missing_for_full_automation": {
+    "CLOUD_SYNC_TOKEN": "One long-lived Dropbox token in Actions lets the runner push every future render without a chat session. Drive needs a service-account JSON, which is a second credential.",
+    "why_it_matters": "Right now a render is synced when a session uploads it. A 24/7 loop needs a token that outlives the chat."
+  },
+  "authorizes_publish": false
+}

@@ -179,3 +179,41 @@ class NoSideEffectTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PostJsonDiagnosticsTests(unittest.TestCase):
+    """A non-JSON reply must name what came back, never a bare parse error."""
+
+    def test_non_json_body_is_quoted_in_the_error(self):
+        import io
+        from unittest import mock
+        from scripts import free_llm_adapter as f
+
+        fake = mock.MagicMock()
+        fake.status = 200
+        fake.read.return_value = b"<!doctype html><title>blocked</title>"
+        fake.__enter__ = lambda self: self
+        fake.__exit__ = lambda *a: False
+        with mock.patch.object(f.urllib.request, "urlopen", return_value=fake):
+            with self.assertRaises(ValueError) as ctx:
+                f._post_json("https://models.github.ai/x", {}, {})
+        self.assertIn("non_json_body", str(ctx.exception))
+        self.assertIn("blocked", str(ctx.exception))
+
+    def test_http_error_carries_code_and_body(self):
+        import urllib.error
+        from unittest import mock
+        from scripts import free_llm_adapter as f
+
+        err = urllib.error.HTTPError("https://models.github.ai/x", 401,
+                                     "Unauthorized", {}, io_bytes(b'{"error":"bad token"}'))
+        with mock.patch.object(f.urllib.request, "urlopen", side_effect=err):
+            with self.assertRaises(OSError) as ctx:
+                f._post_json("https://models.github.ai/x", {}, {})
+        self.assertIn("http_401", str(ctx.exception))
+        self.assertIn("bad token", str(ctx.exception))
+
+
+def io_bytes(value: bytes):
+    import io
+    return io.BytesIO(value)

@@ -1,6 +1,6 @@
 # FREE TOOL FALLBACK CHAINS — only what is really wired
 
-Generated `2026-12-08T02:37:42+00:00` · **4/4 chains have a live hop** · **4 failover-tested** · paid service used: **False**
+Generated `2026-12-08T02:41:45+00:00` · **4/4 chains have a live hop** · **4 failover-tested** · paid service used: **False**
 
 | Chain | Live now | Backup | Failover test |
 |---|---|---|---|

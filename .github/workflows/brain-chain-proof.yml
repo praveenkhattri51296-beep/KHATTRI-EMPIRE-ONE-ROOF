@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           set +e
-          python3 -B scripts/qwen_local_brain.py --verify --json > "$RUNNER_TEMP/qwen.json"
+          python3 -B scripts/qwen_local_brain.py --verify --quant --json > "$RUNNER_TEMP/qwen.json"
           qrc=$?
           set -e
           cat "$RUNNER_TEMP/qwen.json"
@@ -112,7 +112,9 @@ jobs:
                   out[key] = {"error": type(exc).__name__}
           qwen = out.get("qwen") or {}
           chain = out.get("chain") or {}
+          quant = qwen.get("quant") or {}
           verdict = (f"qwen={qwen.get('verdict')} gb={qwen.get('total_gb')} "
+                     f"q4_gb={quant.get('q4_gb_estimate')} q4_fits_t4={quant.get('fits_free_t4_q4')} "
                      f"available={chain.get('available')}/{chain.get('total')} paid=False")
           print(f"::warning title=BRAIN VERDICT::{verdict}")
           print("<<<BRAIN_VERDICT_JSON")

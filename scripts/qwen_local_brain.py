@@ -38,6 +38,17 @@ HUB = "https://huggingface.co"
 EXPECTED_GB = 11.49          # owner-stated compact pack
 T4_USABLE_VRAM_GB = 15.0     # free Colab/Kaggle T4 usable budget after overhead
 T4_TOTAL_VRAM_GB = 16.0
+PARAM_COUNT = 35_000_000_000   # Qwen "35B" (MoE, ~3B active)
+Q4_TARGET_BITS = 4.0           # 4-bit quantisation is the usual free-GPU fit
+
+# Filename hints for the precision a pack was saved in. Only a hint: the real
+# answer is bytes-per-parameter, which is computed below and reported.
+_PRECISION_HINTS = (
+    ("fp8", 8.0), ("f8", 8.0), ("e4m3", 8.0),
+    ("bf16", 16.0), ("f16", 16.0), ("fp16", 16.0), ("float16", 16.0),
+    ("fp32", 32.0), ("f32", 32.0),
+    ("q8", 8.0), ("q6", 6.0), ("q5", 5.0), ("q4", 4.0), ("q3", 3.0), ("q2", 2.0),
+)
 
 
 def _token() -> str | None:
@@ -103,6 +114,7 @@ def verify(repo: str = ROOT_REPO, *, token: str | None = None) -> dict[str, Any]
     weight_suffixes = (".safetensors", ".bin", ".gguf", ".pt", ".pth", ".onnx")
     total = 0
     files = 0
+    weight_names: list[str] = []
     for row in tree if isinstance(tree, list) else []:
         if not isinstance(row, dict) or row.get("type") != "file":
             continue
@@ -110,8 +122,10 @@ def verify(repo: str = ROOT_REPO, *, token: str | None = None) -> dict[str, Any]
         if not path.lower().endswith(weight_suffixes):
             continue
         files += 1
+        weight_names.append(path)
         total += int(row.get("size") or 0)
     result["files"] = files
+    result["weight_names"] = weight_names
     result["total_bytes"] = total
     result["total_gb"] = round(total / 1_000_000_000, 2)
     result["weights_supported"] = files > 0
@@ -138,14 +152,78 @@ def verify(repo: str = ROOT_REPO, *, token: str | None = None) -> dict[str, Any]
     return result
 
 
+def quant_plan(result: dict[str, Any], *, params: int = PARAM_COUNT) -> dict[str, Any]:
+    """What would a 4-bit pack of this model weigh, and would it fit a free T4?
+
+    This is arithmetic on measured bytes, not a guess: bits-per-weight is derived
+    from the real file sizes and the model's parameter count, then the Q4 size is
+    that same byte count scaled to 4 bits. The answer says FITS only when the
+    scaled number is inside the T4 budget, and it always reports the inputs so a
+    wrong assumption is visible instead of hidden.
+    """
+    plan: dict[str, Any] = {
+        "params": params,
+        "measured_gb": result.get("total_gb") or 0.0,
+        "inferred_bits": None,
+        "precision_hint": None,
+        "q8_gb_estimate": None,
+        "q4_gb_estimate": None,
+        "q3_gb_estimate": None,
+        "bits_that_fit_t4": None,
+        "fits_free_t4_q4": False,
+        "fits_free_t4_q3": False,
+        "verdict": "UNKNOWN",
+        "method": "bytes_per_param = total_bytes / params; q4 = total * (4 / bits)",
+        "paid_service_used": False,
+    }
+    total_bytes = int(result.get("total_bytes") or 0)
+    if total_bytes <= 0 or not result.get("weights_supported"):
+        plan["verdict"] = "NO_WEIGHTS"
+        return plan
+
+    plan["inferred_bits"] = round(total_bytes * 8 / params, 2)
+    names = " ".join(str(name).lower() for name in result.get("weight_names") or [])
+    for hint, bits in _PRECISION_HINTS:
+        if hint in names:
+            plan["precision_hint"] = f"{hint}={bits:g}bit"
+            break
+
+    bits = plan["inferred_bits"] or 0.0
+    if not 1.0 <= bits <= 40.0:
+        plan["verdict"] = "IMPLAUSIBLE_BITS_PER_WEIGHT"
+        return plan
+
+    def _scaled(target_bits: float) -> float:
+        return round(total_bytes * (target_bits / bits) / 1_000_000_000, 2)
+
+    plan["q8_gb_estimate"] = _scaled(8.0)
+    plan["q4_gb_estimate"] = _scaled(Q4_TARGET_BITS)
+    plan["q3_gb_estimate"] = _scaled(3.0)
+    plan["fits_free_t4_q4"] = 0 < plan["q4_gb_estimate"] <= T4_USABLE_VRAM_GB
+    plan["fits_free_t4_q3"] = 0 < plan["q3_gb_estimate"] <= T4_USABLE_VRAM_GB
+    # The honest inverse question: how many bits per weight would fit the card?
+    plan["bits_that_fit_t4"] = round(bits * T4_USABLE_VRAM_GB / plan["measured_gb"], 2)
+    if plan["fits_free_t4_q4"]:
+        plan["verdict"] = "Q4_FITS_FREE_T4"
+    elif plan["fits_free_t4_q3"]:
+        plan["verdict"] = "Q3_FITS_FREE_T4"
+    else:
+        plan["verdict"] = "STILL_TOO_BIG_EVEN_Q3"
+    return plan
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--repo", default=ROOT_REPO)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--quant", action="store_true",
+                        help="also print the 4-bit size plan (arithmetic on measured bytes)")
     args = parser.parse_args(argv)
 
     doc = verify(args.repo)
+    if args.quant:
+        doc["quant"] = quant_plan(doc)
     if args.json:
         print(json.dumps(doc, indent=2, sort_keys=True))
     else:
@@ -153,6 +231,14 @@ def main(argv: list[str] | None = None) -> int:
               f"files={doc['files']} gb={doc['total_gb']} fits_t4={doc['fits_free_t4']}")
         for reason in doc["reasons"]:
             print("  reason:", reason)
+        plan = doc.get("quant")
+        if plan:
+            print(f"QWEN_Q4 measured_gb={plan['measured_gb']} "
+                  f"bits_per_weight={plan['inferred_bits']} "
+                  f"q4_gb={plan['q4_gb_estimate']} q3_gb={plan['q3_gb_estimate']} "
+                  f"fits_t4_q4={plan['fits_free_t4_q4']} fits_t4_q3={plan['fits_free_t4_q3']} "
+                  f"bits_that_fit={plan['bits_that_fit_t4']} verdict={plan['verdict']}")
+            print("  method:", plan["method"])
     return 0 if doc["verdict"] == "WEIGHTS_VERIFIED" else (2 if doc["verdict"] == "TOO_BIG_FOR_FREE_T4" else 1)
 
 

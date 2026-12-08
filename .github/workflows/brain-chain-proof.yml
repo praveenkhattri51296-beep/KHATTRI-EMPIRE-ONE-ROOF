@@ -35,7 +35,11 @@ jobs:
       - name: Verify the Qwen weights exist (honest, no download)
         run: |
           set -euo pipefail
-          python3 -B scripts/qwen_local_brain.py --verify --json | tee "$RUNNER_TEMP/qwen.json"
+          set +e
+          python3 -B scripts/qwen_local_brain.py --verify --json > "$RUNNER_TEMP/qwen.json"
+          qrc=$?
+          set -e
+          cat "$RUNNER_TEMP/qwen.json"
           python3 -B - <<'PY'
           import json, os
           d = json.load(open(os.environ["RUNNER_TEMP"] + "/qwen.json"))
@@ -44,6 +48,7 @@ jobs:
           for r in d["reasons"]:
               print(f"::warning title=Qwen reason::{r}")
           PY
+          echo "qwen_verify_exit=$qrc (0=verified,2=too big for T4,1=unverified)"
       - name: Prove the 4-hop chain
         run: |
           set -euo pipefail

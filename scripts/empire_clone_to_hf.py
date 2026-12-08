@@ -47,6 +47,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.hf_storage_adapter import looks_like_secret, redact  # noqa: E402
+
 SCHEMA = "EMPIRE_CLONE_PLAN_V1"
 
 # Directories worth cloning, mapped to a stable remote prefix.
@@ -158,24 +160,48 @@ def plan(*, skip_tracked: bool = False) -> dict[str, Any]:
 
 
 def upload(plan_doc: dict[str, Any], repo: str) -> dict[str, Any]:
-    """Upload every planned row through the pinned huggingface_hub CLI."""
-    import subprocess
-    if not os.environ.get("HF_TOKEN"):
+    """Upload every planned row with the official `huggingface_hub` Python API.
+
+    The CLI name changed between releases (`huggingface-cli` -> `hf`), so the
+    Python API is used instead: one stable entry point, same pinned package.
+    """
+    token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")
+    if not token:
         return {"ok": False, "reason": "no_token", "uploaded": 0}
+    if looks_like_secret(repo):
+        return {"ok": False, "reason": "argument_looks_like_a_token", "uploaded": 0}
+    if not plan_doc.get("rows"):
+        return {"ok": False, "reason": "empty_plan", "uploaded": 0}
+    try:
+        from huggingface_hub import HfApi
+    except ImportError:
+        return {"ok": False, "reason": "hf_client_missing", "uploaded": 0,
+                "hint": "pip install huggingface_hub==0.27.1"}
+
+    api = HfApi(token=token)
+    try:
+        api.create_repo(repo_id=repo, repo_type="dataset", private=True, exist_ok=True)
+    except Exception as exc:  # noqa: BLE001 - any client error must not crash the job
+        return {"ok": False, "reason": "repo_unavailable", "detail": redact(type(exc).__name__),
+                "uploaded": 0}
+
     results = []
     for row in plan_doc["rows"]:
-        target = f"{repo}@{row['remote']}"
-        cmd = ["hf", "upload", repo, row["local"], row["remote"], "--repo-type", "dataset",
-               "--commit-message", f"Khattri Empire lifetime clone: {row['remote']}"]
-        if row["needs_lfs"]:
-            cmd.append("--large-folder-check")
-        result = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, check=False)
-        results.append({"local": row["local"], "remote": row["remote"],
-                        "ok": result.returncode == 0,
-                        "error": None if result.returncode == 0 else result.stderr[-200:]})
-        _ = target
-    ok = all(row["ok"] for row in results) and bool(results)
-    return {"ok": ok, "uploaded": sum(1 for row in results if row["ok"]), "rows": results}
+        try:
+            api.upload_file(
+                path_or_fileobj=str(ROOT / row["local"]),
+                path_in_repo=row["remote"],
+                repo_id=repo,
+                repo_type="dataset",
+                commit_message=f"Khattri Empire lifetime clone: {row['remote']}",
+            )
+            results.append({"local": row["local"], "remote": row["remote"], "ok": True})
+        except Exception as exc:  # noqa: BLE001
+            results.append({"local": row["local"], "remote": row["remote"], "ok": False,
+                            "error": redact(type(exc).__name__)})
+    ok = bool(results) and all(row["ok"] for row in results)
+    return {"ok": ok, "uploaded": sum(1 for row in results if row["ok"]),
+            "failed": sum(1 for row in results if not row["ok"]), "rows": results}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -196,11 +222,15 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.out).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     if args.upload:
+        if looks_like_secret(args.repo):
+            print(json.dumps({"ok": False, "reason": "argument_looks_like_a_token"},
+                             indent=2, sort_keys=True))
+            return 1
         if not args.repo:
             print(json.dumps({"ok": False, "reason": "no_repo"}, indent=2))
             return 1
         result = upload(doc, args.repo)
-        print(json.dumps({**result, "planned": doc["files"]}, indent=2, sort_keys=True))
+        print(redact(json.dumps({**result, "planned": doc["files"]}, indent=2, sort_keys=True)))
         return 0 if result["ok"] else 1
 
     if args.json:

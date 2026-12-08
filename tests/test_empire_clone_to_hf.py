@@ -110,3 +110,52 @@ class UploadGateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ApiUploadTests(unittest.TestCase):
+    """The upload path must use the official client and never leak a token."""
+
+    def test_no_token_is_a_clean_failure(self):
+        for name in ("HF_TOKEN", "HUGGINGFACE_TOKEN"):
+            os.environ.pop(name, None)
+        result = clone.upload({"rows": [{"local": "README.md", "remote": "x/README.md"}]}, "a/b")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "no_token")
+
+    def test_empty_plan_uploads_nothing(self):
+        os.environ["HF_TOKEN"] = "hf_dummy"
+        try:
+            result = clone.upload({"rows": []}, "a/b")
+        finally:
+            os.environ.pop("HF_TOKEN", None)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "empty_plan")
+
+    def test_token_shaped_repo_is_refused(self):
+        os.environ["HF_TOKEN"] = "hf_dummy"
+        try:
+            result = clone.upload({"rows": [{"local": "README.md", "remote": "x/y"}]},
+                                  "hf_" + "a" * 30)
+        finally:
+            os.environ.pop("HF_TOKEN", None)
+        self.assertEqual(result["reason"], "argument_looks_like_a_token")
+
+    def test_client_errors_become_reasons_not_tracebacks(self):
+        os.environ["HF_TOKEN"] = "hf_dummy"
+        fake_api = mock.MagicMock()
+        fake_api.create_repo.side_effect = OSError("boom")
+        try:
+            with mock.patch.dict(sys.modules, {"huggingface_hub": mock.MagicMock(HfApi=lambda token: fake_api)}):
+                result = clone.upload({"rows": [{"local": "README.md", "remote": "x/y"}]}, "a/b")
+        finally:
+            os.environ.pop("HF_TOKEN", None)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "repo_unavailable")
+
+    def test_missing_client_is_reported_not_raised(self):
+        os.environ["HF_TOKEN"] = "hf_dummy"
+        try:
+            with mock.patch.dict(sys.modules, {"huggingface_hub": None}):
+                result = clone.upload({"rows": [{"local": "README.md", "remote": "x/y"}]}, "a/b")
+        finally:
+            os.environ.pop("HF_TOKEN", None)
+        self.assertEqual(result["reason"], "hf_client_missing")

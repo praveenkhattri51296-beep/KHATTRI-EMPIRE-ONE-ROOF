@@ -798,6 +798,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_ch1_telegram_unlist_gate.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -981,9 +982,9 @@
       "scheduled_by": [],
       "status": "LIVE",
       "tests": [
+        "test_ch2_control_gate.py",
         "test_ch2_control_gate_contract.py",
-        "test_ch2_youtube_publish.py",
-        "test_one_roof_workflow_contract.py"
+        "test_ch2_youtube_publish.py"
       ]
     },
     {
@@ -1437,9 +1438,9 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_channel_kit_lane_gate.py",
         "test_one_roof_ch1_isolation.py",
-        "test_one_roof_lane_status.py",
-        "test_one_roof_workflow_contract.py"
+        "test_one_roof_lane_status.py"
       ]
     },
     {
@@ -2438,7 +2439,8 @@
       "status": "BUILT-IDLE",
       "tests": [
         "test_guardian_fixture_runner.py",
-        "test_laptop_bridge_contract.py"
+        "test_laptop_bridge_contract.py",
+        "test_laptop_bridge_contract_gate.py"
       ]
     },
     {
@@ -3279,7 +3281,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_rights_intake_board.py"
+        "test_rights_intake_board.py",
+        "test_rights_intake_board_gate.py"
       ]
     },
     {
@@ -3772,7 +3775,7 @@
       "tests": [
         "test_safe_improvement_runner.py",
         "test_ultimate_workboard.py",
-        "test_workboard_gate_missing_report.py"
+        "test_ultimate_workboard_gate.py"
       ]
     },
     {
@@ -3943,7 +3946,8 @@
       "status": "LIVE",
       "tests": [
         "test_empire_premium_grade_gate.py",
-        "test_voice_audition_registry.py"
+        "test_voice_audition_registry.py",
+        "test_voice_audition_registry_gate.py"
       ]
     },
     {

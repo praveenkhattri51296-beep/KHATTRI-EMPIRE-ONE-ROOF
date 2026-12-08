@@ -147,6 +147,21 @@
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
       "executed_by": [
+        "brain-chain-proof.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "brain_chain_proof.py",
+      "purpose": "Prove the 4-hop brain chain from a live runner, and print a 3-line table.",
+      "scheduled_by": [
+        "brain-chain-proof.yml"
+      ],
+      "status": "LIVE",
+      "tests": []
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
         "control-plane.yml"
       ],
       "executed_indirectly": false,
@@ -1610,6 +1625,24 @@
     {
       "category": "Empire-wide orchestration + One Roof",
       "executed_by": [
+        "empire-lifetime-clone.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_clone_to_hf.py",
+      "purpose": "Lifetime clone job \u2014 copy the things that cannot be regenerated into a",
+      "scheduled_by": [
+        "empire-lifetime-clone.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_clone_to_hf.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
         "ch1-daily-produce.yml",
         "ch3-daily-produce.yml",
         "empire-auto-update.yml",
@@ -1975,6 +2008,24 @@
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
       "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "brain_chain_proof.py",
+        "ch1_script_writer.py"
+      ],
+      "module": "free_llm_adapter.py",
+      "purpose": "Free LLM adapters \u2014 the door, not the receipt.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_free_llm_adapter.py",
+        "test_qwen_local_brain.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
       "executed_indirectly": false,
       "imported_by": [],
       "module": "free_local_preflight.py",
@@ -1984,6 +2035,25 @@
       "tests": [
         "test_free_local_preflight.py",
         "test_v1_release_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "free_tool_fallback_chains.py",
+      "purpose": "Free-tool fallback chains \u2014 declared, probed, proven. No invention.",
+      "scheduled_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_free_tool_fallback_chains.py",
+        "test_hf_storage_adapter.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -2067,6 +2137,20 @@
         "test_heartbeat_watchdog_v1140.py",
         "test_kit_v1123_loop.py",
         "test_v1_release_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "hf_storage_adapter.py",
+      "purpose": "Hugging Face Hub storage adapter \u2014 the ~300 GB free lifetime hop.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_hf_storage_adapter.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -2834,6 +2918,25 @@
         "test_ci_checkout_scope.py",
         "test_exact_head_control_review.py",
         "test_git_transport_preflight.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "brain-chain-proof.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [
+        "brain_chain_proof.py"
+      ],
+      "module": "qwen_local_brain.py",
+      "purpose": "Verify the 4th brain's weights exist before anyone claims they do.",
+      "scheduled_by": [
+        "brain-chain-proof.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_qwen_local_brain.py"
       ]
     },
     {
@@ -3689,13 +3792,18 @@
   "schema": "FULL_INVENTORY_V1",
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
-    "built_idle": 67,
+    "built_idle": 68,
     "designed": 5,
-    "live": 148,
-    "modules": 220,
-    "workflows": 23
+    "live": 153,
+    "modules": 226,
+    "workflows": 25
   },
   "workflows": {
+    "brain-chain-proof.yml": {
+      "cron": "43 5 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
     "ch1-channel-id-lookup.yml": {
       "cron": null,
       "has_dispatch": true,
@@ -3753,6 +3861,11 @@
     },
     "empire-auto-update.yml": {
       "cron": "20 */6 * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "empire-lifetime-clone.yml": {
+      "cron": "17 4 * * 1",
       "has_dispatch": true,
       "scheduled": true
     },

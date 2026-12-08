@@ -1,0 +1,63 @@
+name: Brain Chain Proof (4 free brains, no card)
+
+# Runs on a public-repo free runner (unlimited minutes) and answers one question
+# per brain: is it actually usable right now? Missing keys stay WIRED_NO_KEY.
+# Read-only, no artifacts, no commits, no secrets printed.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 5 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brain-chain-proof
+  cancel-in-progress: true
+
+jobs:
+  prove:
+    name: Probe Gemini -> Groq -> GitHub Models -> Qwen-local
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GITHUB_MODELS_TOKEN: ${{ secrets.GH_MODELS_TOKEN }}
+      QWEN_LOCAL_URL: ${{ vars.QWEN_LOCAL_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
+        with:
+          persist-credentials: false
+      - name: Verify the Qwen weights exist (honest, no download)
+        run: |
+          set -euo pipefail
+          python3 -B scripts/qwen_local_brain.py --verify --json | tee "$RUNNER_TEMP/qwen.json"
+          python3 -B - <<'PY'
+          import json, os
+          d = json.load(open(os.environ["RUNNER_TEMP"] + "/qwen.json"))
+          print(f"::notice title=Qwen weights::verdict={d['verdict']} files={d['files']} "
+                f"gb={d['total_gb']} license={d.get('license')}")
+          for r in d["reasons"]:
+              print(f"::warning title=Qwen reason::{r}")
+          PY
+      - name: Prove the 4-hop chain
+        run: |
+          set -euo pipefail
+          python3 -B scripts/brain_chain_proof.py --out "$RUNNER_TEMP/proof.json"
+          python3 -B - <<'PY'
+          import json, os
+          d = json.load(open(os.environ["RUNNER_TEMP"] + "/proof.json"))
+          states = " ".join(f"{r['id']}={r['state']}" for r in d["rows"])
+          print(f"::notice title=Brain chain::{d['available']}/{d['total']} available | {states}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+              s.write("### Brain chain proof\n\n")
+              s.write(d["truth"] + "\n\n")
+              s.write("| # | Brain | State | Why |\n|---|---|---|---|\n")
+              for i, r in enumerate(d["rows"], 1):
+                  s.write(f"| {i} | `{r['id']}` | **{r['state']}** | {r['detail']} |\n")
+              s.write(f"\n**{d['available']}/{d['total']} available** · paid: **{d['paid_service_used']}**\n")
+          PY

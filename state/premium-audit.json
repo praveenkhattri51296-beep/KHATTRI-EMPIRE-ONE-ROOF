@@ -696,7 +696,19 @@
    "graded_at_utc": "2026-12-08T04:38:51.047607+00:00",
    "subject": "IG-DAILY-LATEST",
    "failed_criteria": []
+  },
+  {
+   "channel": "CH3",
+   "ok": false,
+   "score": 55,
+   "verdict": "NOT_PREMIUM_55",
+   "graded_at_utc": "2026-12-08T10:29:52.534200+00:00",
+   "subject": "draft",
+   "failed_criteria": [
+    "base_quality_gate_pass",
+    "length_fit_shorts"
+   ]
   }
  ],
- "updated_at_utc": "2026-12-08T04:38:51.047767+00:00"
+ "updated_at_utc": "2026-12-08T10:29:52.534307+00:00"
 }

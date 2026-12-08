@@ -2,7 +2,7 @@
 
 Generated from the repository by `scripts/full_inventory.py`. Read-only: no publishing, no network, no secrets.
 
-**235 modules** · **160 LIVE** · **68 BUILT-IDLE** · **7 DESIGNED** · **30 workflows**
+**236 modules** · **161 LIVE** · **68 BUILT-IDLE** · **7 DESIGNED** · **31 workflows**
 
 | Status | Meaning |
 |---|---|
@@ -121,47 +121,48 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 12 | `instagram_quality_gate.py` | Instagram automated quality gate — rejects low-quality or non-compliant | **LIVE** | imported and called by `empire_premium_grade_gate.py`, `instagram_graph_publish.py` |
 | 13 | `instagram_readiness_gate.py` | Instagram readiness gate — independent, evidence-only score out of 100. | **LIVE** | workflow runs it: `instagram-daily-produce.yml` |
 
-## Empire-wide orchestration + One Roof — 37 modules (27 live / 10 idle / 0 designed)
+## Empire-wide orchestration + One Roof — 38 modules (28 live / 10 idle / 0 designed)
 
 | # | Module | What it does | Status | Proof |
 |---|---|---|---|---|
 | 1 | `control_plane_coverage_gate.py` | Meta-audit the scheduled workflow and bounded verifier queue. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 2 | `empire_10x_quality_audit.py` | 10X Theme-Matched Quality Auditor across CH1, CH2, CH3, Instagram, and Facebook. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
 | 3 | `empire_24x7_watchdog.py` | Khattri Empire 24/7 Auto-Heal Watchdog & Sci-Fi Sovereign HUD Notifier. | **LIVE** | workflow runs it: `empire-24x7-watchdog.yml` |
-| 4 | `empire_analytics_sync.py` | Read-only Multi-Channel Performance Collector & Self-Improvement Bridge. | **BUILT-IDLE** | unit-tested in `test_empire_analytics_sync.py`, nothing executes it |
-| 5 | `empire_auto_advance_engine.py` | All-5-Channel Overall Improvement & Auto-Advance Orchestrator. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
-| 6 | `empire_auto_fix.py` | Auto-fix the failures that are safe to fix without a human. | **LIVE** | workflow runs it: `empire-auto-ops.yml` |
-| 7 | `empire_auto_merge.py` | Auto-merge a green, scoped, owner-branch pull request. | **LIVE** | workflow runs it: `empire-auto-ops.yml` |
-| 8 | `empire_auto_updater.py` | Khattri Empire 24/7 Autonomous Auto-Clean + Auto-Test + Auto-Audit + Auto-Update Engine. | **LIVE** | workflow runs it: `empire-auto-update.yml` |
-| 9 | `empire_clone_to_hf.py` | Lifetime clone job — copy the things that cannot be regenerated into a | **LIVE** | workflow runs it: `empire-lifetime-clone.yml` |
-| 10 | `empire_env_attest.py` | Record which required secrets exist in the runtime environment. | **LIVE** | workflow runs it: `empire-env-attest.yml` |
-| 11 | `empire_event_notifier.py` | Dual-Channel Instant Empire Event Notifier (Telegram + Gmail). | **LIVE** | workflow runs it: `ch1-daily-produce.yml`, `ch3-daily-produce.yml` |
-| 12 | `empire_free_gpu_bridge.py` | Unified Free GPU Auto-Wire Bridge (All 5 Channels). | **LIVE** | workflow runs it: `ch3-daily-produce.yml`, `instagram-daily-produce.yml` |
-| 13 | `empire_full_sync_audit.py` | Strict Fail-Closed Full Tight-Sync Auditor across ALL 5 Channels. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
-| 14 | `empire_growth_self_repair_loop.py` | Khattri Empire 5-Channel Growth/Retention QC + Auto-Repair & Trash-Purge Loop. | **BUILT-IDLE** | unit-tested in `test_empire_growth_self_repair_loop.py`, nothing executes it |
-| 15 | `empire_premium_grade_gate.py` | Premium Grade Gate -- the LAST auto quality step before any channel video | **LIVE** | imported and called by `ch1_daily_autopilot.py`, `ch2_daily_autopilot.py` |
-| 16 | `empire_studio_assets.py` | Unified Studio Visuals, Local Neural Voice (Kokoro-ONNX + Edge-TTS) & Viral Captions. | **LIVE** | imported and called by `ch1_video_assembler.py`, `ch1_voiceover.py` |
-| 17 | `empire_supermax_gpu_team.py` | Supermax Fast GPU Render & Publish-Progression Team Pod (All 5 Channels). | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
-| 18 | `empire_token_lifecycle.py` | 24/7 Lifetime Token Auto-Renewal & Multi-Platform Health Heartbeat. | **LIVE** | workflow runs it: `empire-token-lifecycle.yml` |
-| 19 | `main_scoped_audit.py` | Fail-closed verifier for the shallow, sparse ``scoped_main`` push audit lane. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 20 | `next_episode_autopilot.py` | Verify the evidence-gated Toonbaazi next-episode pipeline. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 21 | `one_roof_cloud_sync.py` | Push a finished render to Dropbox and/or Google Drive from a runner. | **LIVE** | workflow runs it: `one-roof-drive-sync.yml`, `one-roof-dropbox-sync.yml` |
-| 22 | `one_roof_github_summary.py` | Render a sanitized GitHub Actions summary from the local One Roof audit. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
-| 23 | `one_roof_gmail_notifier.py` | One Roof Gmail Daily Digest & Critical Alert Notifier (fail-closed, zero-spam). | **LIVE** | imported and called by `empire_24x7_watchdog.py` |
-| 24 | `one_roof_keepalive.py` | Probe the One Roof container and record exactly what answered. | **LIVE** | workflow runs it: `one-roof-cloud-keepalive.yml` |
-| 25 | `one_roof_lane_status.py` | One Roof lane status: a read-only roll-up of lane-local checks and fixed markers. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
-| 26 | `one_roof_live_snapshot.py` | Write the single owner-facing truth file from the live One Roof probe. | **LIVE** | workflow runs it: `one-roof-live-snapshot.yml` |
-| 27 | `one_roof_publish_outbox.py` | Local durable outbox/idempotency ledger for One Roof publisher intents. | **LIVE** | imported and called by `ch3_youtube_publish.py`, `facebook_graph_publish.py` |
-| 28 | `one_roof_safe_paths.py` | Repository-boundary checks for One Roof report destinations. | **BUILT-IDLE** | unit-tested in `test_one_roof_ch1_isolation.py`, nothing executes it |
-| 29 | `production_scoreboard.py` | Generate ONE owner-facing production scoreboard. | **LIVE** | workflow runs it: `one-roof-live-snapshot.yml` |
-| 30 | `sovereign_empire_vault_audit.py` | Master Zero-Friction Sovereign Empire Vault Audit. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
-| 31 | `sovereign_treasury_ledger.py` | 100-Layer Sovereign Treasury Vault Verifier & Hash-Chained Hisaab-Kitaab Ledger. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
-| 32 | `strict_line_progression_gate.py` | Lock active execution to CH1, preserve downstream work, laptop ordering and CH2 voice state. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 33 | `supreme_v1_system_audit.py` | Read-only inventory of the KHATTRI SUPREME V1 target and repo evidence. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
-| 34 | `team_scorecard.py` | Generate an evidence-only Toonbaazi team accountability report. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 35 | `trinetra_sovereign_mesh_gate.py` | Verify the future TRINETRA architecture remains non-deployed and fail-closed. | **BUILT-IDLE** | unit-tested in `test_trinetra_sovereign_mesh_gate.py`, nothing executes it |
-| 36 | `ultimate_status.py` | Generate the ULTIMATE EXTREME GOD-TIER zero-to-current control report. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 37 | `ultimate_workboard_gate.py` | Verify parent workboard score arithmetic, continuity and fail-closed boundaries. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 4 | `empire_ai_brain_proof.py` | Ask the AI chain one real question and record who actually answered. | **LIVE** | workflow runs it: `empire-ai-brain-proof.yml` |
+| 5 | `empire_analytics_sync.py` | Read-only Multi-Channel Performance Collector & Self-Improvement Bridge. | **BUILT-IDLE** | unit-tested in `test_empire_analytics_sync.py`, nothing executes it |
+| 6 | `empire_auto_advance_engine.py` | All-5-Channel Overall Improvement & Auto-Advance Orchestrator. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 7 | `empire_auto_fix.py` | Auto-fix the failures that are safe to fix without a human. | **LIVE** | workflow runs it: `empire-auto-ops.yml` |
+| 8 | `empire_auto_merge.py` | Auto-merge a green, scoped, owner-branch pull request. | **LIVE** | workflow runs it: `empire-auto-ops.yml` |
+| 9 | `empire_auto_updater.py` | Khattri Empire 24/7 Autonomous Auto-Clean + Auto-Test + Auto-Audit + Auto-Update Engine. | **LIVE** | workflow runs it: `empire-auto-update.yml` |
+| 10 | `empire_clone_to_hf.py` | Lifetime clone job — copy the things that cannot be regenerated into a | **LIVE** | workflow runs it: `empire-lifetime-clone.yml` |
+| 11 | `empire_env_attest.py` | Record which required secrets exist in the runtime environment. | **LIVE** | workflow runs it: `empire-env-attest.yml` |
+| 12 | `empire_event_notifier.py` | Dual-Channel Instant Empire Event Notifier (Telegram + Gmail). | **LIVE** | workflow runs it: `ch1-daily-produce.yml`, `ch3-daily-produce.yml` |
+| 13 | `empire_free_gpu_bridge.py` | Unified Free GPU Auto-Wire Bridge (All 5 Channels). | **LIVE** | workflow runs it: `ch3-daily-produce.yml`, `instagram-daily-produce.yml` |
+| 14 | `empire_full_sync_audit.py` | Strict Fail-Closed Full Tight-Sync Auditor across ALL 5 Channels. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 15 | `empire_growth_self_repair_loop.py` | Khattri Empire 5-Channel Growth/Retention QC + Auto-Repair & Trash-Purge Loop. | **BUILT-IDLE** | unit-tested in `test_empire_growth_self_repair_loop.py`, nothing executes it |
+| 16 | `empire_premium_grade_gate.py` | Premium Grade Gate -- the LAST auto quality step before any channel video | **LIVE** | imported and called by `ch1_daily_autopilot.py`, `ch2_daily_autopilot.py` |
+| 17 | `empire_studio_assets.py` | Unified Studio Visuals, Local Neural Voice (Kokoro-ONNX + Edge-TTS) & Viral Captions. | **LIVE** | imported and called by `ch1_video_assembler.py`, `ch1_voiceover.py` |
+| 18 | `empire_supermax_gpu_team.py` | Supermax Fast GPU Render & Publish-Progression Team Pod (All 5 Channels). | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 19 | `empire_token_lifecycle.py` | 24/7 Lifetime Token Auto-Renewal & Multi-Platform Health Heartbeat. | **LIVE** | workflow runs it: `empire-token-lifecycle.yml` |
+| 20 | `main_scoped_audit.py` | Fail-closed verifier for the shallow, sparse ``scoped_main`` push audit lane. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 21 | `next_episode_autopilot.py` | Verify the evidence-gated Toonbaazi next-episode pipeline. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 22 | `one_roof_cloud_sync.py` | Push a finished render to Dropbox and/or Google Drive from a runner. | **LIVE** | workflow runs it: `one-roof-drive-sync.yml`, `one-roof-dropbox-sync.yml` |
+| 23 | `one_roof_github_summary.py` | Render a sanitized GitHub Actions summary from the local One Roof audit. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
+| 24 | `one_roof_gmail_notifier.py` | One Roof Gmail Daily Digest & Critical Alert Notifier (fail-closed, zero-spam). | **LIVE** | imported and called by `empire_24x7_watchdog.py` |
+| 25 | `one_roof_keepalive.py` | Probe the One Roof container and record exactly what answered. | **LIVE** | workflow runs it: `one-roof-cloud-keepalive.yml` |
+| 26 | `one_roof_lane_status.py` | One Roof lane status: a read-only roll-up of lane-local checks and fixed markers. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
+| 27 | `one_roof_live_snapshot.py` | Write the single owner-facing truth file from the live One Roof probe. | **LIVE** | workflow runs it: `one-roof-live-snapshot.yml` |
+| 28 | `one_roof_publish_outbox.py` | Local durable outbox/idempotency ledger for One Roof publisher intents. | **LIVE** | imported and called by `ch3_youtube_publish.py`, `facebook_graph_publish.py` |
+| 29 | `one_roof_safe_paths.py` | Repository-boundary checks for One Roof report destinations. | **BUILT-IDLE** | unit-tested in `test_one_roof_ch1_isolation.py`, nothing executes it |
+| 30 | `production_scoreboard.py` | Generate ONE owner-facing production scoreboard. | **LIVE** | workflow runs it: `one-roof-live-snapshot.yml` |
+| 31 | `sovereign_empire_vault_audit.py` | Master Zero-Friction Sovereign Empire Vault Audit. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 32 | `sovereign_treasury_ledger.py` | 100-Layer Sovereign Treasury Vault Verifier & Hash-Chained Hisaab-Kitaab Ledger. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 33 | `strict_line_progression_gate.py` | Lock active execution to CH1, preserve downstream work, laptop ordering and CH2 voice state. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 34 | `supreme_v1_system_audit.py` | Read-only inventory of the KHATTRI SUPREME V1 target and repo evidence. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
+| 35 | `team_scorecard.py` | Generate an evidence-only Toonbaazi team accountability report. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 36 | `trinetra_sovereign_mesh_gate.py` | Verify the future TRINETRA architecture remains non-deployed and fail-closed. | **BUILT-IDLE** | unit-tested in `test_trinetra_sovereign_mesh_gate.py`, nothing executes it |
+| 37 | `ultimate_status.py` | Generate the ULTIMATE EXTREME GOD-TIER zero-to-current control report. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 38 | `ultimate_workboard_gate.py` | Verify parent workboard score arithmetic, continuity and fail-closed boundaries. | **LIVE** | workflow runs it: `control-plane.yml` |
 
 ## Analytics + self-improvement — 4 modules (0 live / 3 idle / 1 designed)
 
@@ -297,6 +298,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | `channel-readiness-notify.yml` | `*/15 * * * *` | no python module (pure shell/gate) |
 | `control-plane.yml` | `17 */6 * * *` | `agent_guard.py`, `animatic_preflight.py`, `animatic_qc_review_gate.py`, `archive_provenance_gate.py` +70 more |
 | `empire-24x7-watchdog.yml` | `*/15 * * * *` | `empire_24x7_watchdog.py`, `git_persist_state.py` |
+| `empire-ai-brain-proof.yml` | `30 */6 * * *` | `empire_ai_brain_proof.py`, `git_persist_state.py` |
 | `empire-auto-ops.yml` | `*/30 * * * *` | `empire_auto_fix.py`, `empire_auto_merge.py`, `empire_event_notifier.py` |
 | `empire-auto-update.yml` | `20 */6 * * *` | `empire_auto_updater.py`, `empire_event_notifier.py`, `git_persist_state.py` |
 | `empire-env-attest.yml` | `5 * * * *` | `empire_env_attest.py`, `git_persist_state.py` |

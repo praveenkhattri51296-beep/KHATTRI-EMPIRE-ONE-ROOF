@@ -82,6 +82,16 @@
       "external_publish": false,
       "destructive_actions": false
     },
+    "empire-ai-brain-proof.yml": {
+      "purpose": "Ask the AI chain a real question with only GITHUB_TOKEN; record which provider answered.",
+      "external_publish": false,
+      "destructive_actions": false,
+      "triggers": [
+        "schedule(*/6h)",
+        "workflow_dispatch",
+        "push(scripts)"
+      ]
+    },
     "empire-auto-ops.yml": {
       "purpose": "24/7 keeper: safe auto-fix, merge only green scoped PRs, verify the live container answers.",
       "external_publish": false,

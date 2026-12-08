@@ -4,6 +4,19 @@
   "rows": [
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "adhura_audit.py",
+      "purpose": "Find what is incomplete in what ALREADY EXISTS.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_adhura_audit.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
       "executed_by": [
         "control-plane.yml"
       ],
@@ -862,7 +875,7 @@
       "tests": [
         "test_ch1_daily_autopilot.py",
         "test_ch1_youtube_publish.py",
-        "test_full_inventory.py"
+        "test_ch2_youtube_publish_no_silent_upload.py"
       ]
     },
     {
@@ -948,6 +961,8 @@
       "scheduled_by": [],
       "status": "LIVE",
       "tests": [
+        "test_ch2_control_gate_contract.py",
+        "test_ch2_youtube_publish.py",
         "test_one_roof_workflow_contract.py"
       ]
     },
@@ -997,6 +1012,7 @@
       "scheduled_by": [],
       "status": "LIVE",
       "tests": [
+        "test_ch2_metadata_builder.py",
         "test_ch2_metadata_builder_caption_seo.py"
       ]
     },
@@ -1121,6 +1137,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_ch2_shorts_extractor.py",
         "test_ch2_video_assembler.py"
       ]
     },
@@ -1154,7 +1171,9 @@
       "purpose": "CH2 per-episode publish-approval record, for episodes AFTER the one-time",
       "scheduled_by": [],
       "status": "LIVE",
-      "tests": []
+      "tests": [
+        "test_channel_publish_safety.py"
+      ]
     },
     {
       "category": "CH2 \u00b7 Toonbaazi (YouTube)",
@@ -1203,8 +1222,8 @@
       "status": "LIVE",
       "tests": [
         "test_ch2_autonomy_dedup_and_strict_qc.py",
-        "test_one_roof_wiring_and_publishers.py",
-        "test_one_roof_workflow_contract.py"
+        "test_ch2_youtube_publish.py",
+        "test_ch2_youtube_publish_no_silent_upload.py"
       ]
     },
     {
@@ -1309,7 +1328,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_ch3_publish_authority_gate.py"
+        "test_ch3_publish_authority_gate.py",
+        "test_channel_publish_safety.py"
       ]
     },
     {
@@ -1380,9 +1400,9 @@
       ],
       "status": "LIVE",
       "tests": [
+        "test_ch2_youtube_publish_no_silent_upload.py",
         "test_ch3_live_feed_and_publish.py",
-        "test_cross_channel_quality_and_dedup.py",
-        "test_empire_free_gpu_and_notifier.py"
+        "test_cross_channel_quality_and_dedup.py"
       ]
     },
     {
@@ -2572,6 +2592,17 @@
         "test_originality_review_gate.py",
         "test_production_gate.py"
       ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "overall_empire_score.py",
+      "purpose": "ONE overall number for the empire, with every cell of the grid visible.",
+      "scheduled_by": [],
+      "status": "DESIGNED",
+      "tests": []
     },
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
@@ -3817,10 +3848,10 @@
   "schema": "FULL_INVENTORY_V1",
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
-    "built_idle": 67,
-    "designed": 5,
+    "built_idle": 68,
+    "designed": 6,
     "live": 155,
-    "modules": 227,
+    "modules": 229,
     "workflows": 26
   },
   "workflows": {

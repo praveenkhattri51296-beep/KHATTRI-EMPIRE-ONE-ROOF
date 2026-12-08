@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-07T08:23:07+00:00",
+  "updated_at_utc": "2026-12-08T02:09:02+00:00",
   "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -8,11 +8,11 @@
     "overall_pct": 96,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "96% L4 AUTO-PRO \u2022 266 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "96% L4 AUTO-PRO \u2022 271 PASS \u2022 75/75 Sync \u2022 CI 11/11",
   "render_probe": {
     "ok": true,
     "skipped": false,
-    "cloud_percent": 10.0
+    "cloud_percent": 50.0
   },
   "auto_clean": {
     "ok": true,
@@ -22,7 +22,7 @@
   "auto_test": {
     "ok": true,
     "skipped": false,
-    "tests_ran": 266,
+    "tests_ran": 271,
     "returncode": 0
   },
   "ci_contract_audit": {
@@ -59,20 +59,16 @@
   "live_signal_count": 7,
   "top_live_signals": [
     {
-      "source": "NASA Breaking",
-      "title": "APOD: 2026 December 7 \u2013 Deep Andromeda"
-    },
-    {
       "source": "BBC Technology",
-      "title": "India wants to be a chip powerhouse. What's standing in its way?"
+      "title": "'Not good' - Nvidia's top lawyer details finding out about Jensen Huang's affair with alleged spy"
     },
     {
       "source": "Hacker News",
-      "title": "Pelican Ride \u2013 a 3D ASCII pelican on a bicycle, rendered in a single"
+      "title": "21-year-old Linux kernel flaw enables firewall bypass via crafted IPv6 packets"
     },
     {
       "source": "MIT News AI & Tech",
-      "title": "Could AI be used to predict pregnancy complications?"
+      "title": "What does it mean to be a scientist in a world with AI?"
     },
     {
       "source": "Ars Technica",
@@ -83,8 +79,12 @@
       "title": "A tiny electronic device that learns like the brain could transform AI"
     },
     {
-      "source": "NASA Breaking",
-      "title": "A Greener Anatahan"
+      "source": "BBC Technology",
+      "title": "Seven key questions about the UK's social media ban for under-16s"
+    },
+    {
+      "source": "Hacker News",
+      "title": "Unprivileged users can hijack TCP ports on Linux kernels since 4.11"
     }
   ],
   "honesty_boundaries": {

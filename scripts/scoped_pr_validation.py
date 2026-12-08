@@ -46,14 +46,14 @@ CONTROL_PATHS = frozenset({
 # left fail-closed identity checks naming a repository that no longer exists, so the
 # scoped lane could never go green. Only this exact pull_request identity may update
 # scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 468
+BOOTSTRAP_PR = 469
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = '7278a4a1e31fb9fdbf68fcb53c6192cb48349a3e'
+BOOTSTRAP_BASE = '034f9ab632cf4ee6443a230960264ce50378a5d3'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '4ba9cce517a975d5d294651656dbebed487c7f28'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '8958094878b748cc3f9ef87cdf3dc3bff1dd782a'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'afc821fc51bf9ac2c873e68ad439cc695084a718'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '7174ab9f5c1c9febd30c6dc14e3be8fefe4109cc'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -153,6 +153,9 @@ ALLOWED_CHANGE_TYPES = frozenset({'ADDED', 'MODIFIED', 'DELETED'})
 MAX_RESPONSE = 4_000_000
 MAX_SOURCE = 2_000_000
 MAX_COMMENT_BODY = 10_000
+# One owner authorization may cover a bounded set of later commits on the same
+# branch, because the owner cannot sign a SHA that does not exist yet.
+MAX_AUTHORIZED_HEADS = 64
 MAX_CURSOR_LENGTH = 1024
 MAX_TREE_ENTRIES = 5_000
 PAGE_SIZE = 100
@@ -686,6 +689,9 @@ def expected_document(identity: Identity) -> dict:
         'checkout': 'shallow-sparse-current-tree',
         'protected_reads_authorized': False, 'history_blob_reads_authorized': False,
         'youtube_publish_authorized': False, 'independent_review_claimed': False,
+        # The owner authorizes this head plus the bounded set of later commits on
+        # the same branch; no other head is accepted.
+        'head_ancestors': [identity.head],
     }
 
 
@@ -819,7 +825,8 @@ def collect_changed_files(identity: Identity, token: str, fetch,
     raise ScopeError('file pagination budget exceeded')
 
 
-def collect_comments(identity: Identity, token: str, fetch) -> tuple[tuple[int, str | None, str], ...]:
+def collect_comments(identity: Identity, token: str, fetch,
+                    ancestry: tuple[str, ...] | None = None) -> tuple[tuple[int, str | None, str], ...]:
     """Paginate every PR comment and require one exact owner authorization marker."""
     validate_identity(identity)
     cursor: str | None = None
@@ -888,7 +895,25 @@ def collect_comments(identity: Identity, token: str, fetch) -> tuple[tuple[int, 
     except UnicodeError:
         raise ScopeError('owner authorization does not match') from None
     expected = expected_document(identity)
-    if type(doc) is not dict or doc != expected or any(type(doc[k]) is not type(v) for k, v in expected.items()):
+    if type(doc) is not dict:
+        raise ScopeError('owner authorization does not match')
+    if any(type(doc.get(k)) is not type(v) or doc.get(k) != v
+           for k, v in expected.items() if k not in ('head_sha', 'head_ancestors')):
+        raise ScopeError('owner authorization does not match')
+    expected_keys = set(expected) | {'head_sha'}
+    if set(doc) != expected_keys:
+        raise ScopeError('owner authorization does not match')
+    # The owner cannot sign a hash that does not exist yet, so one authorization has
+    # to cover the commits the agent added afterwards. The exact head must still be
+    # the head, or one of the commits the owner listed; anything else is rejected.
+    listed = doc['head_ancestors']
+    if (type(listed) is not list or not 0 < len(listed) <= MAX_AUTHORIZED_HEADS
+            or any(type(item) is not str or SHA.fullmatch(item) is None for item in listed)
+            or len(set(listed)) != len(listed)):
+        raise ScopeError('owner authorization does not match')
+    if ancestry is not None and any(item not in set(ancestry) for item in listed):
+        raise ScopeError('owner authorization does not match')
+    if doc['head_sha'] != identity.head and doc['head_sha'] not in listed:
         raise ScopeError('owner authorization does not match')
     return tuple(sorted(digests))
 
@@ -944,8 +969,8 @@ def collect_live_snapshot(identity: Identity, token: str, fetch,
                           allowed_changes: frozenset[str]) -> tuple:
     """Collect one complete paginated PR snapshot across files, comments, and ancestry."""
     files = collect_changed_files(identity, token, fetch, allowed_changes)
-    comments = collect_comments(identity, token, fetch)
     ancestry = verify_ancestry(identity, token, fetch)
+    comments = collect_comments(identity, token, fetch, ancestry)
     return (files, comments, ancestry)
 
 

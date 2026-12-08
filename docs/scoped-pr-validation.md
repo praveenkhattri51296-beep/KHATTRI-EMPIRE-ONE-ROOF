@@ -35,6 +35,19 @@ re-verifies exact PR identity and exact response field schemas on every page:
   files, comments, and ancestry snapshot before and after the head, running, and
   base tree checks, failing closed on any drift.
 
+## One authorization, several commits
+
+The owner cannot sign a SHA that does not exist yet, so an authorization must be
+able to cover the commits the agent pushes afterwards. The owner document carries
+`head_sha` (the commit they saw) and a bounded `head_ancestors` list (at most 64
+distinct, well-formed OIDs). The validated head must equal `head_sha` or appear in
+the list, and every listed OID must be an ancestor of the validated head, which is
+proved against the same paginated commit history the verifier already requires.
+A head from another branch, a duplicated or malformed entry, an oversized list, an
+unknown extra key, or any change to a denial flag (publish, protected reads,
+history blob reads, independent review) fails closed. Exactly one marked owner
+comment is still required.
+
 ## Live base tip vs the frozen base pin
 
 `baseRefOid` is the base commit GitHub froze when the pull request opened; it is

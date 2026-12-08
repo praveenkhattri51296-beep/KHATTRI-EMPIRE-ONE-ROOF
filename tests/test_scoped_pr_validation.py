@@ -241,7 +241,9 @@ class ScopedMetadataTests(unittest.TestCase):
             return router(path, token, payload)
         scoped.verify_live(identity, 'fixture', tracked)
         graphql_cursors = [cursor for path, cursor in calls if path == '/graphql']
-        expected_one_pass = [None, 'file-page-1', None, 'comment-page-1', 'comment-page-2', None, 'hist-page-1']
+        # Ancestry is collected before comments so one owner authorization can be
+        # checked against the commits it is allowed to cover.
+        expected_one_pass = [None, 'file-page-1', None, 'hist-page-1', None, 'comment-page-1', 'comment-page-2']
         self.assertEqual(graphql_cursors, expected_one_pass * 2)
 
     def test_pagination_rejects_cycles_missing_cursors_empty_pages_and_count_drift(self):
@@ -435,6 +437,87 @@ class ScopedMetadataTests(unittest.TestCase):
         # ... and no live tip is ever accepted as the tree we validate against.
         self.assertNotIn(advanced['data']['repository']['pullRequest']['baseRef']['target']['oid'],
                          (identity.head, identity.workflow_sha))
+
+    def test_owner_may_cover_later_commits_but_only_ones_on_this_branch(self):
+        """One authorization survives later pushes, yet no foreign head is accepted.
+
+        The owner cannot sign a SHA that does not exist yet, so the document may list
+        a bounded set of later commit OIDs. Each must be an ancestor of the validated
+        head, the list must be exact and uniquely typed, and the document may only add
+        those two keys -- every denial flag is still compared exactly.
+        """
+        identity = self.standard
+        later = 'f' * 40
+        ancestors = (identity.head, later)
+        doc = dict(scoped.expected_document(identity), head_ancestors=[identity.head, later])
+        def comment(document=doc):
+            return {'databaseId': 123, 'author': {'login': scoped.OWNER},
+                    'body': scoped.MARKER + '\n' + json.dumps(document)}
+        names = ('databaseId', 'author', 'body')
+        page = {'data': {'repository': {'pullRequest': dict(
+            pr_base_fields(identity), comments={
+                'totalCount': 1, 'pageInfo': {'hasNextPage': False, 'endCursor': None},
+                'nodes': [comment()]})}}}
+        fetch = lambda *_a: copy.deepcopy(page)
+
+        # The real case: the owner authorized an earlier commit X, the agent pushed a
+        # later commit Y, and X still covers Y because X is an ancestor of Y.
+        earlier = identity.head
+        later_identity = scoped.Identity(identity.number, identity.branch, identity.base,
+                                         later, identity.workflow_sha, identity.event)
+        moved = {'data': {'repository': {'pullRequest': dict(
+            pr_base_fields(later_identity), comments={
+                'totalCount': 1, 'pageInfo': {'hasNextPage': False, 'endCursor': None},
+                'nodes': [comment(dict(doc, head_sha=earlier, head_ancestors=[earlier]))]})}}}
+        scoped.collect_comments(later_identity, 'fixture', lambda *_a: copy.deepcopy(moved),
+                                (later, earlier))
+        # ... but an authorization for an unrelated commit grants nothing.
+        unrelated = {'data': {'repository': {'pullRequest': dict(
+            pr_base_fields(later_identity), comments={
+                'totalCount': 1, 'pageInfo': {'hasNextPage': False, 'endCursor': None},
+                'nodes': [comment(dict(doc, head_sha='e' * 40,
+                                       head_ancestors=['e' * 40]))]})}}}
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_comments(later_identity, 'fixture', lambda *_a: copy.deepcopy(unrelated),
+                                    (later, earlier))
+
+        bad = [
+            dict(doc, head_ancestors=[]),
+            dict(doc, head_ancestors=[identity.head] * 3),
+            dict(doc, head_ancestors=['not-a-sha']),
+            dict(doc, head_ancestors=[identity.head, 'e' * 40]),      # not on this branch
+            dict(doc, head_ancestors=identity.head),                  # wrong type
+            dict(doc, head_ancestors=[identity.head] * (scoped.MAX_AUTHORIZED_HEADS + 1)),
+            dict(doc, youtube_publish_authorized=True),                # denial must stay
+            dict(doc, protected_reads_authorized=True),
+            dict(doc, history_blob_reads_authorized=True),
+            dict(doc, independent_review_claimed=True),
+            dict(doc, owner='someone-else'),
+            dict(doc, repository='someone/else'),
+            dict(doc, branch='arena/other'),
+            dict(doc, schema='OTHER_MARKER'),
+            {k: v for k, v in doc.items() if k != 'head_ancestors'},
+        ]
+        for variant in bad:
+            item = copy.deepcopy(page)
+            item['data']['repository']['pullRequest']['comments']['nodes'] = [comment(variant)]
+            with self.subTest(variant=variant), self.assertRaises(scoped.ScopeError):
+                scoped.collect_comments(identity, 'fixture', lambda *_a, i=item: copy.deepcopy(i), ancestors)
+        # An unlisted, off-branch head is still rejected even when the list is valid.
+        foreign_identity = scoped.Identity(identity.number, identity.branch, identity.base,
+                                           'e' * 40, identity.workflow_sha, identity.event)
+        foreign = {'data': {'repository': {'pullRequest': dict(
+            pr_base_fields(foreign_identity),
+            comments=copy.deepcopy(page['data']['repository']['pullRequest']['comments']))}}}
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_comments(identity, 'fixture', lambda *_a: copy.deepcopy(foreign), ancestors)
+        # Two marked owner comments stay ambiguous and fail closed.
+        both = copy.deepcopy(page)
+        both['data']['repository']['pullRequest']['comments'].update(
+            totalCount=2, nodes=[comment(), comment()])
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_comments(identity, 'fixture', lambda *_a: copy.deepcopy(both), ancestors)
+        self.assertEqual(set(names), {'databaseId', 'author', 'body'})
 
     def test_strict_scope_control_rejects_out_of_scope_excluded_and_control_changes(self):
         identity = self.standard

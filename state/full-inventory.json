@@ -390,6 +390,7 @@
       ],
       "status": "LIVE",
       "tests": [
+        "test_build_master_workboard.py",
         "test_master_workboard.py"
       ]
     },
@@ -407,6 +408,7 @@
       ],
       "status": "LIVE",
       "tests": [
+        "test_build_owner_control_pages.py",
         "test_owner_control_pages.py"
       ]
     },
@@ -3228,7 +3230,8 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_owner_voice_theme_preference_proposal.py"
+        "test_owner_voice_theme_preference_proposal.py",
+        "test_render_owner_voice_theme_preview.py"
       ]
     },
     {
@@ -3246,6 +3249,7 @@
       "status": "LIVE",
       "tests": [
         "test_empire_auto_advance_engine.py",
+        "test_resume_brief.py",
         "test_resume_brief_and_heartbeat.py"
       ]
     },

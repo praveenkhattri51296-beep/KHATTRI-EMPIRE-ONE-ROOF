@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_ENV_PRESENCE_V1",
-  "observed_at_utc": "2026-12-08T15:49:32.974344+00:00",
+  "observed_at_utc": "2026-12-08T16:01:33.312630+00:00",
   "present": {
     "TELEGRAM_BOT_TOKEN": true,
     "TELEGRAM_CHAT_ID": true,

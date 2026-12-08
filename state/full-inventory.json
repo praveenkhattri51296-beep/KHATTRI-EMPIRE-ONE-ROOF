@@ -989,7 +989,9 @@
       "purpose": "Automated (non-human) table-read timing QC for a CH2 episode.",
       "scheduled_by": [],
       "status": "LIVE",
-      "tests": []
+      "tests": [
+        "test_ch2_automated_table_read.py"
+      ]
     },
     {
       "category": "CH2 \u00b7 Toonbaazi (YouTube)",
@@ -1574,7 +1576,9 @@
         "control-plane.yml"
       ],
       "status": "LIVE",
-      "tests": []
+      "tests": [
+        "test_creative_lineage_preflight.py"
+      ]
     },
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
@@ -1929,6 +1933,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_empire_supermax_gpu_team.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -2990,7 +2995,8 @@
       "status": "BUILT-IDLE",
       "tests": [
         "test_master_control_panel_gate.py",
-        "test_pillar_owner_approval.py"
+        "test_pillar_owner_approval.py",
+        "test_pillar_owner_approval_cli.py"
       ]
     },
     {
@@ -3003,7 +3009,8 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_pillar_owner_approval.py"
+        "test_pillar_owner_approval.py",
+        "test_pillar_owner_approval_cli.py"
       ]
     },
     {
@@ -3663,6 +3670,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_fixture_runners.py",
         "test_guardian_fixture_runner.py"
       ]
     },
@@ -3674,8 +3682,10 @@
       "module": "test_personal_vault_fixtures.py",
       "purpose": "Run selected personal-vault tests on explicit disposable synthetic inputs.",
       "scheduled_by": [],
-      "status": "DESIGNED",
-      "tests": []
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_fixture_runners.py"
+      ]
     },
     {
       "category": "CH2 \u00b7 Toonbaazi (YouTube)",
@@ -4046,8 +4056,8 @@
   "schema": "FULL_INVENTORY_V1",
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
-    "built_idle": 74,
-    "designed": 1,
+    "built_idle": 75,
+    "designed": 0,
     "live": 162,
     "modules": 237,
     "workflows": 31

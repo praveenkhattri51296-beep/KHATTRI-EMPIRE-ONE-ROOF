@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Lifetime clone job — copy the things that cannot be regenerated into a
+private Hugging Face repo, and prove it without uploading anything sensitive.
+
+Why this exists
+---------------
+Three kinds of asset in this empire are irreplaceable: the owner's generated
+keyframes, the voice model files, and the published video masters. Git is the
+wrong place for them (size, and a 1 GB repo limit). The free, no-card home is a
+**private** Hugging Face repo (~300 GB).
+
+What is *not* cloned
+--------------------
+Nothing reachable by `git clone` is copied. Open-source tools (ffmpeg, Kokoro,
+edge-tts, the Python runtime) are already reproducible from pinned sources —
+see `config/free-tool-pins.json`. Copying them again would burn the owner's
+quota for zero safety. This job only handles assets git does not carry.
+
+Safety rules enforced in code
+-----------------------------
+* never upload a file that looks like a credential (`.env`, `*token*`, `.pem`,
+  `*.key`, `.netrc`, `id_rsa`, dropbox/google-oauth JSON);
+* never upload the vault or archive blobs listed in `EXCLUDED_PATHS`;
+* `--dry-run` is the DEFAULT: it prints the exact plan and upload size, and
+  touches the network zero times;
+* an actual upload needs BOTH `--upload` and `HF_TOKEN` in the environment;
+* every file goes to a path under `khattri-empire/<channel>/`, never to the
+  repo root, so a restore is predictable.
+
+Usage
+-----
+    python -I -B scripts/empire_clone_to_hf.py                     # dry run
+    python -I -B scripts/empire_clone_to_hf.py --json             # machine plan
+    python -I -B scripts/empire_clone_to_hf.py --upload --repo owner/x
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+SCHEMA = "EMPIRE_CLONE_PLAN_V1"
+
+# Directories worth cloning, mapped to a stable remote prefix.
+CLONE_ROOTS: dict[str, str] = {
+    "toonbaazi/production": "khattri-empire/ch2-toonbaazi",
+    "ch3/production": "khattri-empire/ch3-shorts",
+    "instagram/production": "khattri-empire/instagram-reels",
+    "facebook/production": "khattri-empire/facebook",
+    "channel1-dark-v3": "khattri-empire/ch1-unfortunately-human",
+    "channel-kits": "khattri-empire/channel-kits",
+}
+
+# Extensions that are genuinely worth a lifetime copy.
+ASSET_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".mov", ".wav", ".mp3",
+                  ".onnx", ".bin", ".safetensors", ".srt", ".vtt")
+
+# Anything matching these never leaves the machine, whatever the extension.
+CREDENTIAL_PATTERNS = (
+    re.compile(r"(^|/)\.env", re.I),
+    re.compile(r"token|secret|credential|password|api[-_]?key", re.I),
+    re.compile(r"\.(pem|key|p12|pfx|netrc)$", re.I),
+    re.compile(r"id_(rsa|ed25519)", re.I),
+    re.compile(r"oauth", re.I),
+    re.compile(r"client[_-]?secret", re.I),
+)
+
+# Blobs the scoped-PR verifier already treats as excluded/protected.
+EXCLUDED_PATTERNS = (
+    re.compile(r"\.zip$", re.I),
+    re.compile(r"personal-vault/", re.I),
+    re.compile(r"owner-safe-archive/", re.I),
+    re.compile(r"owner-control-center/.*\.zip$", re.I),
+)
+
+MIN_BYTES = 64 * 1024          # below this, git already carries it fine
+SINGLE_CALL_LIMIT_BYTES = 20 * 1024 * 1024
+
+
+def _is_credential(rel: str) -> bool:
+    return any(pattern.search(rel) for pattern in CREDENTIAL_PATTERNS)
+
+
+def _is_excluded(rel: str) -> bool:
+    return any(pattern.search(rel) for pattern in EXCLUDED_PATTERNS)
+
+
+def is_git_tracked(rel: str) -> bool:
+    """True when `git ls-files` already carries this path (open source / small)."""
+    import subprocess
+    result = subprocess.run(["git", "ls-files", "--error-unmatch", "--", rel],
+                            cwd=str(ROOT), capture_output=True, text=True, check=False)
+    return result.returncode == 0
+
+
+def plan(*, skip_tracked: bool = False) -> dict[str, Any]:
+    """Build the clone plan. Pure read: no network, no writes."""
+    rows: list[dict[str, Any]] = []
+    skipped: dict[str, int] = {"credential": 0, "excluded": 0, "small": 0,
+                               "wrong_type": 0, "already_tracked": 0}
+    for local_root, remote_prefix in CLONE_ROOTS.items():
+        base = ROOT / local_root
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            if _is_credential(rel):
+                skipped["credential"] += 1
+                continue
+            if _is_excluded(rel):
+                skipped["excluded"] += 1
+                continue
+            if path.suffix.lower() not in ASSET_SUFFIXES:
+                skipped["wrong_type"] += 1
+                continue
+            size = path.stat().st_size
+            if size < MIN_BYTES:
+                skipped["small"] += 1
+                continue
+            if skip_tracked and is_git_tracked(rel):
+                skipped["already_tracked"] += 1
+                continue
+            rows.append({
+                "local": rel,
+                "remote": f"{remote_prefix}/{path.relative_to(base).as_posix()}",
+                "bytes": size,
+                "needs_lfs": size > SINGLE_CALL_LIMIT_BYTES,
+            })
+    total = sum(row["bytes"] for row in rows)
+    return {
+        "schema": SCHEMA,
+        "readonly": True,
+        "network_calls": 0,
+        "writes": 0,
+        "paid_service_used": False,
+        "files": len(rows),
+        "total_bytes": total,
+        "total_mib": round(total / 1048576, 1),
+        "single_call_needed": sum(1 for row in rows if row["needs_lfs"]),
+        "skipped": skipped,
+        "rows": rows,
+        "truth": ("Dry run by default. Only assets under CLONE_ROOTS are cloned: these "
+                  "are the owner's originals (keyframes, masters, branding) and a history "
+                  "rewrite or an account loss takes them with it. Open-source tools are NOT "
+                  "cloned -- they are reproducible from pinned sources in "
+                  "config/free-tool-pins.json. Credential-looking paths never leave the machine."),
+    }
+
+
+def upload(plan_doc: dict[str, Any], repo: str) -> dict[str, Any]:
+    """Upload every planned row through the pinned huggingface_hub CLI."""
+    import subprocess
+    if not os.environ.get("HF_TOKEN"):
+        return {"ok": False, "reason": "no_token", "uploaded": 0}
+    results = []
+    for row in plan_doc["rows"]:
+        target = f"{repo}@{row['remote']}"
+        cmd = ["hf", "upload", repo, row["local"], row["remote"], "--repo-type", "dataset",
+               "--commit-message", f"Khattri Empire lifetime clone: {row['remote']}"]
+        if row["needs_lfs"]:
+            cmd.append("--large-folder-check")
+        result = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, check=False)
+        results.append({"local": row["local"], "remote": row["remote"],
+                        "ok": result.returncode == 0,
+                        "error": None if result.returncode == 0 else result.stderr[-200:]})
+        _ = target
+    ok = all(row["ok"] for row in results) and bool(results)
+    return {"ok": ok, "uploaded": sum(1 for row in results if row["ok"]), "rows": results}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true", help="Emit the full plan.")
+    parser.add_argument("--upload", action="store_true", help="Actually upload (needs HF_TOKEN).")
+    parser.add_argument("--repo", default=os.environ.get("HF_REPO", ""),
+                        help="owner/name of the private HF dataset repo.")
+    parser.add_argument("--skip-tracked", action="store_true",
+                        help="Skip assets git already carries. Off by default: assets under "
+                             "CLONE_ROOTS are the owner's originals and are cloned even when "
+                             "tracked, because a rewrite of history would lose them.")
+    parser.add_argument("--out", default=None, help="Write the plan JSON here.")
+    args = parser.parse_args(argv)
+
+    doc = plan(skip_tracked=args.skip_tracked)
+    if args.out:
+        Path(args.out).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    if args.upload:
+        if not args.repo:
+            print(json.dumps({"ok": False, "reason": "no_repo"}, indent=2))
+            return 1
+        result = upload(doc, args.repo)
+        print(json.dumps({**result, "planned": doc["files"]}, indent=2, sort_keys=True))
+        return 0 if result["ok"] else 1
+
+    if args.json:
+        print(json.dumps(doc, indent=2, sort_keys=True))
+        return 0
+    print(f"CLONE PLAN  files={doc['files']}  {doc['total_mib']} MiB  "
+          f"(large-file uploads needed: {doc['single_call_needed']})")
+    for row in doc["rows"][:25]:
+        print(f"  {row['bytes']/1048576:7.1f} MiB  {row['local']}  ->  {row['remote']}")
+    if doc["files"] > 25:
+        print(f"  ... {doc['files'] - 25} more")
+    print("skipped:", doc["skipped"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

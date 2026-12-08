@@ -1,0 +1,92 @@
+name: Khattri Empire Lifetime Clone (private HF, free)
+
+# Copies only the assets that cannot be regenerated (owner keyframes, masters,
+# branding) into a PRIVATE Hugging Face repo. Open-source tools are NOT copied:
+# they are reproducible from the pinned sources in config/free-tool-pins.json.
+#
+# Zero cost, zero card. Safe by construction:
+#   * read-only (contents: read) -- nothing is committed back to git
+#   * runs `--json` (dry plan, zero network) first and always prints it
+#   * real upload needs the optional HF_TOKEN repository secret; without it the
+#     job exits 0 after printing the plan, so it is green but honest
+#   * credential-looking paths are refused by the planner, not by this YAML
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly, quiet hour
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Actually upload to the private HF repo"
+        required: false
+        type: boolean
+        default: false
+      repo:
+        description: "owner/name of the private HF dataset repo (empty = HF_REPO)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: empire-lifetime-clone
+  cancel-in-progress: false
+
+jobs:
+  clone:
+    name: Plan, then clone irreplaceable assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      TARGET_REPO: ${{ inputs.repo || secrets.HF_REPO }}
+      WANT_UPLOAD: ${{ inputs.upload || false }}
+    steps:
+      - name: Fetch the current tree (read-only, no credentials persisted)
+        run: |
+          set -euo pipefail
+          git init -q .
+          git config core.hooksPath /dev/null
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA" >/dev/null 2>&1
+          git checkout --force --detach "$GITHUB_SHA" >/dev/null 2>&1
+
+      - name: Print the clone plan (zero network, zero writes)
+        run: |
+          set -euo pipefail
+          python3 -I -B scripts/empire_clone_to_hf.py --json > "$RUNNER_TEMP/clone-plan.json"
+          python3 -I -B - <<'PY'
+          import json, os
+          d = json.load(open(os.environ["RUNNER_TEMP"] + "/clone-plan.json"))
+          print(f"CLONE_PLAN files={d['files']} mib={d['total_mib']} "
+                f"large={d['single_call_needed']} skipped={d['skipped']}")
+          print("truth:", d["truth"])
+          PY
+
+      - name: Check the pinned HF client (no token required)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --disable-pip-version-check --quiet \
+            "huggingface_hub==0.27.1"
+          python3 -c "import huggingface_hub, sys; print('HF_CLIENT', huggingface_hub.__version__)"
+
+      - name: Clone to the private HF repo (only when asked and keyed)
+        run: |
+          set -euo pipefail
+          if [ -z "${HF_TOKEN:-}" ]; then
+            echo "HF_TOKEN not set: plan printed, zero bytes uploaded, nothing failed."
+            exit 0
+          fi
+          if [ -z "${TARGET_REPO:-}" ]; then
+            echo "HF_REPO not set: plan printed, zero bytes uploaded, nothing failed."
+            exit 0
+          fi
+          if [ "${WANT_UPLOAD:-false}" != "true" ]; then
+            echo "Upload not requested: plan only."
+            exit 0
+          fi
+          python3 -I -B scripts/hf_storage_adapter.py --ensure-repo --repo "$TARGET_REPO"
+          python3 -I -B scripts/empire_clone_to_hf.py --upload --repo "$TARGET_REPO"

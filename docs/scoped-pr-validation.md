@@ -86,6 +86,25 @@ delete operation; its default is network-free dry-run, and writes require a
 private Telegram owner-chat callback bound to the exact action's SHA-256,
 followed by an ETag-bound read-before/write/read-after sequence.
 
+## Bootstrap #417 — Hugging Face storage surface
+
+The #416 heartbeat still showed the Hugging Face hop as `MISSING` in the storage
+chain because the repository had no uploader. This bootstrap is pinned to PR
+#417, branch `arena/3c89366c-bootstrap417`, exact base
+`5010f20338ec4138788ebaf0b375d8c3eed5d149` (the #416 merge), and it adds
+exactly two new allowlisted paths so the adapter can land in a normal PR:
+
+- `scripts/hf_storage_adapter.py` — standard-library-only Hugging Face Hub
+  adapter (probe / ensure private repo / upload one file or a small directory /
+  list). It is private by default, refuses a repo the token does not own,
+  refuses off-host paths, writes nothing into git, and never prints the token.
+- `tests/test_hf_storage_adapter.py` — proves the probe makes zero network
+  calls, the token never appears in output, an oversize file is refused before
+  any request, and every HTTP failure becomes a returned reason.
+
+The base control blobs are re-pinned to the #416 merge. No gate is relaxed and
+no protected or historical read is granted.
+
 ## Bootstrap #416 — free-LLM adapter surface
 
 PR #415 merged the free-tool fallback chains that proved three of four chains and

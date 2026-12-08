@@ -1,10 +1,10 @@
 # FREE TOOL FALLBACK CHAINS — only what is really wired
 
-Generated `2026-12-07T23:44:35+00:00` · **4/4 chains have a live hop** · **3 failover-tested** · paid service used: **False**
+Generated `2026-12-08T00:01:08+00:00` · **4/4 chains have a live hop** · **4 failover-tested** · paid service used: **False**
 
 | Chain | Live now | Backup | Failover test |
 |---|---|---|---|
-| brain_script_writer | `local_topic_bank` | none | **WIRED_SINGLE** |
+| brain_script_writer | `local_topic_bank` | github_models | **PASS** |
 | gpu_render | `cached_keyframes` | cpu_10x_cinema | **PASS** |
 | voice | `kokoro_onnx` | edge_tts | **PASS** |
 | storage_backup | `github_releases` | google_drive, dropbox | **PASS** |
@@ -18,7 +18,7 @@ Generated `2026-12-07T23:44:35+00:00` · **4/4 chains have a live hop** · **3 f
 | repo topic bank + writer | **AVAILABLE** | `scripts/ch1_script_writer.py` | deterministic, zero key, always available |
 | Google AI Studio (Gemini free) | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | real urllib adapter; stdlib only, no SDK, no card |
 | Groq free tier | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | same adapter module, OpenAI-compatible endpoint |
-| GitHub Models | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | token is host-pinned; refused off models.github.ai |
+| GitHub Models | **AVAILABLE** | `scripts/free_llm_adapter.py` | token is host-pinned; refused off models.github.ai |
 
 ### gpu_render — render keyframes and motion on free compute
 
@@ -41,7 +41,7 @@ Generated `2026-12-07T23:44:35+00:00` · **4/4 chains have a live hop** · **3 f
 | Hop | State | Adapter | Note |
 |---|---|---|---|
 | GitHub Releases (2GB/file, free) | **AVAILABLE** | `scripts/git_persist_state.py` | state persistence already commits to git |
-| Hugging Face (~300GB) | **MISSING** | — | no uploader in repo yet |
+| Hugging Face (~300GB, private repo) | **WIRED_NO_KEY** | `scripts/hf_storage_adapter.py` | real uploader/list/ensure-repo adapter; stdlib only, private by default, no card |
 | Google Drive 15GB | **AVAILABLE** | `scripts/ch1_secrets_dropbox_sync.py` | Drive evidence exists; automated sync workflow absent |
 | Dropbox 2GB | **AVAILABLE** | `scripts/ch1_secrets_dropbox_sync.py` | bridge script exists |
 

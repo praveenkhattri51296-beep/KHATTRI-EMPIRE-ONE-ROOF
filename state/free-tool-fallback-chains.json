@@ -1,7 +1,9 @@
 {
   "chains": [
     {
-      "backup": [],
+      "backup": [
+        "github_models"
+      ],
       "chain": "brain_script_writer",
       "hops": [
         {
@@ -30,14 +32,14 @@
           "id": "github_models",
           "label": "GitHub Models",
           "note": "token is host-pinned; refused off models.github.ai",
-          "state": "WIRED_NO_KEY"
+          "state": "AVAILABLE"
         }
       ],
       "live": "local_topic_bank",
       "purpose": "turn a topic into narration text",
-      "status": "WIRED_SINGLE",
+      "status": "PROVEN",
       "test_kind": "adapter-and-env resolution (offline, no provider call)",
-      "tested": false
+      "tested": true
     },
     {
       "backup": [
@@ -122,11 +124,11 @@
           "state": "AVAILABLE"
         },
         {
-          "adapter": null,
+          "adapter": "scripts/hf_storage_adapter.py",
           "id": "huggingface",
-          "label": "Hugging Face (~300GB)",
-          "note": "no uploader in repo yet",
-          "state": "MISSING"
+          "label": "Hugging Face (~300GB, private repo)",
+          "note": "real uploader/list/ensure-repo adapter; stdlib only, private by default, no card",
+          "state": "WIRED_NO_KEY"
         },
         {
           "adapter": "scripts/ch1_secrets_dropbox_sync.py",
@@ -150,12 +152,12 @@
       "tested": true
     }
   ],
-  "chains_failover_tested": 3,
+  "chains_failover_tested": 4,
   "chains_total": 4,
   "chains_with_live_hop": 4,
-  "generated_at_utc": "2026-12-07T23:44:35+00:00",
+  "generated_at_utc": "2026-12-08T00:01:08+00:00",
   "paid_service_used": false,
-  "percent": 75.0,
+  "percent": 100.0,
   "publish_authorized": false,
   "readonly": true,
   "schema": "FREE_TOOL_FALLBACK_CHAINS_V1",

@@ -915,6 +915,7 @@
       "scheduled_by": [],
       "status": "LIVE",
       "tests": [
+        "test_ch2_2d_rig_engine.py",
         "test_ch2_video_assembler.py",
         "test_cross_channel_quality_and_dedup.py"
       ]
@@ -1056,8 +1057,8 @@
       "status": "LIVE",
       "tests": [
         "test_ch2_flap2d_lipsync.py",
-        "test_ch2_video_assembler.py",
-        "test_one_roof_wiring_and_publishers.py"
+        "test_ch2_neural_animate.py",
+        "test_ch2_video_assembler.py"
       ]
     },
     {
@@ -1809,6 +1810,7 @@
       "status": "LIVE",
       "tests": [
         "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_empire_event_notifier.py",
         "test_empire_free_gpu_and_notifier.py"
       ]
     },
@@ -1828,7 +1830,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_empire_free_gpu_and_notifier.py"
+        "test_empire_free_gpu_and_notifier.py",
+        "test_empire_free_gpu_bridge.py"
       ]
     },
     {

@@ -1,12 +1,12 @@
 {
   "schema": "EMPIRE_ENV_PRESENCE_V1",
-  "observed_at_utc": "2026-12-08T12:09:46.550181+00:00",
+  "observed_at_utc": "2026-12-08T12:15:58.958140+00:00",
   "present": {
     "TELEGRAM_BOT_TOKEN": true,
     "TELEGRAM_CHAT_ID": true,
     "YT_CREDENTIALS": true,
     "YT_TOKENS_MAIN": true,
-    "CH1_CHANNEL_ID": false,
+    "EXPECTED_CHANNEL_ID": true,
     "DROPBOX_TOKEN": false,
     "GOOGLE_DRIVE_SA_JSON": false,
     "GOOGLE_DRIVE_FOLDER_ID": false,
@@ -18,11 +18,10 @@
     "CH3_YOUTUBE_TOKEN": false,
     "RENDER_API_KEY": false
   },
-  "present_count": 5,
+  "present_count": 6,
   "total": 15,
-  "percent": 33.3,
+  "percent": 40.0,
   "missing_required": [
-    "CH1_CHANNEL_ID",
     "CH2_YOUTUBE_TOKEN",
     "CH3_YOUTUBE_TOKEN",
     "DROPBOX_TOKEN",

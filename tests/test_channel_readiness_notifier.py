@@ -119,7 +119,14 @@ class TestChannelReadinessNotifier(unittest.TestCase):
             ok, msg = crn.notify_channels_once(crn.REPO_ROOT, env_path=None)
         mock_send.assert_not_called()
         self.assertFalse(ok)
-        self.assertIn("CH3: 100/100 [GOD_TIER_100]", msg)
+        # DELIBERATE CHANGE (2026-12-08): this expected CH3 at 100/100, but
+        # CH3's fifth milestone is `first_asset_produced` and the committed
+        # manifest's `video_path` (ch3/production/rendered/CH3-DRAFT-001.mp4)
+        # does not exist -- ch3/production/rendered/* is gitignored. The gate
+        # now withholds that milestone instead of scoring a paper-only claim,
+        # so the honest live number is 80/100. CH3 returns to 100 the moment a
+        # real render lands at the declared path.
+        self.assertIn("CH3: 80/100 [IN_PROGRESS]", msg)
         self.assertIn("Instagram: 100/100 [GOD_TIER_100]", msg)
         self.assertIn("Facebook: 80/100 [IN_PROGRESS]", msg)
         self.assertIn(

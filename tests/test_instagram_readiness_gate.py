@@ -82,6 +82,74 @@ class TestInstagramReadinessGate(unittest.TestCase):
             self.assertEqual(report["earned"], 100)
             self.assertEqual(report["state"], "GOD_TIER_100")
 
+    def test_declared_video_path_must_exist_or_the_milestone_is_withheld(self):
+        """A manifest naming a reel that was never rendered is not evidence.
+
+        This is the exact hole the CH3 gate had: `qc_state: pass` plus a
+        `video_path` for a file that does not exist was scored as a produced
+        post. Both gates now resolve the declared path on disk.
+        """
+        for case, expected in (("missing", 0), ("present", 20)):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / "config").mkdir()
+                (root / "config" / "instagram-persona-strategy.json").write_text(
+                    json.dumps({
+                        "persona_type": "x", "disclosed_as_ai": True,
+                        "decided_by": "system_autonomous", "decided_at": "now",
+                    })
+                )
+                (root / "scripts").mkdir()
+                (root / "scripts" / "instagram_content_pipeline.py").write_text("x")
+                (root / "scripts" / "instagram_posting_automation.py").write_text("x")
+                (root / "scripts" / "instagram_quality_gate.py").write_text("x")
+                (root / "instagram" / "production").mkdir(parents=True)
+                declared = "instagram/production/rendered/IG-DRAFT-001.mp4"
+                if case == "present":
+                    (root / "instagram" / "production" / "rendered").mkdir()
+                    (root / declared).write_bytes(b"\x00\x00\x00\x18ftypmp42")
+                (root / "instagram" / "production" / "first-post-manifest.json").write_text(
+                    json.dumps({
+                        "post_id": "p1", "produced_by": "pipeline",
+                        "qc_state": "pass", "video_path": declared,
+                    })
+                )
+                report = gate.evaluate(root)
+                line = next(
+                    row for row in report["score_lines"]
+                    if row["name"] == "Instagram first_post_ready"
+                )
+                self.assertEqual(line["earned"], expected)
+                self.assertEqual(report["earned"], 80 + expected)
+
+    def test_declared_video_path_outside_repository_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "config" / "instagram-persona-strategy.json").write_text(
+                json.dumps({
+                    "persona_type": "x", "disclosed_as_ai": True,
+                    "decided_by": "system_autonomous", "decided_at": "now",
+                })
+            )
+            (root / "scripts").mkdir()
+            (root / "scripts" / "instagram_content_pipeline.py").write_text("x")
+            (root / "scripts" / "instagram_posting_automation.py").write_text("x")
+            (root / "scripts" / "instagram_quality_gate.py").write_text("x")
+            (root / "instagram" / "production").mkdir(parents=True)
+            (root / "instagram" / "production" / "first-post-manifest.json").write_text(
+                json.dumps({
+                    "post_id": "p1", "produced_by": "pipeline",
+                    "qc_state": "pass", "video_path": "../../etc/passwd",
+                })
+            )
+            report = gate.evaluate(root)
+            line = next(
+                row for row in report["score_lines"]
+                if row["name"] == "Instagram first_post_ready"
+            )
+            self.assertEqual(line["earned"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

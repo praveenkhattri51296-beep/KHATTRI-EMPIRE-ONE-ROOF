@@ -298,9 +298,18 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
             for sname in ("instagram_content_pipeline.py", "instagram_posting_automation.py", "instagram_quality_gate.py"):
                 (root / "scripts" / sname).write_text((ROOT / "scripts" / sname).read_text(encoding="utf-8"), encoding="utf-8")
             (root / "instagram" / "production").mkdir(parents=True)
+            # The readiness gate refuses a manifest whose declared render is
+            # absent (2026-12-08), so this fixture materializes the file the
+            # manifest points at -- the assertions below are about resumable
+            # transport, which is only reached once readiness honestly passes.
+            manifest_doc = json.loads(
+                (ROOT / "instagram" / "production" / "first-post-manifest.json").read_text(encoding="utf-8")
+            )
+            declared = root / manifest_doc["video_path"]
+            declared.parent.mkdir(parents=True, exist_ok=True)
+            declared.write_bytes(b"rendered-ig-fixture")
             (root / "instagram" / "production" / "first-post-manifest.json").write_text(
-                (ROOT / "instagram" / "production" / "first-post-manifest.json").read_text(encoding="utf-8"),
-                encoding="utf-8",
+                json.dumps(manifest_doc), encoding="utf-8"
             )
 
             outbox_dir = Path(tempfile.mkdtemp(prefix="ig-outbox-test-"))

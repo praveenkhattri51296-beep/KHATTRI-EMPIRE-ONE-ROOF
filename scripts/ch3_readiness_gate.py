@@ -63,7 +63,26 @@ MILESTONES: tuple[tuple[str, int, str, tuple[str, ...], str], ...] = (
 )
 
 
-def _json_milestone_met(path: Path, required_keys: tuple[str, ...]) -> bool:
+def _declared_artifact_exists(root: Path, doc: dict) -> bool:
+    """A manifest that names a rendered video must point at a real file.
+
+    Without this, a manifest whose ``video_path`` was never rendered counts as
+    proof of a produced asset. That is exactly the kind of paper-only evidence
+    this gate exists to refuse, so a declared path is checked on disk: it must
+    exist, sit inside the repository, and carry real bytes.
+    """
+    declared = doc.get("video_path")
+    if not isinstance(declared, str) or not declared.strip():
+        return False
+    candidate = (root / declared).resolve()
+    try:
+        candidate.relative_to(root.resolve())
+    except ValueError:
+        return False
+    return candidate.is_file() and candidate.stat().st_size > 0
+
+
+def _json_milestone_met(root: Path, path: Path, required_keys: tuple[str, ...]) -> bool:
     if not path.is_file():
         return False
     if not required_keys:
@@ -72,7 +91,11 @@ def _json_milestone_met(path: Path, required_keys: tuple[str, ...]) -> bool:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return False
-    return isinstance(doc, dict) and all(key in doc for key in required_keys)
+    if not isinstance(doc, dict) or not all(key in doc for key in required_keys):
+        return False
+    if "video_path" in doc:
+        return _declared_artifact_exists(root, doc)
+    return True
 
 
 def _script_milestone_met(path: Path) -> bool:
@@ -86,7 +109,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
     for milestone_id, points, rel_path, required_keys, description in MILESTONES:
         path = root / rel_path
         met = (
-            _json_milestone_met(path, required_keys)
+            _json_milestone_met(root, path, required_keys)
             if rel_path.endswith(".json")
             else _script_milestone_met(path)
         )

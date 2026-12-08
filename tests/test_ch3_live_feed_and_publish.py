@@ -125,9 +125,20 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 for sname in ("ch3_trend_research.py", "ch3_decision_engine.py", "ch3_quality_gate.py"):
                     (root / "scripts" / sname).write_text((ROOT / "scripts" / sname).read_text(encoding="utf-8"), encoding="utf-8")
                 (root / "ch3" / "production").mkdir(parents=True, exist_ok=True)
+                # The committed CH3 manifest declares a rendered file that is
+                # NOT in git (ch3/production/rendered/* is gitignored), and the
+                # readiness gate now refuses to score a declared render that
+                # does not exist. This fixture stands in a real file at the
+                # declared path so it exercises publish preflight instead of
+                # reintroducing paper-only evidence.
+                manifest_doc = json.loads(
+                    (ROOT / "ch3" / "production" / "first-asset-manifest.json").read_text(encoding="utf-8")
+                )
+                declared = root / manifest_doc["video_path"]
+                declared.parent.mkdir(parents=True, exist_ok=True)
+                declared.write_bytes(b"rendered-ch3-fixture")
                 (root / "ch3" / "production" / "first-asset-manifest.json").write_text(
-                    (ROOT / "ch3" / "production" / "first-asset-manifest.json").read_text(encoding="utf-8"),
-                    encoding="utf-8",
+                    json.dumps(manifest_doc), encoding="utf-8"
                 )
                 pre = ch3_youtube_publish.check_preflight(draft_path, video_path, root=root)
             self.assertEqual(pre["readiness_score"], "100/100")
@@ -256,9 +267,16 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
             for sname in ("ch3_trend_research.py", "ch3_decision_engine.py", "ch3_quality_gate.py"):
                 (root / "scripts" / sname).write_text((ROOT / "scripts" / sname).read_text(encoding="utf-8"), encoding="utf-8")
+            # Same rule as above: the declared render must exist on disk, so
+            # this fixture provides one rather than scoring an absent file.
+            manifest_doc = json.loads(
+                (ROOT / "ch3" / "production" / "first-asset-manifest.json").read_text(encoding="utf-8")
+            )
+            declared = root / manifest_doc["video_path"]
+            declared.parent.mkdir(parents=True, exist_ok=True)
+            declared.write_bytes(b"rendered-ch3-fixture")
             (root / "ch3" / "production" / "first-asset-manifest.json").write_text(
-                (ROOT / "ch3" / "production" / "first-asset-manifest.json").read_text(encoding="utf-8"),
-                encoding="utf-8",
+                json.dumps(manifest_doc), encoding="utf-8"
             )
             res = ch3_live_feed.run_live(root=root, items=items, advance_rotation=False)
             draft_path = root / res["draft_path"]

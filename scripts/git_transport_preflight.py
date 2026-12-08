@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+import json
+import os
 import re
 import ssl
+import sys
 import urllib.error
 import urllib.request
 
@@ -185,3 +188,43 @@ def github_capabilities(repository: str, token: str) -> TransportCapabilities:
     except (OSError, urllib.error.URLError, ValueError):
         raise TransportError('Git capability metadata unavailable') from None
     return parse_capability_advertisement(raw)
+
+
+def probe(repository: str, token: str) -> dict:
+    """Return an explicit verdict for the scheduler, never a silent blank.
+
+    This gate exists so a scheduler can tell "capabilities proven" apart from
+    "not observable here". Both are refusals to authorize a checkout; only the
+    first is a pass. Without this entry a run printed nothing, so every caller
+    saw a missing verdict and could not distinguish unproven from healthy.
+    """
+    try:
+        capabilities = github_capabilities(repository, token)
+    except TransportError as exc:
+        return {
+            "ok": False,
+            "state": "CAPABILITIES_NOT_OBSERVABLE",
+            "reason": str(exc),
+            "checkout_authorized": False,
+        }
+    return {
+        "ok": bool(capabilities.protocol_v2
+                   and capabilities.filter_advertised
+                   and capabilities.shallow_advertised),
+        "state": "V2_SHALLOW_FILTER_PROVEN",
+        "checkout_authorized": False,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point. Needs a token; with none it reports unobservable."""
+    argv = sys.argv[1:] if argv is None else argv
+    repository = argv[0] if argv else ""
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
+    report = probe(repository, token)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0 if report.get("ok") is True else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -510,6 +510,11 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_free_llm_adapter.py',
             'scripts/hf_storage_adapter.py',
             'tests/test_hf_storage_adapter.py',
+            'scripts/empire_clone_to_hf.py',
+            'tests/test_empire_clone_to_hf.py',
+            '.github/workflows/empire-lifetime-clone.yml',
+            'config/pipeline-registry.json',
+            'kit-source-v11.23/app/config/pipeline-registry.json',
             'scripts/ch1_script_writer.py',
             'tests/test_ch1_script_writer.py',
 

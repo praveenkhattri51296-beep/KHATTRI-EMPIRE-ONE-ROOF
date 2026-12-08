@@ -7,6 +7,26 @@
     "unsafe Drive bridge was recoverably trashed; whether any bundled credential was ever activated remains unverified"
   ],
   "build_failed_checks": [],
+  "ch2_media": {
+    "master_count": 0,
+    "master_files": [],
+    "release_possible": false,
+    "rule": "only video containers outside samples/ count as a master"
+  },
+  "ch2_review": {
+    "checks_exact_pass": 7,
+    "checks_total": 15,
+    "pending": [
+      "animatic_retention",
+      "asset_rights",
+      "dark_comedy_target_review",
+      "original_plot_dialogue_and_composition_declaration",
+      "owner_story_approval",
+      "render_technical_qc",
+      "title_thumbnail_promise_match",
+      "voice_consent_and_table_read"
+    ]
+  },
   "cloud": {
     "checkpoints": {},
     "container_live": true,
@@ -24,64 +44,86 @@
     "state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE",
     "total": 10
   },
-  "generated_at_utc": "2026-12-07T22:56:51+00:00",
+  "generated_at_utc": "2026-12-08T03:25:59+00:00",
+  "lane_states": {
+    "ch1": "OWNER_PROTECTED_STATUS_ONLY",
+    "ch2": "BLOCKED_PRODUCTION_NOT_READY",
+    "ch3": "BLOCKED_NO_LIVE_RESEARCH_FEED",
+    "facebook": "BLOCKED_NO_VERIFIED_CH2_RELEASE",
+    "instagram": "BLOCKED_INDEPENDENT_CONTENT_NOT_READY",
+    "trading": "LOCKED"
+  },
   "lanes": [
     {
+      "blocker": "publish receipts (owner run) not recorded",
       "evidence": "approved=22 pending=0 rejected=0",
       "label": "YouTube \u2014 unfortunately human",
       "lane": "CH1",
       "live_state": "OWNER_PROTECTED_STATUS_ONLY",
+      "only_owner_can_clear": "mixed",
       "publish_authorized": false,
       "reason": "",
       "state_file": "state/ch1-publish-approvals.json"
     },
     {
+      "blocker": "7 creative/owner checks + 1 technical QC pending",
       "evidence": "stage=render_dedup at 2026-12-06T14:45:03.222554+00:00",
       "label": "YouTube \u2014 Toonbaazi",
       "lane": "CH2",
       "live_state": "BLOCKED_OPERATIONAL",
+      "only_owner_can_clear": "mixed",
       "publish_authorized": false,
       "reason": "duplicate_script_and_base_image_reuse",
       "state_file": "state/ch2-autopilot-state.json"
     },
     {
+      "blocker": "no live research feed wired yet",
       "evidence": "status=CH3_TOPIC_ROTATION_V1",
       "label": "YouTube \u2014 CH3 shorts",
       "lane": "CH3",
       "live_state": "BLOCKED_OPERATIONAL",
+      "only_owner_can_clear": "agent",
       "publish_authorized": false,
       "reason": "",
       "state_file": "state/ch3-topic-rotation.json"
     },
     {
+      "blocker": "waits on a released CH2 master",
       "evidence": "status=ARMED_24X7_FAIL_CLOSED",
       "label": "Facebook",
       "lane": "FACEBOOK",
       "live_state": "BLOCKED_OPERATIONAL",
+      "only_owner_can_clear": "agent",
       "publish_authorized": false,
       "reason": "",
       "state_file": "state/facebook-autopilot-state.json"
     },
     {
+      "blocker": "independent IG content not produced yet",
       "evidence": "status=INSTAGRAM_TOPIC_ROTATION_V1",
       "label": "Instagram",
       "lane": "INSTAGRAM",
       "live_state": "BLOCKED_OPERATIONAL",
+      "only_owner_can_clear": "agent",
       "publish_authorized": false,
       "reason": "",
       "state_file": "state/instagram-topic-rotation.json"
     },
     {
-      "evidence": "token=BOT_ALIVE at 2026-12-07T08:50:59+00:00",
+      "blocker": "bot token alive, approval gate waiting on the owner",
+      "evidence": "token=BOT_ALIVE at 2026-12-08T02:29:56+00:00",
       "label": "Telegram approval gate",
       "lane": "TELEGRAM",
       "live_state": "GATE_TOKEN_ALIVE",
+      "only_owner_can_clear": "mixed",
       "publish_authorized": false,
       "reason": "",
       "state_file": "state/token-lifecycle-status.json"
     }
   ],
+  "lanes_blocked": 6,
   "lanes_live": 6,
+  "lanes_packaged_note": "lanes_live counts packaged lanes, not YouTube-live lanes; see lanes_blocked for lanes whose gate refuses to go live",
   "lanes_total": 6,
   "meaning": {
     "build": "Is the code, gates and test suite healthy?",
@@ -106,6 +148,12 @@
       "possible": 50
     }
   },
+  "next_best_action": {
+    "action": "render the CH2 ep01 master (no video file exists yet)",
+    "points_available": 24,
+    "who": "agent + owner gates",
+    "why": "without a real master nothing can be released, so CH2, IG and FB stay blocked"
+  },
   "numbers": {
     "build_percent": 100,
     "live_24x7_percent": 50.0,
@@ -115,6 +163,6 @@
   "publish_authorized": false,
   "schema": "PRODUCTION_SCOREBOARD_V1",
   "title": "KHATTRI EMPIRE \u2014 production scoreboard",
-  "truth": "Every number is copied from a committed verifier or state file. A missing input is UNKNOWN, never green. This file never authorizes publishing and performs no uploads.",
+  "truth": "Every number is copied from a committed verifier or state file. A missing input is UNKNOWN, never green. A lane is never called live because a plan exists, and audio samples are not counted as a released master. This file never authorizes publishing and performs no uploads.",
   "uploads_performed": 0
 }

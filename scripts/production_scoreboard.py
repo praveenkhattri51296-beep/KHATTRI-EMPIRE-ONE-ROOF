@@ -129,6 +129,115 @@ def lane_rows(root: Path, live: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+# What blocks each lane, in plain words, and who can clear it. "agent" = the
+# agent can land the evidence; "owner" = only the owner can decide; "mixed" =
+# the agent prepares it and the owner says yes.
+LANE_BLOCKERS: dict[str, dict[str, str]] = {
+    "ch1": {"blocker": "publish receipts (owner run) not recorded", "who": "mixed"},
+    "ch2": {"blocker": "7 creative/owner checks + 1 technical QC pending", "who": "mixed"},
+    "ch3": {"blocker": "no live research feed wired yet", "who": "agent"},
+    "facebook": {"blocker": "waits on a released CH2 master", "who": "agent"},
+    "instagram": {"blocker": "independent IG content not produced yet", "who": "agent"},
+    "telegram": {"blocker": "bot token alive, approval gate waiting on the owner",
+                 "who": "mixed"},
+    "trading": {"blocker": "locked by canon on purpose", "who": "owner"},
+}
+VIDEO_SUFFIXES = (".mp4", ".mov", ".mkv", ".webm")
+
+
+def ch2_master_media(root: Path = ROOT) -> dict[str, Any]:
+    """A released master means a real VIDEO file, not a plan and not a sample.
+
+    Table-read audio samples are evidence of work, not a master. Counting them
+    would make the lane look release-ready when no video exists, so only video
+    containers outside a ``samples`` directory count.
+    """
+    found: list[str] = []
+    for directory in ("toonbaazi", "ch3", "artifacts", "output"):
+        base = root / directory
+        if not base.exists():
+            continue
+        for path in base.rglob("*"):
+            if not path.is_file() or path.suffix.lower() not in VIDEO_SUFFIXES:
+                continue
+            relative = path.relative_to(root).as_posix()
+            if "sample" in relative.lower() or "fixture" in relative.lower():
+                continue
+            found.append(relative)
+    return {"master_files": sorted(found)[:10], "master_count": len(found),
+            "release_possible": bool(found),
+            "rule": "only video containers outside samples/ count as a master"}
+
+
+def ch2_review_counts(root: Path = ROOT) -> dict[str, Any]:
+    review = root / "toonbaazi" / "production" / "episodes" / "tb-s01e01" / "review-status.json"
+    try:
+        data = json.loads(review.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"checks_exact_pass": None, "checks_total": None, "pending": []}
+    checks = data.get("checks") if isinstance(data, dict) else None
+    if not isinstance(checks, dict):
+        return {"checks_exact_pass": None, "checks_total": None, "pending": []}
+    passed = sorted(name for name, value in checks.items() if value == "pass")
+    pending = sorted(name for name in checks if name not in passed)
+    return {"checks_exact_pass": len(passed), "checks_total": len(checks),
+            "pending": pending}
+
+
+def honest_next_action(breakdown: dict[str, Any], media: dict[str, Any],
+                       review: dict[str, Any]) -> dict[str, Any]:
+    """The highest-value action that can actually be taken, in plain words."""
+    gaps: list[tuple[int, str, str]] = []
+    for area, milestones in (breakdown or {}).items():
+        for name, row in (milestones or {}).items():
+            if isinstance(row, dict) and not row.get("passed"):
+                cost = (row.get("possible") or 0) - (row.get("earned") or 0)
+                gaps.append((int(cost), f"{area}.{name}", str(name)))
+    gaps.sort(reverse=True)
+    if not media.get("release_possible"):
+        points = next((c for c, _, name in gaps if name == "production_receipts"), 0)
+        return {"action": "render the CH2 ep01 master (no video file exists yet)",
+                "who": "agent + owner gates", "points_available": points,
+                "why": "without a real master nothing can be released, so CH2, IG and FB stay blocked"}
+    if review.get("pending"):
+        points = next((c for c, _, name in gaps if name == "release_ready"), 0)
+        return {"action": f"clear the next review check: {review['pending'][0]}",
+                "who": "agent", "points_available": points,
+                "why": "it is the cheapest remaining CH2 blocker"}
+    if gaps:
+        cost, label, _ = gaps[0]
+        return {"action": f"earn {label}", "who": "agent",
+                "points_available": cost, "why": "largest remaining point value"}
+    return {"action": "nothing blocking", "who": "agent", "points_available": 0,
+            "why": "all milestones passed"}
+
+
+def blocked_lane_count() -> dict[str, Any]:
+    """Count lanes whose own gate says they are NOT live.
+
+    ``lanes_live`` in this scoreboard counts lanes that are packaged, which reads
+    like "live on YouTube" and is not the same thing. This adds the honest
+    counter so the owner sees both numbers side by side instead of one
+    flattering one.
+    """
+    try:
+        # When this file runs as a script, sys.path[0] is ``scripts/`` and a
+        # package import fails; add the repository root so the lane gate is
+        # always reachable instead of silently degrading to "no number".
+        root = str(ROOT)
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        from scripts import one_roof_lane_status
+        status = one_roof_lane_status.build_status()
+    except Exception:  # pragma: no cover - best effort, never invent a number
+        return {"blocked": None, "total": None, "states": {}}
+    lanes = status.get("lanes") or []
+    states = {str(row.get("lane")): str(row.get("status")) for row in lanes if isinstance(row, dict)}
+    blocked = sum(1 for state in states.values()
+                  if not state.startswith(("LIVE", "ACTIVE")))
+    return {"blocked": blocked, "total": len(states), "states": states}
+
+
 def build(root: Path = ROOT, *, generated_at: str | None = None) -> dict[str, Any]:
     live = _load(root / "state" / "one-roof-live.json")
     ultimate = _run_ultimate(root)
@@ -158,6 +267,13 @@ def build(root: Path = ROOT, *, generated_at: str | None = None) -> dict[str, An
     build_failed = sorted(name for name, ok in build_checks.items() if ok is not True)
 
     rows = lane_rows(root, live)
+    for row in rows:
+        extra = LANE_BLOCKERS.get(str(row.get("lane", "")).lower(), {})
+        row["blocker"] = extra.get("blocker", "unknown")
+        row["only_owner_can_clear"] = extra.get("who", "agent")
+    media = ch2_master_media(root)
+    review = ch2_review_counts(root)
+    lanes_blocked = blocked_lane_count()
     live_channels = sum(1 for row in rows if row["live_state"] not in ("UNKNOWN", "NOT_PACKAGED", "NOT_PACKAGED_IN_CONTAINER"))
 
     score = {
@@ -190,12 +306,21 @@ def build(root: Path = ROOT, *, generated_at: str | None = None) -> dict[str, An
         "lanes": rows,
         "lanes_live": live_channels,
         "lanes_total": len(rows),
+        "lanes_packaged_note": ("lanes_live counts packaged lanes, not YouTube-live lanes; "
+                                "see lanes_blocked for lanes whose gate refuses to go live"),
+        "lanes_blocked": lanes_blocked["blocked"],
+        "lane_states": lanes_blocked["states"],
         "mission_breakdown": ultimate.get("mission_breakdown") or {},
         "blockers": ultimate.get("blockers") or [],
+        "ch2_review": review,
+        "ch2_media": media,
+        "next_best_action": honest_next_action(ultimate.get("mission_milestones") or {},
+                                              media, review),
         "truth": (
             "Every number is copied from a committed verifier or state file. "
-            "A missing input is UNKNOWN, never green. This file never authorizes "
-            "publishing and performs no uploads."
+            "A missing input is UNKNOWN, never green. A lane is never called live "
+            "because a plan exists, and audio samples are not counted as a released "
+            "master. This file never authorizes publishing and performs no uploads."
         ),
         "publish_authorized": False,
         "uploads_performed": 0,
@@ -228,6 +353,23 @@ def render_markdown(score: dict[str, Any]) -> str:
         *([f"> ⏳ Ye number purane verifier run se hain ({stamp}) — naya run is checkout me nahi chala."
            for stamp in [", ".join(sorted(set(score['numbers_stale_from'].values())))]]
           if score.get("numbers_stale_from") else []),
+        "",
+        "## One roof — lanes, honestly",
+        "",
+        f"Packaged: **{score['lanes_live']}/{score['lanes_total']}** · "
+        f"blocked by their own gate: **{_fmt(score.get('lanes_blocked'), '')}**",
+        "",
+        "| Lane | State | Blocker | Kaun clear karega |",
+        "|---|---|---|---|",
+        *[f"| {row.get('lane')} | `{row.get('live_state')}` | {row.get('blocker', 'unknown')} "
+          f"| {row.get('only_owner_can_clear', 'agent')} |" for row in score["lanes"]],
+        "",
+        f"CH2 review: **{score['ch2_review'].get('checks_exact_pass')}/"
+        f"{score['ch2_review'].get('checks_total')}** checks pass · "
+        f"master videos in repo: **{score['ch2_media']['master_count']}**",
+        "",
+        f"**NEXT:** {score['next_best_action']['action']} "
+        f"(+{score['next_best_action']['points_available']} pts, {score['next_best_action']['who']})",
         "",
         "## Cloud",
         "",

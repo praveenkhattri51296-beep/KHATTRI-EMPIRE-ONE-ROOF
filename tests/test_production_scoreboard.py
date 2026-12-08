@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts import production_scoreboard as sb
+from scripts import production_scoreboard as scoreboard
 
 
 def _write(path: Path, payload: dict) -> None:
@@ -105,3 +106,49 @@ class ProductionScoreboardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HonestLaneAndMasterTests(unittest.TestCase):
+    """The scoreboard must never let a packaged lane look YouTube-live."""
+
+    def test_blocked_lanes_are_counted_from_the_gate(self):
+        counts = scoreboard.blocked_lane_count()
+        self.assertEqual(counts["total"], 6)
+        self.assertEqual(counts["blocked"], 6)
+        self.assertEqual(set(counts["states"]), {"ch1", "ch2", "ch3", "facebook",
+                                                 "instagram", "trading"})
+
+    def test_audio_samples_are_not_a_release_master(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            samples = root / "toonbaazi" / "production" / "episodes" / "table-read-samples"
+            samples.mkdir(parents=True)
+            (samples / "S01-001.mp3").write_bytes(b"x")
+            media = scoreboard.ch2_master_media(root)
+            self.assertEqual(media["master_count"], 0)
+            self.assertFalse(media["release_possible"])
+
+    def test_a_real_video_counts_as_a_master(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "toonbaazi" / "episodes"
+            target.mkdir(parents=True)
+            (target / "ep01-master.mp4").write_bytes(b"x")
+            media = scoreboard.ch2_master_media(root)
+            self.assertEqual(media["master_count"], 1)
+            self.assertTrue(media["release_possible"])
+
+    def test_next_action_points_at_the_missing_master(self):
+        action = scoreboard.honest_next_action(
+            {"toonbaazi": {"production_receipts": {"earned": 0, "possible": 24, "passed": False}}},
+            {"release_possible": False},
+            {"pending": ["render_technical_qc"]},
+        )
+        self.assertIn("render", action["action"])
+        self.assertEqual(action["points_available"], 24)
+
+    def test_scoreboard_never_authorizes_publishing(self):
+        doc = scoreboard.build()
+        self.assertIs(doc["publish_authorized"], False)
+        self.assertEqual(doc["uploads_performed"], 0)
+        self.assertIn("audio samples are not counted", doc["truth"])

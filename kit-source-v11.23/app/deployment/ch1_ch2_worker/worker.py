@@ -3226,6 +3226,9 @@ def _is_regular_file(path: Path) -> bool:
         return False
 
 
+_KEEPALIVE_FRESH = timedelta(hours=2)
+
+
 def probe_no_laptop_24x7(root: Path = ROOT, *, one_roof_packaged: bool | None = None) -> dict[str, Any]:
     """Evaluate honest no-laptop 24/7 cloud readiness (GitHub, Drive, Dropbox, Telegram).
 
@@ -3336,6 +3339,47 @@ def probe_no_laptop_24x7(root: Path = ROOT, *, one_roof_packaged: bool | None = 
     # A VERIFIED cutover checkpoint can also be established by the keepalive
     # workflow itself: a real HTTP 200 from the host, recorded with a timestamp
     # that is still fresh. A receipt is not required if the host answered.
+    # The keepalive workflow reaches the host from GitHub's network every ten
+    # minutes and commits the answer. That commit is real heartbeat evidence even
+    # where this process has no route to Render (TLS is blocked in some runners).
+    # Only a 200 recorded in a fresh commit counts; staleness is downtime.
+    if not live_host_attested:
+        ka_path = root / "state" / "one-roof-keepalive.json"
+        if _is_regular_file(ka_path):
+            try:
+                ka_doc = json.loads(ka_path.read_text(encoding="utf-8"))
+                answered = ka_doc.get("answered") if isinstance(ka_doc, dict) else None
+                if isinstance(answered, dict) and answered.get("status") == 200:
+                    # Prefer the probe's own timestamp; only fall back to the
+                    # commit time. Either way the window stays two hours, so a
+                    # stale probe is downtime, not a green light.
+                    observed = None
+                    content_stamp = ka_doc.get("observed_at_utc")
+                    if isinstance(content_stamp, str):
+                        try:
+                            observed = datetime.fromisoformat(
+                                content_stamp.replace("Z", "+00:00"))
+                        except ValueError:
+                            observed = None
+                    if observed is None:
+                        try:
+                            done = subprocess.run(
+                                ["git", "log", "-1", "--format=%cI", "--",
+                                 "state/one-roof-keepalive.json"],
+                                cwd=str(root), capture_output=True, text=True,
+                                timeout=30, check=False,
+                            )
+                            stamp = (done.stdout or "").strip()
+                            observed = datetime.fromisoformat(
+                                stamp.replace("Z", "+00:00"))
+                        except (OSError, subprocess.SubprocessError, ValueError):
+                            observed = None
+                    if observed is not None and observed.tzinfo is not None:
+                        age = datetime.now(timezone.utc) - observed.astimezone(timezone.utc)
+                        live_host_attested = timedelta(0) <= age <= _KEEPALIVE_FRESH
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                pass
+
     if not live_host_attested:
         ka_path = root / "state" / "one-roof-keepalive.json"
         if _is_regular_file(ka_path):

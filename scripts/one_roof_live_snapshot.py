@@ -81,7 +81,7 @@ def build_state(status: int, body: dict, *, url: str) -> dict:
 
 
 KEEPALIVE_PATH = Path("state") / "one-roof-keepalive.json"
-KEEPALIVE_FRESH = timedelta(hours=6)
+KEEPALIVE_FRESH = timedelta(hours=2)
 
 
 def _git_utc_commit_time(path: Path) -> datetime | None:

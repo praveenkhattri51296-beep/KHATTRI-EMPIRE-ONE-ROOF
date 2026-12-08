@@ -41,7 +41,7 @@ import sys
 import tempfile
 import time
 import webbrowser
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from threading import Lock, Thread
@@ -3299,15 +3299,39 @@ def probe_no_laptop_24x7(root: Path = ROOT, *, one_roof_packaged: bool | None = 
     )
     keepalive_wired = _is_regular_file(workflows_dir / "one-roof-cloud-keepalive.yml")
     live_host_attested = False
-    ev_path = root / "state" / "v1-release-evidence.json"
-    if _is_regular_file(ev_path):
+    # The generator writes the release receipt under reports/, so look in both
+    # places instead of assuming the worker's own opinion of the path.
+    for ev_rel in ("state/v1-release-evidence.json", "reports/v1-release-evidence.json"):
+        ev_path = root / ev_rel
+        if not _is_regular_file(ev_path):
+            continue
         try:
             ev_doc = json.loads(ev_path.read_text(encoding="utf-8"))
-            for cp in (ev_doc.get("checkpoints") or []) if isinstance(ev_doc, dict) else []:
-                if isinstance(cp, dict) and cp.get("id") == "verified_cutover_and_24x7_operation":
-                    live_host_attested = cp.get("state") == "VERIFIED"
         except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            live_host_attested = False
+            continue
+        for cp in (ev_doc.get("checkpoints") or []) if isinstance(ev_doc, dict) else []:
+            if isinstance(cp, dict) and cp.get("id") == "verified_cutover_and_24x7_operation":
+                if cp.get("state") == "VERIFIED":
+                    live_host_attested = True
+        if live_host_attested:
+            break
+    # A VERIFIED cutover checkpoint can also be established by the keepalive
+    # workflow itself: a real HTTP 200 from the host, recorded with a timestamp
+    # that is still fresh. A receipt is not required if the host answered.
+    if not live_host_attested:
+        ka_path = root / "state" / "one-roof-keepalive.json"
+        if _is_regular_file(ka_path):
+            try:
+                ka_doc = json.loads(ka_path.read_text(encoding="utf-8"))
+                stamp = ka_doc.get("observed_at_utc") if isinstance(ka_doc, dict) else None
+                answered = ka_doc.get("answered") if isinstance(ka_doc, dict) else None
+                if (ka_doc.get("up") is True and isinstance(answered, dict)
+                        and answered.get("status") == 200 and isinstance(stamp, str)):
+                    observed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                    age = datetime.now(timezone.utc) - observed
+                    live_host_attested = timedelta(0) <= age <= timedelta(hours=2)
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                live_host_attested = False
 
     checkpoints = {
         "github_ch1_and_notifier_workflows": ch1_wf_ok,

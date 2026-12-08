@@ -2,7 +2,7 @@
 
 Generated from the repository by `scripts/full_inventory.py`. Read-only: no publishing, no network, no secrets.
 
-**232 modules** · **157 LIVE** · **68 BUILT-IDLE** · **7 DESIGNED** · **27 workflows**
+**234 modules** · **159 LIVE** · **68 BUILT-IDLE** · **7 DESIGNED** · **29 workflows**
 
 | Status | Meaning |
 |---|---|
@@ -121,7 +121,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 12 | `instagram_quality_gate.py` | Instagram automated quality gate — rejects low-quality or non-compliant | **LIVE** | imported and called by `empire_premium_grade_gate.py`, `instagram_graph_publish.py` |
 | 13 | `instagram_readiness_gate.py` | Instagram readiness gate — independent, evidence-only score out of 100. | **LIVE** | workflow runs it: `instagram-daily-produce.yml` |
 
-## Empire-wide orchestration + One Roof — 34 modules (24 live / 10 idle / 0 designed)
+## Empire-wide orchestration + One Roof — 36 modules (26 live / 10 idle / 0 designed)
 
 | # | Module | What it does | Status | Proof |
 |---|---|---|---|---|
@@ -144,21 +144,23 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 17 | `empire_token_lifecycle.py` | 24/7 Lifetime Token Auto-Renewal & Multi-Platform Health Heartbeat. | **LIVE** | workflow runs it: `empire-token-lifecycle.yml` |
 | 18 | `main_scoped_audit.py` | Fail-closed verifier for the shallow, sparse ``scoped_main`` push audit lane. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 19 | `next_episode_autopilot.py` | Verify the evidence-gated Toonbaazi next-episode pipeline. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 20 | `one_roof_github_summary.py` | Render a sanitized GitHub Actions summary from the local One Roof audit. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
-| 21 | `one_roof_gmail_notifier.py` | One Roof Gmail Daily Digest & Critical Alert Notifier (fail-closed, zero-spam). | **LIVE** | imported and called by `empire_24x7_watchdog.py` |
-| 22 | `one_roof_lane_status.py` | One Roof lane status: a read-only roll-up of lane-local checks and fixed markers. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
-| 23 | `one_roof_live_snapshot.py` | Write the single owner-facing truth file from the live One Roof probe. | **LIVE** | workflow runs it: `one-roof-live-snapshot.yml` |
-| 24 | `one_roof_publish_outbox.py` | Local durable outbox/idempotency ledger for One Roof publisher intents. | **LIVE** | imported and called by `ch3_youtube_publish.py`, `facebook_graph_publish.py` |
-| 25 | `one_roof_safe_paths.py` | Repository-boundary checks for One Roof report destinations. | **BUILT-IDLE** | unit-tested in `test_one_roof_ch1_isolation.py`, nothing executes it |
-| 26 | `production_scoreboard.py` | Generate ONE owner-facing production scoreboard. | **LIVE** | workflow runs it: `one-roof-live-snapshot.yml` |
-| 27 | `sovereign_empire_vault_audit.py` | Master Zero-Friction Sovereign Empire Vault Audit. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
-| 28 | `sovereign_treasury_ledger.py` | 100-Layer Sovereign Treasury Vault Verifier & Hash-Chained Hisaab-Kitaab Ledger. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
-| 29 | `strict_line_progression_gate.py` | Lock active execution to CH1, preserve downstream work, laptop ordering and CH2 voice state. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 30 | `supreme_v1_system_audit.py` | Read-only inventory of the KHATTRI SUPREME V1 target and repo evidence. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
-| 31 | `team_scorecard.py` | Generate an evidence-only Toonbaazi team accountability report. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 32 | `trinetra_sovereign_mesh_gate.py` | Verify the future TRINETRA architecture remains non-deployed and fail-closed. | **BUILT-IDLE** | unit-tested in `test_trinetra_sovereign_mesh_gate.py`, nothing executes it |
-| 33 | `ultimate_status.py` | Generate the ULTIMATE EXTREME GOD-TIER zero-to-current control report. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 34 | `ultimate_workboard_gate.py` | Verify parent workboard score arithmetic, continuity and fail-closed boundaries. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 20 | `one_roof_cloud_sync.py` | Push a finished render to Dropbox and/or Google Drive from a runner. | **LIVE** | workflow runs it: `one-roof-drive-sync.yml`, `one-roof-dropbox-sync.yml` |
+| 21 | `one_roof_github_summary.py` | Render a sanitized GitHub Actions summary from the local One Roof audit. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
+| 22 | `one_roof_gmail_notifier.py` | One Roof Gmail Daily Digest & Critical Alert Notifier (fail-closed, zero-spam). | **LIVE** | imported and called by `empire_24x7_watchdog.py` |
+| 23 | `one_roof_keepalive.py` | Probe the One Roof container and record exactly what answered. | **LIVE** | workflow runs it: `one-roof-cloud-keepalive.yml` |
+| 24 | `one_roof_lane_status.py` | One Roof lane status: a read-only roll-up of lane-local checks and fixed markers. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
+| 25 | `one_roof_live_snapshot.py` | Write the single owner-facing truth file from the live One Roof probe. | **LIVE** | workflow runs it: `one-roof-live-snapshot.yml` |
+| 26 | `one_roof_publish_outbox.py` | Local durable outbox/idempotency ledger for One Roof publisher intents. | **LIVE** | imported and called by `ch3_youtube_publish.py`, `facebook_graph_publish.py` |
+| 27 | `one_roof_safe_paths.py` | Repository-boundary checks for One Roof report destinations. | **BUILT-IDLE** | unit-tested in `test_one_roof_ch1_isolation.py`, nothing executes it |
+| 28 | `production_scoreboard.py` | Generate ONE owner-facing production scoreboard. | **LIVE** | workflow runs it: `one-roof-live-snapshot.yml` |
+| 29 | `sovereign_empire_vault_audit.py` | Master Zero-Friction Sovereign Empire Vault Audit. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 30 | `sovereign_treasury_ledger.py` | 100-Layer Sovereign Treasury Vault Verifier & Hash-Chained Hisaab-Kitaab Ledger. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 31 | `strict_line_progression_gate.py` | Lock active execution to CH1, preserve downstream work, laptop ordering and CH2 voice state. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 32 | `supreme_v1_system_audit.py` | Read-only inventory of the KHATTRI SUPREME V1 target and repo evidence. | **LIVE** | workflow runs it: `non-ch1-channel-kit-operations.yml` |
+| 33 | `team_scorecard.py` | Generate an evidence-only Toonbaazi team accountability report. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 34 | `trinetra_sovereign_mesh_gate.py` | Verify the future TRINETRA architecture remains non-deployed and fail-closed. | **BUILT-IDLE** | unit-tested in `test_trinetra_sovereign_mesh_gate.py`, nothing executes it |
+| 35 | `ultimate_status.py` | Generate the ULTIMATE EXTREME GOD-TIER zero-to-current control report. | **LIVE** | workflow runs it: `control-plane.yml` |
+| 36 | `ultimate_workboard_gate.py` | Verify parent workboard score arithmetic, continuity and fail-closed boundaries. | **LIVE** | workflow runs it: `control-plane.yml` |
 
 ## Analytics + self-improvement — 4 modules (0 live / 3 idle / 1 designed)
 
@@ -302,7 +304,9 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | `facebook-daily-produce.yml` | `50 */6 * * *` | `empire_event_notifier.py`, `facebook_asset_render_engine.py`, `facebook_crosspost_engine.py`, `facebook_graph_publish.py` +3 more |
 | `instagram-daily-produce.yml` | `45 */3 * * *` | `ch2_render_technical_qc.py`, `empire_event_notifier.py`, `empire_free_gpu_bridge.py`, `git_persist_state.py` +6 more |
 | `non-ch1-channel-kit-operations.yml` | `0 */6 * * *` | `one_roof_github_summary.py`, `one_roof_lane_status.py`, `pillar_control_plane_report.py`, `pillar_security_contract_gate.py` +1 more |
-| `one-roof-cloud-keepalive.yml` | `*/12 * * * *` | no python module (pure shell/gate) |
+| `one-roof-cloud-keepalive.yml` | `*/10 * * * *` | `git_persist_state.py`, `one_roof_keepalive.py` |
+| `one-roof-drive-sync.yml` | `15 */6 * * *` | `one_roof_cloud_sync.py` |
+| `one-roof-dropbox-sync.yml` | `45 */6 * * *` | `one_roof_cloud_sync.py` |
 | `one-roof-live-snapshot.yml` | `*/10 * * * *` | `agent_hiring_board.py`, `free_tool_fallback_chains.py`, `full_inventory.py`, `git_persist_state.py` +4 more |
 | `unlist-approval.yml` | owner click only | `git_persist_state.py`, `youtube_unlist_executor.py` |
 | `unlist-lane-doctor.yml` | owner click only | no python module (pure shell/gate) |

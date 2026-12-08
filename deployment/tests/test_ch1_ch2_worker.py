@@ -3210,7 +3210,24 @@ class OneRoofWorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(cloud24["external_network_calls"], 0)
         self.assertEqual(cloud24["total"], 10)
         self.assertIs(cloud24["checkpoints"]["github_ch1_and_notifier_workflows"], True)
-        self.assertIs(cloud24["checkpoints"]["live_cloud_host_heartbeat_attested"], False)
+        # Attestation must follow the recorded probe, never a constant. When a
+        # fresh keepalive record shows a real 200 from the host, the checkpoint
+        # is true; when the record is absent, stale or non-200, it is false.
+        keepalive_path = ROOT / "state" / "one-roof-keepalive.json"
+        expected_attested = False
+        if keepalive_path.is_file():
+            record = json.loads(keepalive_path.read_text(encoding="utf-8"))
+            answered = record.get("answered") or {}
+            if record.get("up") is True and answered.get("status") == 200:
+                from datetime import datetime, timedelta, timezone
+                observed = datetime.fromisoformat(
+                    record["observed_at_utc"].replace("Z", "+00:00"))
+                age = datetime.now(timezone.utc) - observed
+                expected_attested = timedelta(0) <= age <= timedelta(hours=2)
+        self.assertIs(
+            cloud24["checkpoints"]["live_cloud_host_heartbeat_attested"],
+            expected_attested,
+        )
         self.assertIs(cloud24["surfaces"]["cloud_worker"]["keepalive_workflow_wired"], True)
         self.assertEqual(
             cloud24["surfaces"]["cloud_worker"]["render_healthcheck_url"],

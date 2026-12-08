@@ -1375,7 +1375,16 @@ jobs:
               tree = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.head}?recursive=1', token)
               validate_test_support_catalog_tree(tree)
               running = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.workflow_sha}?recursive=1', token)
-              validate_tree(tree, running, check_controls=True, check_excluded_unchanged=True)
+              if bootstrap:
+                  # A bootstrap exists precisely to change a control file, so the controls
+                  # cannot also be required to equal the frozen running tree: that is a
+                  # deadlock, not a control. The bootstrap path keeps the running-tree check
+                  # for everything except the frozen control set, and its control authority
+                  # comes from the pinned BOOTSTRAP_BASE_CONTROL_BLOBS below plus the
+                  # single-use PR/branch/base identity in validate_identity.
+                  validate_tree(tree, running, check_controls=False, check_excluded_unchanged=True)
+              else:
+                  validate_tree(tree, running, check_controls=True, check_excluded_unchanged=True)
               base = (running if identity.workflow_sha == identity.base else
                       fetch(f'/repos/{REPOSITORY}/git/trees/{identity.base}?recursive=1', token))
               if bootstrap:

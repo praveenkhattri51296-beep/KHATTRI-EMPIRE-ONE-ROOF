@@ -1,6 +1,6 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-08T17:12:43+00:00`
+Generated: `2026-12-08T18:51:41+00:00`
 
 ## Three numbers, three different questions
 
@@ -36,7 +36,7 @@ CH2 review: **7/15** checks pass · master videos in repo: **1**
 - container live: `True`
 - contracts valid: `True`
 - state: `ONE_ROOF_CONTRACTS_VALID_NOT_LIVE`
-- observed: `2026-12-08T17:12:41.555387Z`
+- observed: `2026-12-08T18:51:40.491084Z`
 - no-laptop checkpoints: `10/10`
 
 ## Channels

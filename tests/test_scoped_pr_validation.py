@@ -718,6 +718,13 @@ class ScopedMetadataTests(unittest.TestCase):
             'instagram/production/first-post-manifest.json',
             'instagram/production/drafts/IG-DAILY-LATEST.json',
             'instagram/production/rendered/IG-DAILY-LATEST.mp4',
+            # Control-pinned scripts the batch must correct, named explicitly:
+            # these are catalog entries, so CONTROL_PATHS inherits them and only
+            # a bootstrap may update them.
+            'scripts/ch3_readiness_gate.py',
+            'tests/test_ch3_readiness_gate.py',
+            'scripts/v1_delete_audit.py',
+            'tests/test_v1_delete_audit.py',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

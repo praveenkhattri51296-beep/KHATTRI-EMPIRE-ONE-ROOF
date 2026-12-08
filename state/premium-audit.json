@@ -648,7 +648,34 @@
    "failed_criteria": [
     "base_quality_gate_pass"
    ]
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-08T01:43:28.458014+00:00",
+   "subject": "door-in-the-face-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-08T01:44:18.829589+00:00",
+   "subject": "door-in-the-face-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-08T01:45:17.403031+00:00",
+   "subject": "door-in-the-face-short-2",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-07T22:43:16.529312+00:00"
+ "updated_at_utc": "2026-12-08T01:45:17.403218+00:00"
 }

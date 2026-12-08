@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -75,16 +76,31 @@ def main():
     for forbidden in ("ExecutionPolicy Bypass", "videos.insert", "channels.update", "youtube.upload"):
         if forbidden in payload:
             fail.append("V10 forbidden capability present: " + forbidden)
-    run = subprocess.run(
-        ["python3", str(APP / "verifier.py"), "--preflight"],
-        cwd=ROOT,
-        text=True,
-        capture_output=True,
-        timeout=10,
-        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
-    )
-    if run.returncode or not all(
-        row in run.stdout
+    # The ZIP is canonical. The working-tree copy of verifier.py carries later
+    # bridge work and no longer matches the sealed manifest, so preflight must
+    # run against a fresh extraction of the shipped package, never the checkout.
+    preflight_stdout = ""
+    try:
+        with tempfile.TemporaryDirectory(prefix="v10-preflight-") as tmp:
+            with zipfile.ZipFile(ZIP) as archive:
+                archive.extractall(tmp)
+            roots = {Path(n).parts[0] for n in zipfile.ZipFile(ZIP).namelist() if n}
+            root_dir = Path(tmp) / sorted(roots)[0]
+            run = subprocess.run(
+                [sys.executable, str(root_dir / "verifier.py"), "--preflight"],
+                cwd=root_dir,
+                text=True,
+                capture_output=True,
+                timeout=30,
+                env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+            )
+            preflight_stdout = run.stdout
+            preflight_ok = run.returncode == 0
+    except (OSError, zipfile.BadZipFile, subprocess.SubprocessError) as exc:
+        preflight_ok = False
+        preflight_stdout = f"preflight_error={type(exc).__name__}"
+    if not preflight_ok or not all(
+        row in preflight_stdout
         for row in (
             "POWERSHELL_USED=NO",
             "ADMIN_REQUIRED=NO",

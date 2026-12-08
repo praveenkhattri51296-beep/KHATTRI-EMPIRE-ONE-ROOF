@@ -6,10 +6,7 @@
     "real owner-data restore proof is unavailable",
     "unsafe Drive bridge was recoverably trashed; whether any bundled credential was ever activated remains unverified"
   ],
-  "build_failed_checks": [
-    "safe_mutation_boundaries",
-    "six_hour_backend_audit"
-  ],
+  "build_failed_checks": [],
   "ch2_media": {
     "master_count": 1,
     "master_files": [
@@ -48,7 +45,7 @@
     "state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE",
     "total": 10
   },
-  "generated_at_utc": "2026-12-08T16:01:41+00:00",
+  "generated_at_utc": "2026-12-08T16:14:35+00:00",
   "lane_states": {
     "ch1": "OWNER_PROTECTED_STATUS_ONLY",
     "ch2": "BLOCKED_PRODUCTION_NOT_READY",
@@ -136,7 +133,7 @@
   },
   "mission_breakdown": {
     "backend": {
-      "earned": 0,
+      "earned": 10,
       "possible": 10
     },
     "ch1": {
@@ -159,9 +156,9 @@
     "why": "it is the cheapest remaining CH2 blocker"
   },
   "numbers": {
-    "build_percent": 89,
+    "build_percent": 100,
     "live_24x7_percent": 60.0,
-    "mission_percent": 35
+    "mission_percent": 45
   },
   "numbers_stale_from": {},
   "publish_authorized": false,

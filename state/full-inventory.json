@@ -2345,8 +2345,8 @@
       "status": "LIVE",
       "tests": [
         "test_hygiene_gate.py",
-        "test_owner_doctor.py",
-        "test_repository_hygiene.py"
+        "test_overall_empire_score_wiring.py",
+        "test_owner_doctor.py"
       ]
     },
     {
@@ -2790,7 +2790,8 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_overall_empire_score.py"
+        "test_overall_empire_score.py",
+        "test_overall_empire_score_wiring.py"
       ]
     },
     {

@@ -1,14 +1,14 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-08T10:23:38+00:00`
+Generated: `2026-12-08T16:01:41+00:00`
 
 ## Three numbers, three different questions
 
 | Number | Value | What it answers |
 |---|---|---|
-| 🏗️ Build health | **100%** | code, gates, tests theek hain? |
-| 🎯 Mission | **45%** | business goal pura hua? |
-| ⚡ Live 24/7 | **50.0%** | cloud bina laptop ke chalta hai? |
+| 🏗️ Build health | **89%** | code, gates, tests theek hain? |
+| 🎯 Mission | **35%** | business goal pura hua? |
+| ⚡ Live 24/7 | **60.0%** | cloud bina laptop ke chalta hai? |
 
 Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi karta.
 
@@ -26,9 +26,9 @@ Packaged: **6/6** · blocked by their own gate: **6**
 | INSTAGRAM | `BLOCKED_OPERATIONAL` | independent IG content not produced yet | agent |
 | TELEGRAM | `GATE_TOKEN_ALIVE` | bot token alive, approval gate waiting on the owner | mixed |
 
-CH2 review: **7/15** checks pass · master videos in repo: **0**
+CH2 review: **7/15** checks pass · master videos in repo: **1**
 
-**NEXT:** render the CH2 ep01 master (no video file exists yet) (+24 pts, agent + owner gates)
+**NEXT:** clear the next review check: animatic_retention (+4 pts, agent)
 
 ## Cloud
 
@@ -36,8 +36,8 @@ CH2 review: **7/15** checks pass · master videos in repo: **0**
 - container live: `True`
 - contracts valid: `True`
 - state: `ONE_ROOF_CONTRACTS_VALID_NOT_LIVE`
-- observed: `2026-12-08T06:18:33.883850Z`
-- no-laptop checkpoints: `5/10`
+- observed: `2026-12-08T16:01:40.146061Z`
+- no-laptop checkpoints: `6/10`
 
 ## Channels
 
@@ -52,13 +52,14 @@ CH2 review: **7/15** checks pass · master videos in repo: **0**
 
 ## Build checks that are failing
 
-- none
+- `safe_mutation_boundaries`
+- `six_hour_backend_audit`
 
 ## Mission breakdown
 
 | Area | Earned | Possible |
 |---|---|---|
-| backend | 10 | 10 |
+| backend | 0 | 10 |
 | ch1 | 14 | 30 |
 | toonbaazi | 18 | 50 |
 | recovery | 3 | 10 |

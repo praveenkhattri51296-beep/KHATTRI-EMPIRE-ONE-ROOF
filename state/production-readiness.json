@@ -6,11 +6,16 @@
     "real owner-data restore proof is unavailable",
     "unsafe Drive bridge was recoverably trashed; whether any bundled credential was ever activated remains unverified"
   ],
-  "build_failed_checks": [],
+  "build_failed_checks": [
+    "safe_mutation_boundaries",
+    "six_hour_backend_audit"
+  ],
   "ch2_media": {
-    "master_count": 0,
-    "master_files": [],
-    "release_possible": false,
+    "master_count": 1,
+    "master_files": [
+      "toonbaazi/output/tb-s01e01/tb-s01e01-EP01-PREVIEW-RELEASE.mp4"
+    ],
+    "release_possible": true,
     "rule": "only video containers outside samples/ count as a master"
   },
   "ch2_review": {
@@ -36,15 +41,14 @@
       "drive_automated_cloud_sync_wired",
       "drive_mapping_and_security_verified",
       "dropbox_automated_cloud_sync_wired",
-      "dropbox_sync_and_security_verified",
-      "live_cloud_host_heartbeat_attested"
+      "dropbox_sync_and_security_verified"
     ],
-    "observed_at_utc": "2026-12-08T06:18:33.883850Z",
-    "passed": 5,
+    "observed_at_utc": "2026-12-08T16:01:40.146061Z",
+    "passed": 6,
     "state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE",
     "total": 10
   },
-  "generated_at_utc": "2026-12-08T10:23:38+00:00",
+  "generated_at_utc": "2026-12-08T16:01:41+00:00",
   "lane_states": {
     "ch1": "OWNER_PROTECTED_STATUS_ONLY",
     "ch2": "BLOCKED_PRODUCTION_NOT_READY",
@@ -132,7 +136,7 @@
   },
   "mission_breakdown": {
     "backend": {
-      "earned": 10,
+      "earned": 0,
       "possible": 10
     },
     "ch1": {
@@ -149,15 +153,15 @@
     }
   },
   "next_best_action": {
-    "action": "render the CH2 ep01 master (no video file exists yet)",
-    "points_available": 24,
-    "who": "agent + owner gates",
-    "why": "without a real master nothing can be released, so CH2, IG and FB stay blocked"
+    "action": "clear the next review check: animatic_retention",
+    "points_available": 4,
+    "who": "agent",
+    "why": "it is the cheapest remaining CH2 blocker"
   },
   "numbers": {
-    "build_percent": 100,
-    "live_24x7_percent": 50.0,
-    "mission_percent": 45
+    "build_percent": 89,
+    "live_24x7_percent": 60.0,
+    "mission_percent": 35
   },
   "numbers_stale_from": {},
   "publish_authorized": false,

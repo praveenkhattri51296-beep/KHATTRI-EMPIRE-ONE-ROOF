@@ -33,6 +33,13 @@
           "label": "GitHub Models",
           "note": "token is host-pinned; refused off models.github.ai",
           "state": "AVAILABLE"
+        },
+        {
+          "adapter": "scripts/qwen_local_brain.py",
+          "id": "qwen_local",
+          "label": "Qwen on free Kaggle/Colab T4 (own tunnel)",
+          "note": "weights verified from HF at run time; tunnel is the owner's free T4",
+          "state": "WIRED_NO_KEY"
         }
       ],
       "live": "local_topic_bank",
@@ -126,7 +133,7 @@
         {
           "adapter": "scripts/hf_storage_adapter.py",
           "id": "huggingface",
-          "label": "Hugging Face (~300GB, private repo)",
+          "label": "Hugging Face (100GB private, free)",
           "note": "real uploader/list/ensure-repo adapter; stdlib only, private by default, no card",
           "state": "WIRED_NO_KEY"
         },
@@ -155,7 +162,7 @@
   "chains_failover_tested": 4,
   "chains_total": 4,
   "chains_with_live_hop": 4,
-  "generated_at_utc": "2026-12-08T01:18:38+00:00",
+  "generated_at_utc": "2026-12-08T02:37:42+00:00",
   "paid_service_used": false,
   "percent": 100.0,
   "publish_authorized": false,

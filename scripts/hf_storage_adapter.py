@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Hugging Face Hub storage adapter — the ~300 GB free lifetime hop.
+"""Hugging Face Hub storage adapter — the free lifetime storage hop.
 
-Owner rule: free, no card, no paid tier. Hugging Face gives free public and
-private repositories for large files; this adapter is the door the storage
-chain was missing (the heartbeat used to report HF as MISSING because no
-uploader existed in the repository).
+Owner rule: free, no card, no paid tier. Hugging Face free accounts get **100 GB
+of private storage** (best-effort public storage is separate); the "300 GB"
+number people quote is a per-repo size guideline, not free private space. That
+100 GB is plenty for the irreplaceable assets this adapter carries. It is the
+door the storage chain was missing (the heartbeat used to report HF as MISSING
+because no uploader existed in the repository).
 
 What it does
 ------------
@@ -44,6 +46,11 @@ from pathlib import Path
 from typing import Any
 
 HUB = "https://huggingface.co"
+
+# Free-account private storage, per https://huggingface.co/docs/hub/storage-limits
+# (checked 2025-12). Public storage is best-effort and separate; the "300 GB"
+# figure that circulates is a per-repository size guideline, not private space.
+FREE_PRIVATE_GB = 100
 
 # Token shapes that must never reach a log, an error message or a receipt.
 # The owner pasted a live write token into a chat once; this makes the mistake
@@ -103,6 +110,7 @@ def probe() -> dict[str, Any]:
         "repo": repo or None,
         "repo_type": DEFAULT_REPO_TYPE,
         "free_tier": True,
+        "free_private_gb": FREE_PRIVATE_GB,
         "card_required": False,
         "network_calls": 0,
         "writes": 0,

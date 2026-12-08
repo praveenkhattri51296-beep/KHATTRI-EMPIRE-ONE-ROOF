@@ -348,8 +348,8 @@ jobs:
           })
           # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
           # Only this pull_request identity may add these paths and update scoped controls.
-          BOOTSTRAP_PR = 422
-          BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap422'
+          BOOTSTRAP_PR = 428
+          BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap428'
           BOOTSTRAP_BASE = 'ee523e14c4d045fc14a43a0eb0b79af3b24b84fc'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
               WORKFLOW: ('100644', 'blob', 'a798d40333d8fcca0c5145c2777a95936b24044f'),

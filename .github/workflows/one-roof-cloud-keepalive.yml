@@ -1,91 +1,42 @@
-name: One Roof 24x7 Cloud Keep-Alive (read-only)
+name: One Roof — cloud keepalive
 
-# Keeps the $0 free Render One Roof worker awake 24/7 by pinging its
-# read-only /one-roof health endpoint every 12 minutes (under Render's
-# 15-minute idle spin-down window). Public repos have unlimited free
-# GitHub Actions minutes; zero secrets, zero writes, publish_authorized=false.
+# Keeps the free Render container from falling asleep on the free plan by
+# poking it on a schedule. Records every probe. Reports honestly: a probe that
+# cannot reach the host is written as unreachable, never as up.
 
 on:
   schedule:
-    - cron: "*/12 * * * *"
+    - cron: "*/10 * * * *"
   workflow_dispatch:
-    inputs:
-      url:
-        description: Read-only One Roof health endpoint URL
-        required: false
-        type: string
-        default: "https://youtube-uploader-qbs4.onrender.com/one-roof"
 
-permissions: {}
+permissions:
+  contents: write
 
 concurrency:
-  group: one-roof-cloud-keepalive
-  cancel-in-progress: true
+  group: one-roof-keepalive
+  cancel-in-progress: false
 
 jobs:
   keepalive:
-    name: Ping live One Roof worker (/one-roof)
+    name: Keep the One Roof container awake
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 6
     env:
       PYTHONDONTWRITEBYTECODE: "1"
-      TARGET_URL: ${{ inputs.url || 'https://youtube-uploader-qbs4.onrender.com/one-roof' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: "3.12"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Ping live /one-roof endpoint and verify fail-closed safety invariants
+      - name: Probe and record
         run: |
-          python3 - <<'PY'
-          import json
-          import os
-          import time
-          import urllib.error
-          import urllib.request
+          set -uo pipefail
+          python3 -B scripts/one_roof_keepalive.py --write state/one-roof-keepalive.json
 
-          url = os.environ["TARGET_URL"]
-          if not url.startswith("https://"):
-              raise SystemExit(f"Refusing non-HTTPS URL: {url}")
-
-          last_err = None
-          body = None
-          status = None
-          for attempt in (1, 2):
-              try:
-                  req = urllib.request.Request(
-                      url,
-                      headers={"User-Agent": "khattri-one-roof-keepalive/1.0", "Accept": "application/json"},
-                      method="GET",
-                  )
-                  with urllib.request.urlopen(req, timeout=60) as resp:
-                      status = resp.status
-                      body = json.loads(resp.read().decode("utf-8"))
-                  break
-              except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-                  last_err = f"{type(exc).__name__}: {exc}"
-                  if attempt == 1:
-                      time.sleep(10)
-
-          if body is None or status != 200:
-              raise SystemExit(f"Keep-alive failed for {url}: status={status} err={last_err}")
-
-          if body.get("live") is not True or body.get("publish_authorized") is not False:
-              raise SystemExit(f"Unexpected safety state from {url}: live={body.get('live')} publish_authorized={body.get('publish_authorized')}")
-
-          roof = body.get("one_roof") if isinstance(body.get("one_roof"), dict) else {}
-          cloud = roof.get("no_laptop_24x7") if isinstance(roof.get("no_laptop_24x7"), dict) else {}
-          summary = (
-              f"### One Roof 24/7 Cloud Keep-Alive\n\n"
-              f"- Endpoint: `{url}`\n"
-              f"- HTTP status: `{status}` (`live={body.get('live')}`)\n"
-              f"- Safety lock: `publish_authorized={body.get('publish_authorized')}`, `review_only={body.get('review_only')}`\n"
-              f"- One Roof contracts_valid: `{roof.get('contracts_valid')}` (`state={roof.get('state')}`)\n"
-              f"- Local probe 24/7 score: `{cloud.get('passed')}/{cloud.get('total')}` (`{cloud.get('percent')}%`)\n"
-          )
-          print(summary)
-          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary_path:
-              with open(summary_path, "a", encoding="utf-8") as handle:
-                  handle.write(summary)
-          PY
+      - name: Persist the probe record
+        if: ${{ always() && github.ref_name == 'main' }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/git_persist_state.py \
+            --branch main \
+            --message "Keepalive probe [skip ci]" \
+            --files state/one-roof-keepalive.json

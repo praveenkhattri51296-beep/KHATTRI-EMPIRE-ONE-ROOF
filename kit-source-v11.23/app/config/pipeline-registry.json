@@ -2,6 +2,12 @@
   "version": 1,
   "mode": "fail-closed",
   "current_workflows": {
+    "brain-chain-proof.yml": {
+      "purpose": "daily read-only proof of the 4-hop free brain chain; prints the verdict, writes nothing",
+      "schedule": "43 5 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
     "ch1-channel-id-lookup.yml": {
       "purpose": "read-only CH1 YouTube channel ID lookup diagnostic",
       "schedule": null,
@@ -44,6 +50,14 @@
       "external_publish": false,
       "destructive_actions": false
     },
+    "ch2-master-release.yml": {
+      "purpose": "ingest + measure the owner's finished CH2 master from Drive, send it to the owner on Telegram, and invoke ONLY the single gated publisher script; never publishes on its own \u2014 the owner-only lock flag must be true first",
+      "schedule": "manual only",
+      "external_publish": false,
+      "destructive_actions": false,
+      "publish_path": "scripts/ch2_youtube_publish.py (refuses unless the owner lock flag is true)",
+      "owner_lock_flag": "config/toonbaazi-channel-lock.json external_publish_authorized"
+    },
     "ch3-daily-produce.yml": {
       "purpose": "CH3 DeepTrace Shorts fail-closed autopilot gated by CH3_AUTOPILOT_ENABLED and CH3_PUBLISH_AUTHORIZED",
       "schedule": "15 */3 * * *",
@@ -68,9 +82,25 @@
       "external_publish": false,
       "destructive_actions": false
     },
+    "empire-auto-ops.yml": {
+      "purpose": "24/7 keeper: safe auto-fix, merge only green scoped PRs, verify the live container answers.",
+      "external_publish": false,
+      "destructive_actions": false,
+      "triggers": [
+        "schedule(*/30)",
+        "workflow_dispatch",
+        "push(main)"
+      ]
+    },
     "empire-auto-update.yml": {
       "purpose": "24/7 autonomous auto-updater syncing 75/75 audit, self-repair loop, live RSS signals, and telemetry snapshot",
       "schedule": "20 */6 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "empire-lifetime-clone.yml": {
+      "purpose": "weekly private Hugging Face clone of irreplaceable owner assets (dry-run by default)",
+      "schedule": "17 4 * * 1",
       "external_publish": false,
       "destructive_actions": false
     },
@@ -105,10 +135,33 @@
       "destructive_actions": false
     },
     "one-roof-cloud-keepalive.yml": {
-      "purpose": "read-only Render /one-roof 24/7 cloud keepalive probe",
-      "schedule": "*/10 * * * *",
+      "purpose": "Probe the free Render container every 10 minutes so it never sleeps; records what answered.",
       "external_publish": false,
-      "destructive_actions": false
+      "destructive_actions": false,
+      "triggers": [
+        "schedule(*/10)",
+        "workflow_dispatch"
+      ]
+    },
+    "one-roof-drive-sync.yml": {
+      "purpose": "Push every release render to Google Drive from the runner; reports NOT_CONFIGURED when the service-account secret is absent.",
+      "external_publish": false,
+      "destructive_actions": false,
+      "triggers": [
+        "schedule",
+        "workflow_dispatch",
+        "push(paths)"
+      ]
+    },
+    "one-roof-dropbox-sync.yml": {
+      "purpose": "Push every release render to Dropbox from the runner; reports NOT_CONFIGURED when the token secret is absent.",
+      "external_publish": false,
+      "destructive_actions": false,
+      "triggers": [
+        "schedule",
+        "workflow_dispatch",
+        "push(paths)"
+      ]
     },
     "one-roof-live-snapshot.yml": {
       "name": "One Roof live truth snapshot",
@@ -142,26 +195,6 @@
       "dry_run_only": true,
       "external_publish": false,
       "destructive_actions": false
-    },
-    "empire-lifetime-clone.yml": {
-      "purpose": "weekly private Hugging Face clone of irreplaceable owner assets (dry-run by default)",
-      "schedule": "17 4 * * 1",
-      "external_publish": false,
-      "destructive_actions": false
-    },
-    "brain-chain-proof.yml": {
-      "purpose": "daily read-only proof of the 4-hop free brain chain; prints the verdict, writes nothing",
-      "schedule": "43 5 * * *",
-      "external_publish": false,
-      "destructive_actions": false
-    },
-    "ch2-master-release.yml": {
-      "purpose": "ingest + measure the owner's finished CH2 master from Drive, send it to the owner on Telegram, and invoke ONLY the single gated publisher script; never publishes on its own \u2014 the owner-only lock flag must be true first",
-      "schedule": "manual only",
-      "external_publish": false,
-      "destructive_actions": false,
-      "publish_path": "scripts/ch2_youtube_publish.py (refuses unless the owner lock flag is true)",
-      "owner_lock_flag": "config/toonbaazi-channel-lock.json external_publish_authorized"
     }
   },
   "retired_workflows": [

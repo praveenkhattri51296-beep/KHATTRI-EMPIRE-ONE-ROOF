@@ -1,50 +1,47 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-08T02:08:47+00:00",
+  "updated_at_utc": "2026-12-08T11:03:42+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 3,
+  "tracked_videos": 0,
   "total_video_views": 0,
   "total_likes": 0,
   "channels": {
     "CH1": {
-      "status": "YT_API_HTTP_403",
+      "status": "NOT_CONFIGURED",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0,
-      "scope_note": "token_refreshed_upload_scope_only"
+      "top_video_views": 0
     },
     "CH2": {
-      "status": "YT_API_HTTP_403",
+      "status": "NOT_CONFIGURED",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0,
-      "scope_note": "token_refreshed_upload_scope_only"
+      "top_video_views": 0
     },
     "CH3": {
-      "status": "YT_API_HTTP_403",
+      "status": "NOT_CONFIGURED",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0,
-      "scope_note": "token_refreshed_upload_scope_only"
+      "top_video_views": 0
     },
     "Instagram": {
-      "status": "OK",
-      "tracked_videos": 3,
+      "status": "NOT_CONFIGURED",
+      "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,
-      "top_video_title": "How we keep a 24/7 publishing pipeline fail-closed, deduplicated, and self-healing.",
+      "top_video_title": null,
       "top_video_views": 0
     }
   },
   "self_improve": {
-    "evaluated_count": 3,
+    "evaluated_count": 0,
     "masterpieces": 0,
     "underperformer_unlist_candidates": 0,
     "measured_for_quorum": 0,

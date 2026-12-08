@@ -1,0 +1,36 @@
+{
+  "schema": "CH2_EP01_RENDER_RECEIPT_V1",
+  "episode": "tb-s01e01",
+  "generated_at_utc": "2026-12-08T10:40:00Z",
+  "render": {
+    "duration_seconds": 449.04,
+    "duration_human": "00:07:29.04",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "video_codec": "h264 (High), yuv420p, SAR 1:1 DAR 16:9",
+    "audio_codec": "aac (LC), 96000 Hz, stereo",
+    "bitrate_kbps": 3192,
+    "bytes": 179171176,
+    "shots_planned": 43,
+    "segments_produced": 154
+  },
+  "target": {
+    "runtime_target_sec": 513,
+    "achieved_sec": 449.04,
+    "coverage_percent": 87.5
+  },
+  "argv_equivalent": "python scripts/ch2_video_assembler.py --out <path>",
+  "stored_location": "see storage note",
+  "storage_note": "The 171 MB master is NOT committed. .gitignore tracks only a release sample. Commit a 171 MB binary once and every clone, every CI run and every snapshot pays for it forever. The master lives outside git and must be uploaded to Drive/Dropbox or attached as a GitHub Actions artifact.",
+  "honesty_boundaries": {
+    "watched_by_a_human": false,
+    "audio_verified_intelligible": false,
+    "lip_sync_verified": false,
+    "qc_receipts_present": false,
+    "owner_approved": false,
+    "authorizes_publish": false,
+    "claims_premium_100": false
+  },
+  "truth": "This receipt records measured ffmpeg output only. Nobody has watched or listened to it. It is not approved and it does not publish."
+}

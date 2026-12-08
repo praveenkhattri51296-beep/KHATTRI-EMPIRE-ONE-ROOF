@@ -20,6 +20,10 @@ reports/*
 toonbaazi/dna/sources/
 toonbaazi/output/*
 !toonbaazi/output/.gitkeep
+# A release-named render IS evidence. Without this negation every render lands
+# in /tmp and the score can never move (see docs/ONE-ROOF-TRUTH.md).
+!toonbaazi/output/*/
+!toonbaazi/output/*/*-RELEASE.mp4
 
 # CH3/Instagram/Facebook rendered video output is regenerable by re-running
 # each channel's own asset-render engine; only the manifest JSON (small,

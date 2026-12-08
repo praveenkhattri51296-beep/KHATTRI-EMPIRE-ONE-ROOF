@@ -1,6 +1,6 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-08T06:18:35+00:00`
+Generated: `2026-12-08T10:23:38+00:00`
 
 ## Three numbers, three different questions
 

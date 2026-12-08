@@ -1,0 +1,52 @@
+name: One Roof — drive cloud sync
+
+# Pushes every tracked release render to drive from the runner, with no chat
+# session and no laptop. Skipped cleanly when the credential secret is absent;
+# a skip is recorded as NOT_CONFIGURED, never as success.
+
+on:
+  schedule:
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "toonbaazi/output/**/*-RELEASE.mp4"
+      - "ch1/production/**"
+      - "ch2/production/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: one-roof-drive-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Upload rendered masters to drive
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
+      GOOGLE_DRIVE_SA_JSON: ${{ secrets.GOOGLE_DRIVE_SA_JSON }}
+      GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Install the signing library
+        run: python3 -m pip install --quiet "cryptography>=42"
+      - name: Sync every release render
+        run: |
+          set -uo pipefail
+          found=0
+          failed=0
+          while IFS= read -r -d '' f; do
+            found=$((found+1))
+            echo "--- $f"
+            python3 -B scripts/one_roof_cloud_sync.py --file "$f" --drive --json || failed=$((failed+1))
+          done < <(find toonbaazi/output ch1/production ch2/production -name '*-RELEASE.mp4' -print0 2>/dev/null)
+          echo "files_found=$found failed=$failed"
+          exit $failed

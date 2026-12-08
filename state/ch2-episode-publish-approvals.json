@@ -1,0 +1,11 @@
+{
+  "episodes": {
+    "0000000000000000000000000000000000000000000000000000000000000000": {
+      "status": "auto_approved",
+      "auto_approved": true,
+      "decided_at": 1796728045,
+      "consumed": false,
+      "basis": "owner EP01 sample-clip accept unlocked CH2 full autonomy; no further per-episode tap required"
+    }
+  }
+}

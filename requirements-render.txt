@@ -25,6 +25,6 @@ gTTS>=2.5.0
 # Python -- verified here across Python 3.10/3.11/3.12/3.13/3.14 (win_amd64)
 # via `pip download --only-binary=:all: --python-version <ver>`: every one
 # of them resolves to a real prebuilt wheel, never a source build.
-numpy>=2.5.5
+numpy>=1.26,<3
 pillow>=10.0
 imageio-ffmpeg==0.8.2

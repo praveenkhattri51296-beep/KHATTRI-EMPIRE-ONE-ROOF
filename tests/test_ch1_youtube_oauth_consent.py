@@ -66,7 +66,7 @@ class PushToGithubTests(unittest.TestCase):
 
 class ModuleShapeTests(unittest.TestCase):
     def test_default_repo_matches_this_repository(self):
-        self.assertEqual(consent.DEFAULT_REPO, "praveenkhattri51296-beep/youtube-uploader")
+        self.assertEqual(consent.DEFAULT_REPO, "praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF")
 
     def test_scopes_are_upload_plus_metadata_write_only(self):
         self.assertIn("youtube.upload", consent.SCOPE)

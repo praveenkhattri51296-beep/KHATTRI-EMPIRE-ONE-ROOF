@@ -34,6 +34,17 @@ re-verifies exact PR identity and exact response field schemas on every page:
 - **Two-snapshot consistency**: `verify_live` collects the complete paginated
   files, comments, and ancestry snapshot before and after the head, running, and
   base tree checks, failing closed on any drift.
+
+## Live base tip vs the frozen base pin
+
+`baseRefOid` is the base commit GitHub froze when the pull request opened; it is
+compared exactly. `baseRef` is the **live tip of `main`**, which moves whenever a
+merge or a scheduled state commit lands. Requiring the live tip to equal the
+frozen base made every run fail closed, because scheduled lanes commit state every
+few minutes. The live tip is therefore checked for shape only (a real `Commit`
+object with a valid 40-hex OID) and is never used as a tree to validate against;
+control blobs are compared content-addressed at the frozen base commit, and a
+mismatched `baseRefOid` still fails.
 - **Control-file immutability**: for all non-bootstrap pull requests, changed
   paths are strictly restricted to `SCOPED_PATHS - CONTROL_PATHS` and head
   control blobs (`.github/workflows/control-plane.yml`,

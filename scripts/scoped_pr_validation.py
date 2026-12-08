@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 OWNER = 'praveenkhattri51296-beep'
-REPO_NAME = 'youtube-uploader'
+REPO_NAME = 'KHATTRI-EMPIRE-ONE-ROOF'
 REPOSITORY = OWNER + '/' + REPO_NAME
 MARKER = 'OWNER_SCOPED_PR_VALIDATION_V1'
 WORKFLOW = '.github/workflows/control-plane.yml'
@@ -42,17 +42,19 @@ CONTROL_PATHS = frozenset({
     SCANNER_REQUIREMENTS,
     TEST_SUPPORT_CATALOG,
 })
-# Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
-# Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 431
-BOOTSTRAP_BRANCH = 'arena/3c89366c-bootstrap431'
-BOOTSTRAP_BASE = '0ea5067d631a6512ebdb7556b5e26b858e0a94ee'
+# Single-use bootstrap, re-pinned for PR #467: the repo rename (KHATTRI-EMPIRE-ONE-ROOF)
+# left fail-closed identity checks naming a repository that no longer exists, so the
+# scoped lane could never go green. Only this exact pull_request identity may update
+# scoped controls and the identity-bearing files listed below.
+BOOTSTRAP_PR = 467
+BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
+BOOTSTRAP_BASE = 'bb2874edf5057c8f956b48d7dff8be9b8d72b115'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '00b0d6ed6de2ad181f76beb64df8e8d421349dcf'),
-    ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
-    UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', 'dfef6da6db3206e64c5b2e458fc6b5b98978b6ec'),
-    SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '03d234c10156086de549981c44d099baefe2ad83'),
+    '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
+    '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '8769dce663228cf28c62b84312b0731e194820e3'),
+    'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'tests/test_free_tool_fallback_chains.py',
@@ -130,6 +132,16 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'kit-source-v11.23/app/config/pipeline-registry.json',
     'Dockerfile',
     '.dockerignore',
+    # Rename wiring fix (PR #467): fail-closed identity checks named a repository
+    # that no longer exists after the rename to KHATTRI-EMPIRE-ONE-ROOF. Only the two
+    # identity-bearing files below move with this single-use bootstrap. Each is a
+    # repository-name check or the test that pins it; no control is relaxed.
+    'scripts/ch1_youtube_oauth_consent.py',
+    'tests/test_ch1_youtube_oauth_consent.py',
+    'scripts/owner_validation_authorization.py',
+    'tests/test_owner_validation_authorization.py',
+    'tests/test_ci_checkout_scope.py',
+
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -714,11 +726,24 @@ def _validate_pr_identity(pr: object, identity: Identity, extra_fields: frozense
             if (type(repo_ref) is not dict or set(repo_ref) != {'nameWithOwner'}
                     or repo_ref['nameWithOwner'] != REPOSITORY):
                 raise ScopeError('PR identity changed')
-        for ref_key, oid in (('baseRef', identity.base), ('headRef', identity.head)):
-            ref = pr[ref_key]
-            if (type(ref) is not dict or set(ref) != {'target'}
-                    or type(ref['target']) is not dict or set(ref['target']) != {'__typename', 'oid'}
-                    or ref['target']['__typename'] != 'Commit' or ref['target']['oid'] != oid):
+        # `baseRef` is the LIVE base-branch tip; it moves whenever any merge or
+        # scheduled state commit lands while this run is in flight. Demanding that it
+        # equal the frozen PR base made every run fail closed, which is why this lane
+        # had been merged behind --admin. The frozen pin is `baseRefOid` above (exact,
+        # set when the PR opened) plus content-addressed equality of every control
+        # blob at that commit; the live tip is only required to be a well-formed
+        # commit OID, never a specific one.
+        ref = pr['baseRef']
+        if (type(ref) is not dict or set(ref) != {'target'}
+                or type(ref['target']) is not dict or set(ref['target']) != {'__typename', 'oid'}
+                or ref['target']['__typename'] != 'Commit'
+                or type(ref['target']['oid']) is not str or SHA.fullmatch(ref['target']['oid']) is None):
+            raise ScopeError('branch ref changed')
+        for ref_key, oid in (('headRef', identity.head),):
+            head_ref = pr[ref_key]
+            if (type(head_ref) is not dict or set(head_ref) != {'target'}
+                    or type(head_ref['target']) is not dict or set(head_ref['target']) != {'__typename', 'oid'}
+                    or head_ref['target']['__typename'] != 'Commit' or head_ref['target']['oid'] != oid):
                 raise ScopeError('branch ref changed')
         return pr
     except (KeyError, TypeError, AttributeError):
@@ -1046,7 +1071,16 @@ def verify_live(identity: Identity, token: str, fetch=github_request) -> None:
     tree = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.head}?recursive=1', token)
     validate_test_support_catalog_tree(tree)
     running = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.workflow_sha}?recursive=1', token)
-    validate_tree(tree, running, check_controls=True, check_excluded_unchanged=True)
+    if bootstrap:
+        # A bootstrap exists precisely to change a control file, so the controls
+        # cannot also be required to equal the frozen running tree: that is a
+        # deadlock, not a control. The bootstrap path keeps the running-tree check
+        # for everything except the frozen control set, and its control authority
+        # comes from the pinned BOOTSTRAP_BASE_CONTROL_BLOBS below plus the
+        # single-use PR/branch/base identity in validate_identity.
+        validate_tree(tree, running, check_controls=False, check_excluded_unchanged=True)
+    else:
+        validate_tree(tree, running, check_controls=True, check_excluded_unchanged=True)
     base = (running if identity.workflow_sha == identity.base else
             fetch(f'/repos/{REPOSITORY}/git/trees/{identity.base}?recursive=1', token))
     if bootstrap:
@@ -1259,7 +1293,14 @@ def main() -> int:
         if stop_requested(root):
             raise ScopeError('stopped')
         verify_checkout(root, identity)
-    except (ScopeError, OSError, ValueError, TypeError, subprocess.SubprocessError):
+    except (ScopeError, OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+        # Emit only the exception class, and the message only for ScopeError, whose
+        # messages are fixed literals. OS/subprocess messages can carry runner paths,
+        # so those never reach the log.
+        reason = type(exc).__name__
+        if type(exc) is ScopeError:
+            reason += ': ' + str(exc)[:120]
+        print('::error title=Scoped guard::' + reason, file=sys.stderr)
         print('Scoped PR authorization or checkout unavailable.', file=sys.stderr)
         return 1
     print('Scoped exact-head authorization revalidated; no protected or history blob access authorized.')

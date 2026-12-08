@@ -142,6 +142,7 @@ class ApiUploadTests(unittest.TestCase):
     def test_client_errors_become_reasons_not_tracebacks(self):
         os.environ["HF_TOKEN"] = "hf_dummy"
         fake_api = mock.MagicMock()
+        fake_api.whoami.return_value = {"name": "a"}
         fake_api.create_repo.side_effect = OSError("boom")
         try:
             with mock.patch.dict(sys.modules, {"huggingface_hub": mock.MagicMock(HfApi=lambda token: fake_api)}):
@@ -150,6 +151,29 @@ class ApiUploadTests(unittest.TestCase):
             os.environ.pop("HF_TOKEN", None)
         self.assertFalse(result["ok"])
         self.assertEqual(result["reason"], "repo_unavailable")
+
+    def test_token_rejected_is_its_own_reason(self):
+        os.environ["HF_TOKEN"] = "hf_dummy"
+        fake_api = mock.MagicMock()
+        fake_api.whoami.side_effect = OSError("401")
+        try:
+            with mock.patch.dict(sys.modules, {"huggingface_hub": mock.MagicMock(HfApi=lambda token: fake_api)}):
+                result = clone.upload({"rows": [{"local": "README.md", "remote": "x/y"}]}, "a/b")
+        finally:
+            os.environ.pop("HF_TOKEN", None)
+        self.assertEqual(result["reason"], "token_rejected")
+
+    def test_token_owner_must_match_repo_owner(self):
+        os.environ["HF_TOKEN"] = "hf_dummy"
+        fake_api = mock.MagicMock()
+        fake_api.whoami.return_value = {"name": "someone-else"}
+        try:
+            with mock.patch.dict(sys.modules, {"huggingface_hub": mock.MagicMock(HfApi=lambda token: fake_api)}):
+                result = clone.upload({"rows": [{"local": "README.md", "remote": "x/y"}]}, "a/b")
+        finally:
+            os.environ.pop("HF_TOKEN", None)
+        self.assertEqual(result["reason"], "token_user_mismatch")
+        self.assertIn("someone-else", result["detail"])
 
     def test_missing_client_is_reported_not_raised(self):
         os.environ["HF_TOKEN"] = "hf_dummy"

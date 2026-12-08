@@ -79,6 +79,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_analytics_import.py",
         "test_analytics_import_safety.py"
       ]
     },
@@ -280,7 +281,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_animatic_preflight.py"
+        "test_animatic_preflight.py",
+        "test_build_asset_board.py"
       ]
     },
     {
@@ -297,6 +299,7 @@
       ],
       "status": "LIVE",
       "tests": [
+        "test_build_ch2_prevoice_board.py",
         "test_ch2_prevoice_board.py"
       ]
     },
@@ -413,6 +416,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_build_rights_intake_board.py",
         "test_ch2_plan_continuity.py",
         "test_rights_intake_board.py"
       ]
@@ -826,7 +830,9 @@
         "control-plane.yml"
       ],
       "status": "LIVE",
-      "tests": []
+      "tests": [
+        "test_ch1_v10_package_gate.py"
+      ]
     },
     {
       "category": "CH1 \u00b7 Unfortunately Human (YouTube)",

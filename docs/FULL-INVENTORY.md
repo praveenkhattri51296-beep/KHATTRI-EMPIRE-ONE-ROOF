@@ -168,7 +168,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 
 | # | Module | What it does | Status | Proof |
 |---|---|---|---|---|
-| 1 | `analytics_import.py` | Import an explicitly selected YouTube Analytics CSV without network access. | **BUILT-IDLE** | unit-tested in `test_analytics_import_safety.py`, nothing executes it |
+| 1 | `analytics_import.py` | Import an explicitly selected YouTube Analytics CSV without network access. | **BUILT-IDLE** | unit-tested in `test_analytics_import.py`, nothing executes it |
 | 2 | `autocut.py` | Conservatively tighten a video with auto-editor. | **DESIGNED** | no workflow, no test |
 | 3 | `vertical_text_video.py` | Render a local, silent, text-only 9:16 preview from supplied scene copy. | **BUILT-IDLE** | unit-tested in `test_vertical_text_video.py`, nothing executes it |
 | 4 | `video_performance_self_improver.py` | Video Performance Self-Improvement Grader & Underperformer Unlist-Staging Gate. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
@@ -195,7 +195,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 16 | `build_dialogue_timing.py` | Build deterministic scratch timing for every EP01 dialogue cue. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 17 | `build_master_workboard.py` | Build one line-wise, evidence-scoped Toonbaazi project/team/backend workboard. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 18 | `build_owner_control_pages.py` | Build read-only owner control pages from repository truth. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 19 | `build_rights_intake_board.py` | Build exact-candidate rights-intake routing without manufacturing clearance. | **BUILT-IDLE** | unit-tested in `test_ch2_plan_continuity.py`, nothing executes it |
+| 19 | `build_rights_intake_board.py` | Build exact-candidate rights-intake routing without manufacturing clearance. | **BUILT-IDLE** | unit-tested in `test_build_rights_intake_board.py`, nothing executes it |
 | 20 | `build_scratch_subtitles.py` | Build review-only Hinglish subtitles from deterministic scratch dialogue timing. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 21 | `build_ultimate_workboard.py` | Build the parent-project workboard across CH1, CH2, backend and recovery. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 22 | `canon_continuity_gate.py` | Validate the canonical continuity index against existing authority, without activating work. | **LIVE** | workflow runs it: `control-plane.yml` |

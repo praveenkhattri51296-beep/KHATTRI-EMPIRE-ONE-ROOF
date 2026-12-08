@@ -261,7 +261,12 @@ def check_config(root: Path = ROOT) -> dict:
         values.append(json.loads(raw, object_pairs_hook=_unique_config_fields,
                                  parse_constant=_reject_config_constant))
     _rules(*values)
-    return {"state": "SECTION_17_CONFIG_SYNCED", "mode": "METADATA_REVIEW_ONLY",
+    # Fixed (2026-12-08): this returned no `ok` key at all, so every scheduler
+    # that reads the standard verdict shape scored this agreed gate as failing
+    # while its own report said SECTION_17_CONFIG_SYNCED. `ok` here means only
+    # "the two checked-in contracts agree and their rules hold" -- it is not a
+    # readiness claim and it does not authorize anything.
+    return {"ok": True, "state": "SECTION_17_CONFIG_SYNCED", "mode": "METADATA_REVIEW_ONLY",
             "live_readiness_verified": False, "mutation_authorized": False}
 
 

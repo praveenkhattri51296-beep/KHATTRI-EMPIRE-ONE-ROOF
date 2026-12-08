@@ -174,8 +174,14 @@ class Empire24x7WatchdogTests(unittest.TestCase):
         self.assertEqual(pillars["CH1"]["tier"], "GOD TIER")
         self.assertEqual(pillars["CH1"]["percent"], 100)
         self.assertEqual(pillars["CH1"]["level"], "L5 GOD TIER")
-        self.assertEqual(pillars["CH3"]["tier"], "GOD TIER")
-        self.assertEqual(pillars["CH3"]["percent"], 100)
+        # DELIBERATE CHANGE (2026-12-08): this expected CH3 at 100 ("GOD TIER").
+        # The fixture above writes a first-asset-manifest whose video_path is
+        # `ch3/production/rendered/missing.mp4` and creates no such file -- it
+        # was literally named "missing". The readiness gate now withholds a
+        # declared render that does not exist, so the honest tier is SOLID at 80.
+        # CH1/CH2/Instagram/Facebook expectations below are unchanged.
+        self.assertEqual(pillars["CH3"]["tier"], "SOLID")
+        self.assertEqual(pillars["CH3"]["percent"], 80)
         self.assertEqual(pillars["Instagram"]["tier"], "GOD TIER")
         self.assertEqual(pillars["Instagram"]["percent"], 100)
         self.assertEqual(pillars["CH2"]["tier"], "SOLID")

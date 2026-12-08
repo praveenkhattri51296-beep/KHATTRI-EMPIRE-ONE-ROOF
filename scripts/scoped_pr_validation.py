@@ -46,14 +46,14 @@ CONTROL_PATHS = frozenset({
 # left fail-closed identity checks naming a repository that no longer exists, so the
 # scoped lane could never go green. Only this exact pull_request identity may update
 # scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 471
+BOOTSTRAP_PR = 473
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'a3fd0952a16dbc325d459a46921f32588afb87dc'
+BOOTSTRAP_BASE = '6ebab9c3fe21a01cc07c273b8959fa8f5c23b36d'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', 'e406cd6d3f5fa335859ab05bf7ffe990bbe9e24f'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', 'e6bf7abf5e87aa051682f273cf613f1b5b5e4d78'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '00e6c0937d211c9e5cc1f8062c91c6c480412732'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'e21fa8844f5ba89fd1490122784ca590ba4138ad'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -92,7 +92,31 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'docs/scoped-pr-validation.md',
     'tests/test_scoped_pr_validation.py',
     'scripts/youtube_unlist_executor.py',
+    # Scoring honesty batch (PR #473). Paths already materialized by
+    # config/scoped-pr-test-support.json are not repeated here.
+    'scripts/overall_empire_score.py',
+    'tests/test_overall_empire_score.py',
+    'scripts/instagram_readiness_gate.py',
+    'tests/test_instagram_readiness_gate.py',
+    'scripts/git_transport_preflight.py',
+    'tests/test_git_transport_preflight.py',
+    'tests/test_channel_readiness_notifier.py',
+    'tests/test_empire_24x7_watchdog.py',
+    'tests/test_instagram_cinema_and_resumable.py',
+    'instagram/production/first-post-manifest.json',
+    'instagram/production/drafts/IG-DAILY-LATEST.json',
+    'instagram/production/rendered/IG-DAILY-LATEST.mp4',
+    # These two are control-pinned because they are also catalog entries, and
+    # CONTROL_PATHS inherits the catalog. A bootstrap is the only lane allowed to
+    # update scoped controls, so they are named here instead of widening the
+    # normal pull_request_target allowlist.
+    'scripts/ch3_readiness_gate.py',
+    'tests/test_ch3_readiness_gate.py',
+    'scripts/v1_delete_audit.py',
+    'tests/test_v1_delete_audit.py',
     'tests/test_youtube_unlist_executor.py',
+    '.gitignore',
+    'tests/test_ch3_live_feed_and_publish.py',
     '.github/workflows/unlist-approval.yml',
     '.github/workflows/unlist-lane-doctor.yml',
     'config/pipeline-registry.json',
@@ -188,15 +212,11 @@ SCOPED_PATHS = frozenset({
     'tests/test_hf_storage_adapter.py',
     'scripts/hf_storage_adapter.py',
     'docs/scoped-pr-validation.md',
-    'tests/test_free_llm_adapter.py',
-    'scripts/free_llm_adapter.py',
     'tests/test_ch1_script_writer.py',
     'scripts/ch1_script_writer.py',
     'config/free-tool-pins.json',
     'docs/FREE-TOOL-CHAINS.md',
-    'scripts/free_tool_fallback_chains.py',
     'state/free-tool-fallback-chains.json',
-    'tests/test_free_tool_fallback_chains.py',
     'scripts/telegram_render_dedup.py',
     '.github/workflows/ch1-daily-produce.yml',
     '.github/workflows/ch3-daily-produce.yml',
@@ -205,7 +225,6 @@ SCOPED_PATHS = frozenset({
     '.github/workflows/upload.yml',
     '.github/workflows/unlist-approval.yml',
     '.github/workflows/unlist-lane-doctor.yml',
-    'config/pipeline-registry.json',
     '.gitignore',
     'README.md',
     'autopilot/__init__.py',
@@ -252,7 +271,6 @@ SCOPED_PATHS = frozenset({
     'config/owner-voice-theme-preferences.json',
     'config/scoped-pr-test-support.json',
     'config/unattended-safety-contract.json',
-    'kit-source-v11.23/app/config/pipeline-registry.json',
     'scripts/ultimate_status.py',
     'tests/test_ultimate_status_safety.py',
     'tests/test_backend_audit_receipt_hook.py',
@@ -305,7 +323,6 @@ SCOPED_PATHS = frozenset({
     'tests/test_production_scoreboard.py',
     'docs/SCOREBOARD.md',
     'state/production-readiness.json',
-    '.github/workflows/one-roof-live-snapshot.yml',
     'docs/AUDIT-ALL-SURFACES.md',
     'state/youtube-publish-receipts/ch1-2026-12-07-video-ids.json',
     'Dockerfile',
@@ -322,7 +339,6 @@ SCOPED_PATHS = frozenset({
     'docs/SECRET-VAULT.md',
     'docs/TOONBAAZI-SERIES-CANON.md',
     'docs/owner-delegated-pr64-validation.md',
-    'docs/scoped-pr-validation.md',
     'kit-source-v11.23/1-START-LIVE-24X7-CORE-V11.cmd',
     'kit-source-v11.23/10-KEEPALIVE.cmd',
     'kit-source-v11.23/9-APPLY-PENDING-UPDATE.cmd',
@@ -453,6 +469,22 @@ SCOPED_PATHS = frozenset({
     'tests/test_validate_project.py',
     'tests/test_windows_cleanup_safety.py',
     'tests/test_youtube_unlist_executor.py',
+    # Scoring honesty batch (PR #473). Paths already materialized by
+    # config/scoped-pr-test-support.json are not repeated here.
+    'scripts/overall_empire_score.py',
+    'tests/test_overall_empire_score.py',
+    'scripts/instagram_readiness_gate.py',
+    'tests/test_instagram_readiness_gate.py',
+    'scripts/git_transport_preflight.py',
+    'tests/test_git_transport_preflight.py',
+    'tests/test_channel_readiness_notifier.py',
+    'tests/test_empire_24x7_watchdog.py',
+    'tests/test_instagram_cinema_and_resumable.py',
+    'instagram/production/first-post-manifest.json',
+    'instagram/production/drafts/IG-DAILY-LATEST.json',
+    'instagram/production/rendered/IG-DAILY-LATEST.mp4',
+    'tests/test_ch3_readiness_gate.py',
+    'tests/test_v1_delete_audit.py',
     'toonbaazi/characters.json',
     'toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json',
     'toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json',
@@ -473,6 +505,11 @@ SCOPED_PATHS = frozenset({
     'toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md',
     'toonbaazi/production/receipt-contract.json',
     'toonbaazi/production/rights-clearance-contract.json',
+    # Named here because they were removed from the read-only test-support
+    # catalog (a catalog path may never appear in BOOTSTRAP_ALLOWED_CHANGES,
+    # and these are the control-pinned files this batch must correct).
+    'scripts/ch3_readiness_gate.py',
+    'scripts/v1_delete_audit.py',
 })
 # Names are used only for tree metadata and absence/alias checks, not for blob
 # reads. Unknown historical aliases cannot be ruled out by this list.

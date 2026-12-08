@@ -95,6 +95,19 @@ class V1DeleteAuditTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "non_json_config_constant"):
                     audit.check_config(root)
 
+    def test_config_sync_verdict_never_implies_readiness_or_authorization(self):
+        """`ok` means the two checked-in contracts agree -- nothing more.
+
+        Added with the 2026-12-08 fix that gave check_config() a standard `ok`
+        key. The protections that matter here stay exactly as they were: this
+        gate must never claim live readiness and must never authorize a delete.
+        """
+        result = audit.check_config()
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["live_readiness_verified"])
+        self.assertFalse(result["mutation_authorized"])
+        self.assertEqual(result["mode"], "METADATA_REVIEW_ONLY")
+
     def test_canonical_active_and_protected_lookalikes_never_pass(self):
         keep = [self.candidate(self.master["id"], "renamed.tmp"),
                 self.candidate("fixture_active", "safe-looking.tmp"),

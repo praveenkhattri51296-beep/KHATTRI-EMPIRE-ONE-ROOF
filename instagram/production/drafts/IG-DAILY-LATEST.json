@@ -1,0 +1,123 @@
+{
+  "slot_id": "IG-DAILY-LATEST",
+  "topic_id": "ig-ai-workflow-12",
+  "edition_index": 12,
+  "studio_brand": "VELOCE DESK",
+  "title": "From Zero Followers to Compounding Reach With Daily Systems",
+  "visual_theme": "amber_horizon",
+  "hook": "Algorithms reward consistency plus watch time — systems deliver both on autopilot.",
+  "generated_by": "instagram_content_pipeline_v2_daily",
+  "generated_at": "2026-12-08T21:08:11+00:00",
+  "draft_placeholder": false,
+  "caption": "Why consistent, progressively upgraded short-form systems win over random viral chases.\n\nDisclosed AI visual storydesk by Veloce Desk.\n\nSave & follow for daily drops.\n\n#VeloceDesk #GrowthSystems #ContentEngine #AIWorkflow #DisclosedAI",
+  "caption_seo": {
+    "schema": "CAPTION_SEO_PACKAGE_V1",
+    "channel_id": "Instagram",
+    "profile_id": "VELOCE_DESK_INSTAGRAM_SEO_V1",
+    "platform": "Instagram Reels",
+    "locale": "en-IN",
+    "seo_title": "From Zero Followers to Compounding Reach With Daily Systems",
+    "hook": "Algorithms reward consistency plus watch time — systems deliver both on autopilot.",
+    "caption": "Why consistent, progressively upgraded short-form systems win over random viral chases.\n\nDisclosed AI visual storydesk by Veloce Desk.\n\nSave & follow for daily drops.\n\n#VeloceDesk #GrowthSystems #ContentEngine #AIWorkflow #DisclosedAI",
+    "primary_keyword": "Veloce Desk",
+    "search_terms": [
+      "Veloce Desk",
+      "Systems",
+      "Zero",
+      "watch",
+      "Veloce",
+      "Desk",
+      "Followers",
+      "Compounding",
+      "Reach",
+      "Algorithms",
+      "reward",
+      "consistency",
+      "plus",
+      "time",
+      "deliver",
+      "autopilot",
+      "Motivation",
+      "fades",
+      "week",
+      "Automated",
+      "creative",
+      "compound",
+      "single",
+      "day",
+      "edition"
+    ],
+    "hashtags": [
+      "#VeloceDesk",
+      "#GrowthSystems",
+      "#ContentEngine",
+      "#AIWorkflow",
+      "#DisclosedAI"
+    ],
+    "cta": "Make the reel worth revisiting and say exactly that: save this for later.",
+    "source_channel": null,
+    "source_sha256": "f98a270c2f69056e3d50d2987155b240a7030f2948adf80f166e8c4df3b60b25",
+    "source_based_terms_only": true,
+    "viral_outcome_guaranteed": false,
+    "external_trend_data_used": false,
+    "analytics_used": false,
+    "external_network_calls": 0,
+    "publish_authorized": false,
+    "review_required": true,
+    "truncation": {
+      "title": false,
+      "hook": false,
+      "caption": false
+    },
+    "truth": "Packaging suggestions only; no virality, factual accuracy, rights clearance, or publish readiness is implied."
+  },
+  "shots": [
+    {
+      "shot_id": 1,
+      "beat": "hook",
+      "on_screen": "SYSTEMS BEAT MOTIVATION",
+      "caption": "Consistency compounds when production runs on schedule, not mood.",
+      "narration": "Motivation fades in a week. Automated creative systems compound every single day.",
+      "image_prompt": "Warm amber horizon beam illuminating sleek dark obsidian staircase rising upward, 9:16"
+    },
+    {
+      "shot_id": 2,
+      "beat": "reveal",
+      "on_screen": "PROGRESSIVE EDITION POLISH",
+      "caption": "Every episode rotates layout presets and tightens visual rhythm.",
+      "narration": "Each new edition rotates fresh camera lighting and tighter pacing so your feed never feels stale.",
+      "image_prompt": "Glowing amber architectural frames stepping upward in clean dark gallery, 9:16"
+    },
+    {
+      "shot_id": 3,
+      "beat": "proof",
+      "on_screen": "ZERO DUPLICATE GUARANTEE",
+      "caption": "Cryptographic content hashes block accidental double-posts forever.",
+      "narration": "Cryptographic hashes track every uploaded file so zero duplicates ever slip through.",
+      "image_prompt": "Minimalist amber cryptographic seal hovering above dark glass Reel frame, 9:16"
+    },
+    {
+      "shot_id": 4,
+      "beat": "payoff",
+      "on_screen": "COMPOUNDING DISCOVERY",
+      "caption": "Every 4-hour cycle adds another clean asset to the discovery graph.",
+      "narration": "Every scheduled cycle adds another polished asset working for your brand around the clock.",
+      "image_prompt": "Warm amber constellation of glowing vertical video nodes in dark space, 9:16"
+    },
+    {
+      "shot_id": 5,
+      "beat": "cta",
+      "on_screen": "SAVE & FOLLOW VELOCE DESK",
+      "caption": "Follow Veloce Desk to watch this autonomous studio scale live.",
+      "narration": "Save this Reel and follow Veloce Desk to watch this autonomous studio scale live.",
+      "image_prompt": "Sleek amber spotlight illuminating minimalist dark luxury desk, 9:16"
+    }
+  ],
+  "size": [
+    1080,
+    1920
+  ],
+  "reel_goal": "saves",
+  "cta_directive": "Make the reel worth revisiting and say exactly that: save this for later.",
+  "disclosed_as_ai": true
+}

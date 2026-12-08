@@ -33,6 +33,15 @@ instagram/production/rendered/*
 facebook/production/rendered/*
 ch3/production/voiceover/*
 
+# ...except the exact renders their committed manifests declare. A manifest
+# whose video_path is gitignored is a claim no fresh clone can ever verify: on
+# 2026-12-08 ch3/ and instagram/ both reported 100/100 against files that did
+# not exist. The readiness gates now resolve video_path on disk, so the video a
+# committed manifest points at must actually ship with it. These files are
+# ~28 KB each (6 s, 1080x1920, h264) and are regenerable, but they are listed
+# explicitly rather than by wildcard so nothing else slips in.
+!instagram/production/rendered/IG-DAILY-LATEST.mp4
+
 # Local encrypted owner vault and transient secret intake; never commit or artifact.
 .secure/
 *_secret_input.*

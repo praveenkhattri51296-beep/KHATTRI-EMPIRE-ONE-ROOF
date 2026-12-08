@@ -1,12 +1,12 @@
 {
   "schema": "INSTAGRAM_FIRST_POST_MANIFEST_V1",
-  "post_id": "IG-DRAFT-001",
+  "post_id": "IG-DAILY-LATEST",
   "produced_by": "instagram_asset_render_engine_v1",
   "qc_state": "pass",
   "qc_failures": [],
-  "video_path": "instagram/production/rendered/IG-DRAFT-001.mp4",
+  "video_path": "instagram/production/rendered/IG-DAILY-LATEST.mp4",
   "duration_seconds": 6.0,
   "disclosed_as_ai": true,
-  "caption": "Inside Khattri Visual Desk \u2014 an original AI-animated visual story crafted independently by our studio using disclosed AI tools. Fresh drops daily.",
-  "source_draft": "instagram/production/drafts/IG-DRAFT-001.json"
+  "caption": "Why consistent, progressively upgraded short-form systems win over random viral chases.\n\nDisclosed AI visual storydesk by Veloce Desk.\n\nSave & follow for daily drops.\n\n#VeloceDesk #GrowthSystems #ContentEngine #AIWorkflow #DisclosedAI",
+  "source_draft": "instagram/production/drafts/IG-DAILY-LATEST.json"
 }

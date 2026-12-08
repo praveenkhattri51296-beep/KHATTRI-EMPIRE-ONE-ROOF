@@ -109,14 +109,22 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                 "instagram_content_pipeline.py", "instagram_posting_automation.py", "instagram_quality_gate.py",
             ):
                 (root / "scripts" / sname).write_text((ROOT / "scripts" / sname).read_text(encoding="utf-8"), encoding="utf-8")
-            (root / "ch3" / "production" / "first-asset-manifest.json").write_text(
-                (ROOT / "ch3" / "production" / "first-asset-manifest.json").read_text(encoding="utf-8"),
-                encoding="utf-8",
-            )
-            (root / "instagram" / "production" / "first-post-manifest.json").write_text(
-                (ROOT / "instagram" / "production" / "first-post-manifest.json").read_text(encoding="utf-8"),
-                encoding="utf-8",
-            )
+            # The readiness gates now refuse to score a manifest whose declared
+            # render is absent (2026-12-08), so these fixtures materialize the
+            # file each manifest points at. Otherwise readiness -- not the
+            # strict media QC this test is about -- would be the first refusal
+            # and the assertions below would never be reached.
+            for manifest_rel in (
+                "ch3/production/first-asset-manifest.json",
+                "instagram/production/first-post-manifest.json",
+            ):
+                manifest_doc = json.loads((ROOT / manifest_rel).read_text(encoding="utf-8"))
+                declared = root / manifest_doc["video_path"]
+                declared.parent.mkdir(parents=True, exist_ok=True)
+                declared.write_bytes(b"rendered-fixture-bytes")
+                (root / manifest_rel).write_text(
+                    json.dumps(manifest_doc), encoding="utf-8"
+                )
 
             items = [{"source_name": "NASA", "title": "Signal Z", "url": "https://nasa.gov/z", "summary": "Test summary."}]
             res = ch3_live_feed.run_live(root=root, items=items, advance_rotation=False)

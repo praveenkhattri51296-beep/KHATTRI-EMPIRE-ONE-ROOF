@@ -220,5 +220,39 @@ class SyntheticShallowCheckoutTests(unittest.TestCase):
             self.assertNotIn((new_blob, 'blob'), final)
 
 
+class TransportProbeVerdictTests(unittest.TestCase):
+    """The scheduler must always get a verdict, never a silent blank.
+
+    Before this, `python3 scripts/git_transport_preflight.py` printed nothing
+    and exited 0, so any caller that checked for `ok` recorded a defect and any
+    caller that only checked the exit code recorded a pass. Both were wrong.
+    """
+
+    def test_unobservable_capabilities_report_a_blocking_verdict(self):
+        with patch.object(transport, 'github_capabilities',
+                          side_effect=transport.TransportError('Git capability metadata unavailable')):
+            report = transport.probe('owner/repo', 'token')
+        self.assertFalse(report['ok'])
+        self.assertEqual(report['state'], 'CAPABILITIES_NOT_OBSERVABLE')
+        self.assertFalse(report['checkout_authorized'])
+
+    def test_proven_capabilities_still_never_authorize_a_checkout(self):
+        caps = transport.TransportCapabilities()
+        with patch.object(transport, 'github_capabilities', return_value=caps):
+            report = transport.probe('owner/repo', 'token')
+        self.assertTrue(report['ok'])
+        self.assertEqual(report['state'], 'V2_SHALLOW_FILTER_PROVEN')
+        # The pre-existing boundary: advertised filtering is not checkout
+        # authorization, and this probe must not weaken it.
+        self.assertFalse(report['checkout_authorized'])
+
+    def test_cli_without_a_token_fails_closed_not_silently(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('GITHUB_TOKEN', None)
+            os.environ.pop('GH_TOKEN', None)
+            code = transport.main([])
+        self.assertEqual(code, 1)
+
+
 if __name__ == '__main__':
     unittest.main()

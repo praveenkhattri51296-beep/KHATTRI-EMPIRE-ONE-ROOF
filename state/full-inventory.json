@@ -18,6 +18,23 @@
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
       "executed_by": [
+        "empire-auto-ops.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "agent_authority_gate.py",
+      "purpose": "Fail if any agent has been given a right the empire forbids it.",
+      "scheduled_by": [
+        "empire-auto-ops.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_agent_authority_gate.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
         "control-plane.yml"
       ],
       "executed_indirectly": false,
@@ -3980,8 +3997,8 @@
   "totals": {
     "built_idle": 69,
     "designed": 6,
-    "live": 161,
-    "modules": 236,
+    "live": 162,
+    "modules": 237,
     "workflows": 31
   },
   "workflows": {

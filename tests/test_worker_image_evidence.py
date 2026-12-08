@@ -7,8 +7,15 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCKERFILE = ROOT / "deployment" / "ch1_ch2_worker" / "Dockerfile"
-IGNORE = ROOT / "deployment" / "ch1_ch2_worker" / "Dockerfile.dockerignore"
+IMAGES = (
+    (ROOT / "deployment" / "ch1_ch2_worker" / "Dockerfile",
+     ROOT / "deployment" / "ch1_ch2_worker" / "Dockerfile.dockerignore"),
+    # The live Render service builds this one, per render.yaml.
+    (ROOT / "deployment" / "ch1_ch2_worker" / "Dockerfile.one-roof",
+     ROOT / "deployment" / "ch1_ch2_worker" / "Dockerfile.one-roof.dockerignore"),
+)
+DOCKERFILE = IMAGES[0][0]
+IGNORE = IMAGES[0][1]
 
 ALLOWED = {"state/env-presence-attestation.json", "state/one-roof-keepalive.json"}
 
@@ -32,11 +39,25 @@ class ImageCopyTests(unittest.TestCase):
                     with self.subTest(token=token, suffix=suffix):
                         self.assertNotIn(suffix, token)
 
-    def test_both_files_are_whitelisted_in_the_dockerignore(self):
-        ignores = IGNORE.read_text(encoding="utf-8")
-        for rel in ALLOWED:
-            with self.subTest(rel=rel):
-                self.assertIn(f"!{rel}", ignores)
+    def test_both_files_are_whitelisted_in_every_dockerignore(self):
+        for _docker, ignore in IMAGES:
+            text = ignore.read_text(encoding="utf-8")
+            for rel in ALLOWED:
+                with self.subTest(ignore=ignore.name, rel=rel):
+                    self.assertIn(f"!{rel}", text)
+
+    def test_the_live_image_copies_the_same_two_files(self):
+        """render.yaml builds Dockerfile.one-roof for the live service."""
+        live = (ROOT / "deployment" / "ch1_ch2_worker" / "Dockerfile.one-roof"
+                ).read_text(encoding="utf-8")
+        copied = {tok for line in live.splitlines() if line.startswith("COPY")
+                  for tok in line.split() if tok.startswith("state/")}
+        self.assertEqual(copied, ALLOWED)
+
+    def test_render_yaml_points_at_the_one_roof_image(self):
+        blueprint = (ROOT / "render.yaml").read_text(encoding="utf-8")
+        self.assertIn("Dockerfile.one-roof", blueprint)
+        self.assertIn("autoDeploy: true", blueprint)
 
     def test_the_worker_still_copies_itself(self):
         self.assertTrue(any("deployment/ch1_ch2_worker/worker.py" in line

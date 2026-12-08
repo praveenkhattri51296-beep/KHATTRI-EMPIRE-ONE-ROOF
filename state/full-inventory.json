@@ -1623,6 +1623,23 @@
     },
     {
       "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "empire-ai-brain-proof.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_ai_brain_proof.py",
+      "purpose": "Ask the AI chain one real question and record who actually answered.",
+      "scheduled_by": [
+        "empire-ai-brain-proof.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_ai_brain_proof.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
       "executed_by": [],
       "executed_indirectly": false,
       "imported_by": [],
@@ -2107,7 +2124,8 @@
       "executed_indirectly": true,
       "imported_by": [
         "brain_chain_proof.py",
-        "ch1_script_writer.py"
+        "ch1_script_writer.py",
+        "empire_ai_brain_proof.py"
       ],
       "module": "free_llm_adapter.py",
       "purpose": "Free LLM adapters \u2014 the door, not the receipt.",
@@ -2178,6 +2196,7 @@
         "ch2-daily-produce.yml",
         "ch3-daily-produce.yml",
         "empire-24x7-watchdog.yml",
+        "empire-ai-brain-proof.yml",
         "empire-auto-update.yml",
         "empire-env-attest.yml",
         "empire-token-lifecycle.yml",
@@ -2197,6 +2216,7 @@
         "ch2-daily-produce.yml",
         "ch3-daily-produce.yml",
         "empire-24x7-watchdog.yml",
+        "empire-ai-brain-proof.yml",
         "empire-auto-update.yml",
         "empire-env-attest.yml",
         "empire-token-lifecycle.yml",
@@ -3956,9 +3976,9 @@
   "totals": {
     "built_idle": 68,
     "designed": 7,
-    "live": 160,
-    "modules": 235,
-    "workflows": 30
+    "live": 161,
+    "modules": 236,
+    "workflows": 31
   },
   "workflows": {
     "brain-chain-proof.yml": {
@@ -4023,6 +4043,11 @@
     },
     "empire-24x7-watchdog.yml": {
       "cron": "*/15 * * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "empire-ai-brain-proof.yml": {
+      "cron": "30 */6 * * *",
       "has_dispatch": true,
       "scheduled": true
     },

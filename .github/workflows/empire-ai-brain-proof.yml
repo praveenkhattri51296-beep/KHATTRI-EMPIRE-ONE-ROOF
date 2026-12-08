@@ -1,0 +1,50 @@
+name: Empire — AI brain proof (no new secret)
+
+# Proves the AI chain works using only GITHUB_TOKEN + GitHub Models, which the
+# free tier already includes. Writes what actually answered to tracked state.
+# A provider that answers is recorded with its model and latency; a provider
+# that is absent or fails is recorded as such, never as working.
+
+on:
+  schedule:
+    - cron: "30 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/free_llm_adapter.py"
+
+permissions:
+  contents: write
+  models: read
+
+concurrency:
+  group: empire-ai-brain-proof
+  cancel-in-progress: false
+
+jobs:
+  prove:
+    name: Ask the AI chain a real question
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+      - name: Ask the chain
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python3 -B scripts/empire_ai_brain_proof.py --write state/ai-brain-proof.json
+      - name: Persist the proof
+        run: |
+          set -euo pipefail
+          python3 -B scripts/git_persist_state.py \
+            --branch main \
+            --message "AI brain proof [skip ci]" \
+            --files state/ai-brain-proof.json

@@ -1624,6 +1624,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_empire_10x_quality_audit.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -1690,6 +1691,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_empire_auto_advance_engine.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -1844,6 +1846,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_empire_full_sync_audit.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -2936,6 +2939,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_pillar_approval_nonce_store.py",
         "test_pillar_owner_approval.py"
       ]
     },
@@ -3217,6 +3221,7 @@
       ],
       "status": "LIVE",
       "tests": [
+        "test_empire_auto_advance_engine.py",
         "test_resume_brief_and_heartbeat.py"
       ]
     },
@@ -3478,6 +3483,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_sovereign_empire_vault_audit.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -3491,6 +3497,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_sovereign_treasury_ledger.py",
         "test_treasury_and_self_improver.py"
       ]
     },
@@ -3990,7 +3997,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_resume_brief_and_heartbeat.py"
+        "test_resume_brief_and_heartbeat.py",
+        "test_workflow_heartbeat.py"
       ]
     },
     {

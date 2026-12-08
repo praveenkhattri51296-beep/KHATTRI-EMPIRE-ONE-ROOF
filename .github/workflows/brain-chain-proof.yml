@@ -68,16 +68,44 @@ jobs:
               s.write(f"\n**{d['available']}/{d['total']} available** · paid: **{d['paid_service_used']}**\n")
           PY
 
-      - name: Publish the verdict (one state file, nothing else)
+      - name: Print the verdict summary
         if: always()
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import json, os
+          root = os.environ.get("RUNNER_TEMP", "/tmp")
+          qwen = {}
+          chain = {}
+          for key, name in (("qwen", "qwen.json"), ("chain", "proof.json")):
+              try:
+                  doc = json.load(open(os.path.join(root, name)))
+              except Exception:
+                  doc = {}
+              if key == "qwen":
+                  qwen = doc
+              else:
+                  chain = doc
+          states = " ".join(f"{r['id']}={r['state']}" for r in chain.get("rows", []))
+          print(f"::warning title=BRAIN PROOF::qwen={qwen.get('verdict')} gb={qwen.get('total_gb')} "
+                f"available={chain.get('available')}/{chain.get('total')} | {states}")
+          PY
+
+      - name: Publish the verdict on main (one state file, nothing else)
+        # Branch protection refuses a bot commit on a PR branch, and a failing
+        # commit step must never hide the proof above. On main the commit is
+        # allowed and keeps the verdict for the next chat session.
+        if: always() && github.ref == 'refs/heads/main'
+        continue-on-error: true
         run: |
           set -euo pipefail
           mkdir -p state
           python3 -B - <<'PY'
-          import json, os
-          out = {"schema": "BRAIN_CHAIN_PROOF_V1", "generated_at_utc": __import__("datetime").datetime.now(
-              __import__("datetime").timezone.utc).isoformat(timespec="seconds")}
+          import datetime, json, os
           root = os.environ.get("RUNNER_TEMP", "/tmp")
+          out = {"schema": "BRAIN_CHAIN_PROOF_V1",
+                 "generated_at_utc": datetime.datetime.now(datetime.timezone.utc)
+                                     .isoformat(timespec="seconds")}
           for key, name in (("qwen", "qwen.json"), ("chain", "proof.json")):
               try:
                   out[key] = json.load(open(os.path.join(root, name)))
@@ -85,14 +113,16 @@ jobs:
                   out[key] = {"error": type(exc).__name__}
           with open("state/brain-chain-proof.json", "w", encoding="utf-8") as fh:
               json.dump(out, fh, indent=2, sort_keys=True)
-              fh.write("\n")
+              fh.write("\\n")
           print("WROTE state/brain-chain-proof.json")
           PY
           git config user.name "khattri-brain-bot"
           git config user.email "brain-bot@users.noreply.github.com"
           git add state/brain-chain-proof.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -q -m "Brain chain proof: \$(python3 -c "import json;d=json.load(open('state/brain-chain-proof.json'));print(d.get('qwen',{}).get('verdict'), d.get('chain',{}).get('available'))")"
+          git commit -q -m "Brain chain proof (auto)"
           for i in 1 2 3; do
-            git pull --rebase -q origin "\${GITHUB_REF_NAME}" && git push -q origin "HEAD:\${GITHUB_REF_NAME}" && break || sleep 5
+            git fetch -q origin main && git rebase -q origin/main || true
+            if git push -q origin HEAD:main; then echo pushed; break; fi
+            sleep 8
           done

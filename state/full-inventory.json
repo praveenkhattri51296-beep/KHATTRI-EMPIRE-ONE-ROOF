@@ -1067,7 +1067,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_ch2_prevoice_board.py"
+        "test_ch2_prevoice_board.py",
+        "test_ch2_prevoice_board_gate.py"
       ]
     },
     {
@@ -2274,9 +2275,9 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
+        "test_heartbeat_watchdog.py",
         "test_heartbeat_watchdog_v1140.py",
-        "test_kit_v1123_loop.py",
-        "test_v1_release_evidence.py"
+        "test_kit_v1123_loop.py"
       ]
     },
     {
@@ -2736,8 +2737,10 @@
       "module": "overall_ceiling.py",
       "purpose": "What is the highest overall score reachable WITHOUT owner action?",
       "scheduled_by": [],
-      "status": "DESIGNED",
-      "tests": []
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_overall_ceiling.py"
+      ]
     },
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
@@ -2747,8 +2750,10 @@
       "module": "overall_empire_score.py",
       "purpose": "ONE overall number for the empire, with every cell of the grid visible.",
       "scheduled_by": [],
-      "status": "DESIGNED",
-      "tests": []
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_overall_empire_score.py"
+      ]
     },
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
@@ -3995,8 +4000,8 @@
   "schema": "FULL_INVENTORY_V1",
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
-    "built_idle": 69,
-    "designed": 6,
+    "built_idle": 71,
+    "designed": 4,
     "live": 162,
     "modules": 237,
     "workflows": 31

@@ -2,7 +2,7 @@
 
 Generated from the repository by `scripts/full_inventory.py`. Read-only: no publishing, no network, no secrets.
 
-**237 modules** · **162 LIVE** · **69 BUILT-IDLE** · **6 DESIGNED** · **31 workflows**
+**237 modules** · **162 LIVE** · **71 BUILT-IDLE** · **4 DESIGNED** · **31 workflows**
 
 | Status | Meaning |
 |---|---|
@@ -173,7 +173,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 3 | `vertical_text_video.py` | Render a local, silent, text-only 9:16 preview from supplied scene copy. | **BUILT-IDLE** | unit-tested in `test_vertical_text_video.py`, nothing executes it |
 | 4 | `video_performance_self_improver.py` | Video Performance Self-Improvement Grader & Underperformer Unlist-Staging Gate. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
 
-## Backend · safety, owner control, gates, evidence — 104 modules (64 live / 37 idle / 3 designed)
+## Backend · safety, owner control, gates, evidence — 104 modules (64 live / 39 idle / 1 designed)
 
 | # | Module | What it does | Status | Proof |
 |---|---|---|---|---|
@@ -217,7 +217,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 38 | `full_inventory.py` | Full inventory: every module, every workflow, and an honest status per row. | **LIVE** | workflow runs it: `one-roof-live-snapshot.yml` |
 | 39 | `git_persist_state.py` | Conflict-safe cross-run state persistence with JSON union merging. | **LIVE** | workflow runs it: `ch1-daily-produce.yml`, `ch1-produce-diag.yml` |
 | 40 | `git_transport_preflight.py` | Bounded protocol-v2 capability preflight; never fetch Git objects. | **BUILT-IDLE** | unit-tested in `test_git_transport_preflight.py`, nothing executes it |
-| 41 | `heartbeat_watchdog.py` | Legacy read-only heartbeat observation; not V1 KeepAlive authority. | **BUILT-IDLE** | unit-tested in `test_heartbeat_watchdog_v1140.py`, nothing executes it |
+| 41 | `heartbeat_watchdog.py` | Legacy read-only heartbeat observation; not V1 KeepAlive authority. | **BUILT-IDLE** | unit-tested in `test_heartbeat_watchdog.py`, nothing executes it |
 | 42 | `hf_storage_adapter.py` | Hugging Face Hub storage adapter — the free lifetime storage hop. | **BUILT-IDLE** | unit-tested in `test_hf_storage_adapter.py`, nothing executes it |
 | 43 | `hygiene_gate.py` | Fail-closed repository retention gate. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 44 | `laptop_bridge_contract_gate.py` | Fail closed on laptop-bridge backdoor, secret, persistence, and deletion drift. | **BUILT-IDLE** | unit-tested in `test_guardian_fixture_runner.py`, nothing executes it |
@@ -228,8 +228,8 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 49 | `master_control_panel_gate.py` | Read-only integrity gate for the KHATTRI SUPREME V1 One Roof panel. | **BUILT-IDLE** | unit-tested in `test_master_control_panel_gate.py`, nothing executes it |
 | 50 | `nonarchive_verification.py` | Bounded, verification-only support for selected historical non-archive builders. | **BUILT-IDLE** | unit-tested in `test_nonarchive_verification.py`, nothing executes it |
 | 51 | `originality_review_gate.py` | Validate independent exact-candidate originality evidence without self-review. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 52 | `overall_ceiling.py` | What is the highest overall score reachable WITHOUT owner action? | **DESIGNED** | no workflow, no test |
-| 53 | `overall_empire_score.py` | ONE overall number for the empire, with every cell of the grid visible. | **DESIGNED** | no workflow, no test |
+| 52 | `overall_ceiling.py` | What is the highest overall score reachable WITHOUT owner action? | **BUILT-IDLE** | unit-tested in `test_overall_ceiling.py`, nothing executes it |
+| 53 | `overall_empire_score.py` | ONE overall number for the empire, with every cell of the grid visible. | **BUILT-IDLE** | unit-tested in `test_overall_empire_score.py`, nothing executes it |
 | 54 | `owner_control_center.py` | Read-only owner-facing view of existing gates; never performs external actions. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 55 | `owner_doctor.py` | Read-only watchdog and auto-doctor for the owner control plane. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 56 | `owner_intervention_gate.py` | Enforce the no-manual-routine-work, approval-only owner boundary. | **BUILT-IDLE** | unit-tested in `test_owner_intervention_gate.py`, nothing executes it |

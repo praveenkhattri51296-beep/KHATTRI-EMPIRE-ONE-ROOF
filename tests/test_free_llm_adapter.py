@@ -225,3 +225,51 @@ class PostJsonDiagnosticsTests(unittest.TestCase):
 def io_bytes(value: bytes):
     import io
     return io.BytesIO(value)
+
+
+class ModelCandidateTests(unittest.TestCase):
+    """When a router rejects one model, the next one must be tried, not given up."""
+
+    def _provider(self):
+        return {"id": "huggingface", "model": "",
+                "model_candidates": ("a/model-1", "b/model-2"),
+                "url": "https://router.huggingface.co/v1/chat/completions"}
+
+    def test_second_candidate_answers_after_the_first_is_rejected(self):
+        from unittest import mock
+        from scripts import free_llm_adapter as f
+
+        seen = []
+
+        def fake_post(url, payload, headers):
+            seen.append(payload["model"])
+            if payload["model"] == "a/model-1":
+                raise OSError("http_400: model_not_supported")
+            return {"choices": [{"message": {"content": "GREEN"}}]}
+
+        with mock.patch.object(f, "_post_json", side_effect=fake_post):
+            text = f._call_openai_style(self._provider(), "k", "hi", "sys")
+        self.assertEqual(text, "GREEN")
+        self.assertEqual(seen, ["a/model-1", "b/model-2"])
+
+    def test_all_candidates_failing_names_every_attempt(self):
+        from unittest import mock
+        from scripts import free_llm_adapter as f
+
+        with mock.patch.object(f, "_post_json", side_effect=OSError("http_400: nope")):
+            with self.assertRaises(ValueError) as ctx:
+                f._call_openai_style(self._provider(), "k", "hi", "sys")
+        message = str(ctx.exception)
+        self.assertIn("a/model-1", message)
+        self.assertIn("b/model-2", message)
+
+    def test_the_model_that_answered_is_remembered(self):
+        import os
+        from unittest import mock
+        from scripts import free_llm_adapter as f
+
+        provider = self._provider()
+        with mock.patch.object(f, "_post_json",
+                               return_value={"choices": [{"message": {"content": "ok"}}]}):
+            f._call_openai_style(provider, "k", "hi", "sys")
+        self.assertEqual(provider["model"], "a/model-1")

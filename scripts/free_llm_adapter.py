@@ -75,7 +75,15 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "id": "huggingface",
         "label": "Hugging Face Inference Providers (free tier)",
         "env": ("HF_TOKEN", "HUGGINGFACE_TOKEN"),
-        "model": os.environ.get("FREE_LLM_HF_MODEL", "Qwen/Qwen2.5-7B-Instruct"),
+        "model": os.environ.get("FREE_LLM_HF_MODEL", ""),
+        "model_candidates": (
+            "meta-llama/Llama-3.1-8B-Instruct",
+            "Qwen/Qwen2.5-7B-Instruct",
+            "mistralai/Mistral-7B-Instruct-v0.3",
+            "HuggingFaceTB/SmolLM3-3B",
+            "google/gemma-2-2b-it",
+            "microsoft/Phi-3.5-mini-instruct",
+        ),
         "url": "https://router.huggingface.co/v1/chat/completions",
         "credit_url": "https://huggingface.co/settings/tokens",
     },
@@ -171,13 +179,32 @@ def _call_openai_style(provider: dict[str, Any], key: str, prompt: str, system: 
     # GITHUB_TOKEN must never travel to a third-party host.
     if provider["id"] == "github_models" and not provider["url"].startswith("https://models.github.ai/"):
         raise ValueError("refusing_offhost_github_token")
-    payload = {
-        "model": provider["model"],
-        "temperature": 0.7,
-        "max_tokens": MAX_TOKENS,
-        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-    }
-    return _extract_openai(_post_json(provider["url"], payload, {"Authorization": "Bearer " + key}))
+    models = ([provider["model"]] if provider.get("model")
+              else list(provider.get("model_candidates") or ()))
+    last: str = "no_model_configured"
+    attempts: list[str] = []
+    for name in models:
+        payload = {
+            "model": name,
+            "temperature": 0.7,
+            "max_tokens": MAX_TOKENS,
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": prompt}],
+        }
+        try:
+            text = _extract_openai(
+                _post_json(provider["url"], payload, {"Authorization": "Bearer " + key}))
+        except (OSError, ValueError) as exc:
+            attempts.append(f"{name}: {exc}")
+            last = attempts[-1]
+            continue
+        if text.strip():
+            # Remember the model that actually answered so the next call is one hop.
+            os.environ["FREE_LLM_HF_MODEL" if provider["id"] == "huggingface"
+                      else "FREE_LLM_MODEL"] = name
+            provider["model"] = name
+            return text
+    raise ValueError("no_candidate_model_answered: " + " | ".join(attempts)[:400])
 
 
 def _call_qwen_local(provider: dict[str, Any], key: str, prompt: str, system: str) -> str:

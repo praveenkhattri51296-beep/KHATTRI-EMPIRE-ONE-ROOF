@@ -1,13 +1,32 @@
 {
   "schema": "EMPIRE_AI_BRAIN_PROOF_V1",
-  "observed_at_utc": "2026-12-08T12:30:34.028921+00:00",
+  "observed_at_utc": "2026-12-08T12:36:17.258274+00:00",
   "question": "Reply with exactly one word: GREEN",
-  "latency_seconds": 0.37,
+  "latency_seconds": 0.24,
   "result": {
     "answered": false,
     "answer": "",
     "provider": null,
-    "attempts": null
+    "trail": [
+      {
+        "id": "gemini",
+        "state": "WIRED_NO_KEY"
+      },
+      {
+        "id": "groq",
+        "state": "WIRED_NO_KEY"
+      },
+      {
+        "id": "github_models",
+        "state": "FAILED",
+        "reason": "JSONDecodeError"
+      },
+      {
+        "id": "qwen_local",
+        "state": "WIRED_NO_KEY"
+      }
+    ],
+    "reason": "no_provider_answered"
   },
   "providers": [
     {

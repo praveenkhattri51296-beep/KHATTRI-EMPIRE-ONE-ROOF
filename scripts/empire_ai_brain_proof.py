@@ -43,7 +43,8 @@ def main() -> int:
         result = {"answered": bool(text.strip()),
                   "answer": text.strip()[:200],
                   "provider": (outcome or {}).get("provider"),
-                  "attempts": (outcome or {}).get("attempts")}
+                  "trail": (outcome or {}).get("trail"),
+                  "reason": (outcome or {}).get("reason")}
     except Exception as exc:  # noqa: BLE001 - the failure is the finding
         result = {"answered": False, "error": type(exc).__name__,
                   "detail": str(exc)[:300]}

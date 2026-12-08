@@ -726,11 +726,24 @@ def _validate_pr_identity(pr: object, identity: Identity, extra_fields: frozense
             if (type(repo_ref) is not dict or set(repo_ref) != {'nameWithOwner'}
                     or repo_ref['nameWithOwner'] != REPOSITORY):
                 raise ScopeError('PR identity changed')
-        for ref_key, oid in (('baseRef', identity.base), ('headRef', identity.head)):
-            ref = pr[ref_key]
-            if (type(ref) is not dict or set(ref) != {'target'}
-                    or type(ref['target']) is not dict or set(ref['target']) != {'__typename', 'oid'}
-                    or ref['target']['__typename'] != 'Commit' or ref['target']['oid'] != oid):
+        # `baseRef` is the LIVE base-branch tip; it moves whenever any merge or
+        # scheduled state commit lands while this run is in flight. Demanding that it
+        # equal the frozen PR base made every run fail closed, which is why this lane
+        # had been merged behind --admin. The frozen pin is `baseRefOid` above (exact,
+        # set when the PR opened) plus content-addressed equality of every control
+        # blob at that commit; the live tip is only required to be a well-formed
+        # commit OID, never a specific one.
+        ref = pr['baseRef']
+        if (type(ref) is not dict or set(ref) != {'target'}
+                or type(ref['target']) is not dict or set(ref['target']) != {'__typename', 'oid'}
+                or ref['target']['__typename'] != 'Commit'
+                or type(ref['target']['oid']) is not str or SHA.fullmatch(ref['target']['oid']) is None):
+            raise ScopeError('branch ref changed')
+        for ref_key, oid in (('headRef', identity.head),):
+            head_ref = pr[ref_key]
+            if (type(head_ref) is not dict or set(head_ref) != {'target'}
+                    or type(head_ref['target']) is not dict or set(head_ref['target']) != {'__typename', 'oid'}
+                    or head_ref['target']['__typename'] != 'Commit' or head_ref['target']['oid'] != oid):
                 raise ScopeError('branch ref changed')
         return pr
     except (KeyError, TypeError, AttributeError):

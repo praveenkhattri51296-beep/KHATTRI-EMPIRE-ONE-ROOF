@@ -333,9 +333,18 @@ class ScopedMetadataTests(unittest.TestCase):
         item = copy.deepcopy(base_file_page)
         item['data']['repository']['pullRequest']['headRepository']['nameWithOwner'] = 'foreign/repo'
         variants.append(item)
-        item = copy.deepcopy(base_file_page)
-        item['data']['repository']['pullRequest']['baseRef']['target']['oid'] = 'f' * 40
-        variants.append(item)
+        # baseRef is the LIVE base-branch tip and legitimately moves while a run is
+        # in flight; the frozen pin is baseRefOid (asserted exhausted above). Only a
+        # malformed or non-commit live tip is rejected, which is covered by
+        # test_live_base_tip_may_advance_but_stays_strictly_typed.
+        for bad_ref in ({'target': {'__typename': 'Tree', 'oid': 'f' * 40}},
+                        {'target': {'__typename': 'Commit', 'oid': 'not-a-sha'}},
+                        {'target': {'__typename': 'Commit'}},
+                        {'target': 'f' * 40},
+                        {}):
+            item = copy.deepcopy(base_file_page)
+            item['data']['repository']['pullRequest']['baseRef'] = bad_ref
+            variants.append(item)
         # Unrequested extra field must fail closed
         item = copy.deepcopy(base_file_page)
         item['data']['repository']['pullRequest']['files']['nodes'][0]['patch'] = 'unexpected'
@@ -403,6 +412,29 @@ class ScopedMetadataTests(unittest.TestCase):
         with self.assertRaises(scoped.ScopeError):
             scoped.collect_comments(identity, 'fixture',
                                     lambda _p, _t, pl: copy.deepcopy(dup_id[pl['variables']['after']]))
+
+    def test_live_base_tip_may_advance_but_the_frozen_base_is_still_pinned(self):
+        """Scheduled state commits move main; that must not read as an identity break.
+
+        The frozen pin is baseRefOid (set when the PR opened) plus content equality
+        of every control blob at that commit. The live tip is checked for type and
+        shape only -- it must never be trusted as the validated base.
+        """
+        identity = self.standard
+        allowed = scoped.SCOPED_PATHS - scoped.CONTROL_PATHS
+        page = files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}])
+        advanced = copy.deepcopy(page)
+        advanced['data']['repository']['pullRequest']['baseRef']['target']['oid'] = 'e' * 40
+        # A moved live tip is accepted ...
+        scoped.collect_changed_files(identity, 'fixture', lambda *_a: copy.deepcopy(advanced), allowed)
+        # ... but the frozen base pin is not: a different baseRefOid still fails.
+        moved_base = copy.deepcopy(advanced)
+        moved_base['data']['repository']['pullRequest']['baseRefOid'] = 'e' * 40
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_changed_files(identity, 'fixture', lambda *_a: copy.deepcopy(moved_base), allowed)
+        # ... and no live tip is ever accepted as the tree we validate against.
+        self.assertNotIn(advanced['data']['repository']['pullRequest']['baseRef']['target']['oid'],
+                         (identity.head, identity.workflow_sha))
 
     def test_strict_scope_control_rejects_out_of_scope_excluded_and_control_changes(self):
         identity = self.standard

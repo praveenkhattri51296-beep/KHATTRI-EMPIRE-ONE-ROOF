@@ -46,14 +46,14 @@ CONTROL_PATHS = frozenset({
 # left fail-closed identity checks naming a repository that no longer exists, so the
 # scoped lane could never go green. Only this exact pull_request identity may update
 # scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 469
+BOOTSTRAP_PR = 471
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = '034f9ab632cf4ee6443a230960264ce50378a5d3'
+BOOTSTRAP_BASE = 'a3fd0952a16dbc325d459a46921f32588afb87dc'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '8958094878b748cc3f9ef87cdf3dc3bff1dd782a'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', 'e406cd6d3f5fa335859ab05bf7ffe990bbe9e24f'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '7174ab9f5c1c9febd30c6dc14e3be8fefe4109cc'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '00e6c0937d211c9e5cc1f8062c91c6c480412732'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -913,8 +913,20 @@ def collect_comments(identity: Identity, token: str, fetch,
         raise ScopeError('owner authorization does not match')
     if ancestry is not None and any(item not in set(ancestry) for item in listed):
         raise ScopeError('owner authorization does not match')
-    if doc['head_sha'] != identity.head and doc['head_sha'] not in listed:
+    # The owner authorizes this head plus a bounded set of later commits on the same
+    # branch (a hash they cannot know yet must not invalidate their decision). The
+    # validated head must be one of those exact OIDs, and every listed OID must be on
+    # the PR's own validated history, so another branch's commit never qualifies.
+    # Rule, in one place:
+    #  * the owner's own commit must be listed;
+    #  * the head being validated must equal it, or be listed too;
+    #  * a later head only counts when every listed OID is an ancestor of it, which the
+    #    caller proves from the paginated history of this very branch.
+    if not listed or doc['head_sha'] not in listed:
         raise ScopeError('owner authorization does not match')
+    if doc['head_sha'] != identity.head:
+        if ancestry is None or doc['head_sha'] not in set(ancestry):
+            raise ScopeError('owner authorization does not match')
     return tuple(sorted(digests))
 
 

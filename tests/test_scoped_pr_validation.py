@@ -471,6 +471,13 @@ class ScopedMetadataTests(unittest.TestCase):
                 'nodes': [comment(dict(doc, head_sha=earlier, head_ancestors=[earlier]))]})}}}
         scoped.collect_comments(later_identity, 'fixture', lambda *_a: copy.deepcopy(moved),
                                 (later, earlier))
+        # The same authorization, but with no ancestry proof supplied, must not carry.
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_comments(later_identity, 'fixture', lambda *_a: copy.deepcopy(moved), None)
+        # Nor when the owner's commit is not on this branch's history at all.
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_comments(later_identity, 'fixture', lambda *_a: copy.deepcopy(moved),
+                                    (later,))
         # ... but an authorization for an unrelated commit grants nothing.
         unrelated = {'data': {'repository': {'pullRequest': dict(
             pr_base_fields(later_identity), comments={

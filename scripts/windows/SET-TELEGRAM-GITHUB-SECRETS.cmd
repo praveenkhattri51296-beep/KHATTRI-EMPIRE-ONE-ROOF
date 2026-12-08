@@ -22,7 +22,7 @@ rem on this machine. It reads them from you right now, in this window only,
 rem and sends them straight to GitHub's own encrypted secret store -- not
 rem even GitHub's own UI can show a secret's value back to you afterwards.
 
-set "REPO=praveenkhattri51296-beep/youtube-uploader"
+set "REPO=praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF"
 
 where gh >nul 2>nul
 if errorlevel 1 (

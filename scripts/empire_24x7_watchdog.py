@@ -48,7 +48,7 @@ from scripts import (  # noqa: E402
 )
 
 DEFAULT_RENDER_URL = "https://youtube-uploader-qbs4.onrender.com/one-roof"
-DEFAULT_REPO = "praveenkhattri51296-beep/youtube-uploader"
+DEFAULT_REPO = "praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF"
 WATCHED_WORKFLOWS = (
     "ch1-daily-produce.yml",
     "ch1-publish-approved.yml",

@@ -45,7 +45,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-DEFAULT_REPO = "praveenkhattri51296-beep/youtube-uploader"
+DEFAULT_REPO = "praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF"
 
 # CH1 needs two narrow, non-delete scopes:
 #   youtube.upload    -> videos.insert (publishing)

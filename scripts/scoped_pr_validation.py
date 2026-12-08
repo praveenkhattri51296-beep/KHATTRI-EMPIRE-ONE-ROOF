@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 OWNER = 'praveenkhattri51296-beep'
-REPO_NAME = 'youtube-uploader'
+REPO_NAME = 'KHATTRI-EMPIRE-ONE-ROOF'
 REPOSITORY = OWNER + '/' + REPO_NAME
 MARKER = 'OWNER_SCOPED_PR_VALIDATION_V1'
 WORKFLOW = '.github/workflows/control-plane.yml'

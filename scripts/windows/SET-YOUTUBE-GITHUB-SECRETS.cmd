@@ -32,7 +32,7 @@ rem to Google's own token endpoint and then to GitHub's own encrypted
 rem secret store -- not even GitHub's own UI can show a secret's value back
 rem to you afterwards.
 
-set "REPO=praveenkhattri51296-beep/youtube-uploader"
+set "REPO=praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF"
 
 where python >nul 2>nul
 if errorlevel 1 (

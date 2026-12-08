@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-REPOSITORY = "praveenkhattri51296-beep/youtube-uploader"
+REPOSITORY = "praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF"
 PR_NUMBER = 184
 BRANCH = "arena/b9a0cf4e-youtube-uploader"
 WORKFLOW = "Creator Control Plane"

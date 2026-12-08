@@ -41,7 +41,7 @@ def live_pr(head):
     output = command(['gh', 'pr', 'view', '--json', 'url,state,isDraft,headRefOid,statusCheckRollup'])
     try:
         value = json.loads(output) if output is not None else None
-        if not isinstance(value, dict) or not re.fullmatch(r'https://github\.com/praveenkhattri51296-beep/youtube-uploader/pull/[0-9]+', value.get('url', '')):
+        if not isinstance(value, dict) or not re.fullmatch(r'https://github\.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/pull/[0-9]+', value.get('url', '')):
             raise ValueError('invalid PR')
         checks = value.get('statusCheckRollup')
         if not isinstance(checks, list) or not checks or any(not isinstance(item, dict) for item in checks):
@@ -68,12 +68,12 @@ def live_main(head):
     unavailable = {'state': 'UNAVAILABLE', 'head': head, 'url': None, 'source': 'MAIN_PUSH_AUDIT'}
     if not isinstance(head, str) or not re.fullmatch(r'[0-9a-f]{40}', head):
         return unavailable
-    ref_args = ['gh', 'api', 'repos/praveenkhattri51296-beep/youtube-uploader/git/ref/heads/main']
+    ref_args = ['gh', 'api', 'repos/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/git/ref/heads/main']
     try:
         ref = json.loads(command(ref_args) or 'null')
         if not isinstance(ref, dict) or not isinstance(ref.get('object'), dict) or ref['object'].get('sha') != head:
             return {**unavailable, 'state': 'MAIN_HEAD_MISMATCH'}
-        args = ['gh', 'api', '-X', 'GET', 'repos/praveenkhattri51296-beep/youtube-uploader/actions/workflows/control-plane.yml/runs',
+        args = ['gh', 'api', '-X', 'GET', 'repos/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/actions/workflows/control-plane.yml/runs',
                 '-f', 'head_sha=' + head, '-f', 'event=push', '-f', 'branch=main', '-f', 'per_page=1']
         result = json.loads(command(args) or 'null')
         runs = result.get('workflow_runs') if isinstance(result, dict) else None
@@ -85,9 +85,9 @@ def live_main(head):
         if (not isinstance(run, dict) or type(run.get('id')) is not int or run['id'] <= 0
                 or run.get('head_sha') != head or run.get('head_branch') != 'main' or run.get('event') != 'push'
                 or run.get('path') != '.github/workflows/control-plane.yml'
-                or not isinstance(run.get('repository'), dict) or run['repository'].get('full_name') != 'praveenkhattri51296-beep/youtube-uploader'
-                or not isinstance(run.get('head_repository'), dict) or run['head_repository'].get('full_name') != 'praveenkhattri51296-beep/youtube-uploader'
-                or run.get('html_url') != 'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/' + str(run['id'])):
+                or not isinstance(run.get('repository'), dict) or run['repository'].get('full_name') != 'praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF'
+                or not isinstance(run.get('head_repository'), dict) or run['head_repository'].get('full_name') != 'praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF'
+                or run.get('html_url') != 'https://github.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/actions/runs/' + str(run['id'])):
             return unavailable
         base = {**unavailable, 'url': run['html_url'], 'run_id': run['id']}
         if run.get('status') != 'completed':
@@ -95,7 +95,7 @@ def live_main(head):
         if run.get('conclusion') != 'success':
             return {**base, 'state': 'BLOCKED_MAIN_AUDIT'}
         detail = json.loads(command(['gh', 'run', 'view', str(run['id']), '--repo',
-                                     'praveenkhattri51296-beep/youtube-uploader', '--json',
+                                     'praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF', '--json',
                                      'databaseId,headSha,status,conclusion,event,url,jobs']) or 'null')
         if (not isinstance(detail, dict) or detail.get('databaseId') != run['id'] or detail.get('headSha') != head
                 or detail.get('event') != 'push' or detail.get('status') != 'completed'
@@ -165,7 +165,7 @@ def build(live=False, live_main_checkpoint=False):
                                  or (checkpoint_audit.get('state') == 'SUCCESS'
                                      and (type(checkpoint_audit.get('run_id')) is not int
                                           or checkpoint_audit['run_id'] <= 0
-                                          or checkpoint_audit.get('url') != 'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/' + str(checkpoint_audit['run_id'])))):
+                                          or checkpoint_audit.get('url') != 'https://github.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF/actions/runs/' + str(checkpoint_audit['run_id'])))):
         checkpoint_audit = {'state': 'UNAVAILABLE', 'head': recorded, 'source': 'MAIN_PUSH_AUDIT'}
     observed_ci = main_audit if branch == 'main' else observed_pr
     ci_current = bool(observed_ci and observed_ci.get('state') == 'SUCCESS' and observed_ci.get('head') == head and status == '')

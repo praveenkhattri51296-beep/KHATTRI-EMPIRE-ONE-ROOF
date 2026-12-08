@@ -2,7 +2,8 @@ name: Brain Chain Proof (4 free brains, no card)
 
 # Runs on a public-repo free runner (unlimited minutes) and answers one question
 # per brain: is it actually usable right now? Missing keys stay WIRED_NO_KEY.
-# Read-only, no artifacts, no commits, no secrets printed.
+# Commits exactly one file: state/brain-chain-proof.json, so the verdict survives
+# chat sessions and the owner brief can read it. No artifacts, no secrets printed.
 
 on:
   workflow_dispatch:
@@ -10,7 +11,7 @@ on:
     - cron: "43 5 * * *"
 
 permissions:
-  contents: read
+  contents: write   # only to persist state/brain-chain-proof.json (no other writes)
 
 concurrency:
   group: brain-chain-proof
@@ -66,3 +67,32 @@ jobs:
                   s.write(f"| {i} | `{r['id']}` | **{r['state']}** | {r['detail']} |\n")
               s.write(f"\n**{d['available']}/{d['total']} available** · paid: **{d['paid_service_used']}**\n")
           PY
+
+      - name: Publish the verdict (one state file, nothing else)
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p state
+          python3 -B - <<'PY'
+          import json, os
+          out = {"schema": "BRAIN_CHAIN_PROOF_V1", "generated_at_utc": __import__("datetime").datetime.now(
+              __import__("datetime").timezone.utc).isoformat(timespec="seconds")}
+          root = os.environ.get("RUNNER_TEMP", "/tmp")
+          for key, name in (("qwen", "qwen.json"), ("chain", "proof.json")):
+              try:
+                  out[key] = json.load(open(os.path.join(root, name)))
+              except Exception as exc:
+                  out[key] = {"error": type(exc).__name__}
+          with open("state/brain-chain-proof.json", "w", encoding="utf-8") as fh:
+              json.dump(out, fh, indent=2, sort_keys=True)
+              fh.write("\n")
+          print("WROTE state/brain-chain-proof.json")
+          PY
+          git config user.name "khattri-brain-bot"
+          git config user.email "brain-bot@users.noreply.github.com"
+          git add state/brain-chain-proof.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "Brain chain proof: \$(python3 -c "import json;d=json.load(open('state/brain-chain-proof.json'));print(d.get('qwen',{}).get('verdict'), d.get('chain',{}).get('available'))")"
+          for i in 1 2 3; do
+            git pull --rebase -q origin "\${GITHUB_REF_NAME}" && git push -q origin "HEAD:\${GITHUB_REF_NAME}" && break || sleep 5
+          done

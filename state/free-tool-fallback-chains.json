@@ -1,7 +1,9 @@
 {
   "chains": [
     {
-      "backup": [],
+      "backup": [
+        "github_models"
+      ],
       "chain": "brain_script_writer",
       "hops": [
         {
@@ -30,7 +32,7 @@
           "id": "github_models",
           "label": "GitHub Models",
           "note": "token is host-pinned; refused off models.github.ai",
-          "state": "WIRED_NO_KEY"
+          "state": "AVAILABLE"
         },
         {
           "adapter": "scripts/qwen_local_brain.py",
@@ -42,9 +44,9 @@
       ],
       "live": "local_topic_bank",
       "purpose": "turn a topic into narration text",
-      "status": "WIRED_SINGLE",
+      "status": "PROVEN",
       "test_kind": "adapter-and-env resolution (offline, no provider call)",
-      "tested": false
+      "tested": true
     },
     {
       "backup": [
@@ -157,12 +159,12 @@
       "tested": true
     }
   ],
-  "chains_failover_tested": 3,
+  "chains_failover_tested": 4,
   "chains_total": 4,
   "chains_with_live_hop": 4,
-  "generated_at_utc": "2026-12-08T16:48:44+00:00",
+  "generated_at_utc": "2026-12-08T16:53:52+00:00",
   "paid_service_used": false,
-  "percent": 75.0,
+  "percent": 100.0,
   "publish_authorized": false,
   "readonly": true,
   "schema": "FREE_TOOL_FALLBACK_CHAINS_V1",

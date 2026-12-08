@@ -110,6 +110,8 @@
 !config/unattended-safety-contract.json
 !config/unattested-control-binding-proposals.json
 !config/viral-caption-seo-policy.json
+!state/env-presence-attestation.json
+!state/one-roof-keepalive.json
 !deployment/ch1_ch2_worker/Dockerfile
 !deployment/ch1_ch2_worker/Dockerfile.dockerignore
 !deployment/ch1_ch2_worker/Dockerfile.one-roof

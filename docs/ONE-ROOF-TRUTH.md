@@ -263,3 +263,119 @@ Downstream gates consume this one function, so a non-100 blocks the whole chain 
 
 Steps 1-6 are machine-checkable and already written.
 Steps 7-8 are **owner-only by design** and no code path may flip them.
+
+## THE TOP-LEVEL STATE (from `scripts/supreme_v1_system_audit.py`)
+
+The single authoritative machine audit says:
+
+```
+ok: true
+state: TARGET_NOT_OPERATIONAL
+readiness_achieved: false
+```
+
+`ok: true` means **the audit itself ran cleanly**. It does **not** mean the empire is ready. `readiness_achieved` is the honest one, and it is `false`.
+
+### Pillar states, verbatim
+
+| Pillar | State | Repo scope |
+|---|---|---|
+| CH1 | `OWNER_REPORTED_LIVE_NOT_REVERIFIED_HERE` | `OWNER_PROTECTED_NO_WRITE` |
+| CH2 | `BLOCKED_OPERATIONAL_PER_READ_ONLY_GATE` | `SEPARATE_CHANNEL_KIT` |
+| FACEBOOK | `BLOCKED_OPERATIONAL_PER_READ_ONLY_GATE` | `SEPARATE_CHANNEL_KIT` |
+| CH3 | `BLOCKED_OPERATIONAL` | `SEPARATE_CHANNEL_KIT` |
+| INSTAGRAM | `RESERVED_PENDING_OWNER_CONCEPT` | canon conflict |
+| TRADING | `LOCKED_CANON` | sealed |
+
+### Canon conflicts — two pillars are blocked by canon, not by bugs
+
+- **INSTAGRAM** — `RESERVED_PENDING_OWNER_CONCEPT`: *"The requested active pillar conflicts with the current repository canon; this audit does not supersede it."* So Instagram cannot progress until the **owner** supplies the concept. No agent can invent it.
+- **TRADING** — `LOCKED_CANON`: *"Agent access and financial action remain denied."* This is permanent. It is not a todo.
+
+### Cloud state, verbatim
+
+| Component | State |
+|---|---|
+| overall | `CLOUD_ROLES_DEFINED_NOT_OPERATIONALLY_CONNECTED` |
+| GitHub Actions | `BEST_EFFORT_SCHEDULED_CHECK_DESIGN_NOT_A_PERSISTENT_PROCESS` |
+| Google Drive | `VERIFIED_RELEASE_AND_RECEIPT_ROLE_DEFINED_INTEGRATION_NOT_VERIFIED` |
+| Dropbox | `OPTIONAL_HASH_MATCHED_MIRROR_ROLE_DEFINED_INTEGRATION_NOT_CONFIGURED` |
+| `live_24_7_runtime_attested` | **false** |
+
+Translation: GitHub Actions is a **scheduler**, not a server. There is no process that stays alive between runs. That is the structural reason 24/7 is 50% and not 100%.
+
+### Channel preparation
+
+- state: `PREPARED_FOR_PLATFORM_SETUP`
+- activation: **`NOT_LIVE`**
+- prepared but not live: CH2, Facebook, CH3, Instagram
+- `account_creation_blocks_local_build: false` — so the build was not waiting on platform accounts
+
+### Agents, counted by the audit itself
+
+| | |
+|---|---|
+| runtime agent names configured | **12** |
+| creative agent names configured | **22** |
+| total configured names | **34** |
+| target | 36 |
+| `counts_are_live_workers` | **false** |
+
+**The 34 are names in a JSON allowlist, not processes.** Every "200 agents" or "400 agents" figure is wrong. The repo's own audit refuses to call them live workers.
+
+### Security
+
+- 26 security layers: **target 26, inventory 26** (count matches)
+- state: `LOCAL_SECURITY_PRIMITIVES_TESTED_SETUP_REQUIRED`
+- `trust_roots_provisioned: false`
+- `managed_vaults_provisioned: false`
+- `platform_credentials_provisioned`: false
+
+So the 26 layers are **written and tested locally**, but the trust roots and vaults are **not provisioned in the cloud**.
+
+### Master control panel
+
+- state: `CONTRACTS_VALID_NOT_DEPLOYED`
+- units: CH1, CH2, FACEBOOK, INSTAGRAM, CH3, TRADING
+- `vault_state: REFERENCE_NAMES_ONLY_MANAGED_VAULTS_NOT_PROVISIONED`
+
+### Repository state counts (how the audit classifies every component)
+
+| Classification | Count |
+|---|---|
+| `PARTIAL_REPO_ONLY` | 9 |
+| `POLICY_ONLY` | 4 |
+| `NOT_DEPLOYED` | 2 |
+| `NOT_DEPLOYED_NON_CH1` | 2 |
+| `LOCKED_BY_CANON` | 1 |
+| `DESIGN_NOT_DEPLOYED` | 1 |
+| `MISSING_CH3_ROLE` | 1 |
+| `NOT_PROVISIONED` | 1 |
+| `PARTIAL_LOCAL_ONLY` | 1 |
+| `PARTIAL_NON_CH1_TESTED_NOT_PROVISIONED` | 1 |
+| `PARTIAL_NON_CH1_TESTED_NOT_INTEGRATED` | 1 |
+| `LOCAL_SINGLE_HOST_REPLAY_TESTED_NOT_PRODUCTION` | 1 |
+| `PARTIAL_NOT_PRODUCTION_VERIFIED` | 1 |
+
+**Exactly one component is classified as tested-but-not-production. Everything else is partial, policy-only, not deployed, or not provisioned.**
+
+### The audit's own truth line
+
+> "This read-only audit inventories repository contracts. It does not alter CH1, unlock a canon rule, provision secrets, publish, trade, or prove a live 24/7 host."
+
+Plus, verified this run: `publishing_performed: false`, `trading_executed: false`, `external_network_calls: 0`, `owner_credentials_read: false`, `ch1_channel_files_read: false`.
+
+## SO: THE HONEST OVERALL ANSWER
+
+| Question | Answer |
+|---|---|
+| Is the empire built? | **Yes — 1,155 files, every contract written** |
+| Is it operational? | **No — `readiness_achieved: false`** |
+| Is it live? | **No — 0/6 lanes, `activation_state: NOT_LIVE`** |
+| Is it 24/7? | **No — Actions is a scheduler, not a server; `live_24_7_runtime_attested: false`** |
+| Has it published? | **No — 0 videos** |
+| Has it earned? | **Unmeasured — every monetization field `null`** |
+| Are agents running? | **No — 34 names, `counts_are_live_workers: false`** |
+| Is security provisioned? | **No — 26 layers written, trust roots not provisioned** |
+| Highest premium score ever | **30/100 (CH2, measured today with a real render)** |
+| What changed today | ffmpeg + TTS installed, **first video ever rendered**, 3 real blockers found and fixed |

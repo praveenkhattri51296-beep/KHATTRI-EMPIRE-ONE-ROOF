@@ -1,0 +1,133 @@
+name: Khattri Empire — auto-fix, auto-merge, auto-deploy
+
+# The 24/7 keeper. Every 30 minutes it:
+#   1. repairs what is safely repairable (bytecode, corrupt tracked JSON)
+#   2. merges every green scoped PR from an arena/auto/fix branch
+#   3. pokes the deploy target and records the result
+# It never touches the publish flag, workflows, or credentials.
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report what would happen without merging or deploying
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+
+concurrency:
+  group: empire-auto-ops
+  cancel-in-progress: false
+
+jobs:
+  auto_ops:
+    name: Repair, merge, deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.11"
+
+      - name: Auto-fix what is safe to fix
+        run: python3 -B scripts/empire_auto_fix.py | tee /tmp/autofix.json
+
+      - name: Persist any repair on main
+        if: ${{ github.ref_name == 'main' }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "nothing to persist"
+            exit 0
+          fi
+          git config user.name "khattri-empire-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Auto-fix: bytecode and invalid tracked JSON cleaned [skip ci]"
+          git push origin main
+
+      - name: Auto-merge every green scoped pull request
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          set -euo pipefail
+          merged=0
+          for number in $(gh pr list --state open --json number,headRefName \
+              --jq '.[] | select(.headRefName | test("^(arena|auto|fix)/")) | .number'); do
+            echo "--- PR #$number"
+            if python3 -B scripts/empire_auto_merge.py "$number"; then
+              merged=$((merged+1))
+            else
+              echo "PR #$number deliberately left open"
+            fi
+          done
+          echo "merged=$merged" | tee /tmp/merged.txt
+
+      - name: Deploy — verify the live container answers
+        if: ${{ inputs.dry_run != true }}
+        env:
+          ONE_ROOF_URL: https://youtube-uploader-qbs4.onrender.com/one-roof
+        run: |
+          set -euo pipefail
+          python3 - > /tmp/deploy.json <<'PY'
+          import json, os, ssl, urllib.error, urllib.request
+          url = os.environ["ONE_ROOF_URL"]
+          result = {"url": url, "ok": False, "status": None, "reason": None}
+          try:
+              req = urllib.request.Request(url, headers={"User-Agent": "khattri-empire"})
+              with urllib.request.urlopen(req, timeout=25) as resp:
+                  result.update(ok=True, status=resp.status)
+          except urllib.error.HTTPError as exc:
+              result.update(ok=False, status=exc.code, reason="http_error")
+          except (urllib.error.URLError, ssl.SSLError, OSError) as exc:
+              result.update(ok=False, reason=type(exc).__name__)
+          print(json.dumps(result, indent=2))
+          raise SystemExit(0 if result["ok"] else 1)
+          PY
+          cat /tmp/deploy.json
+
+      - name: Notify the owner when the deploy is down
+        if: failure()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/empire_event_notifier.py \
+            --lane "AUTO OPS" \
+            --event "Deploy unreachable" \
+            --summary "Run ${{ github.run_id }}: auto-ops could not reach the One Roof container." \
+            --status ERROR || true
+
+      - name: Publish the run summary
+        if: always()
+        run: |
+          {
+            echo "## Auto-ops"
+            echo ""
+            echo '```json'
+            cat /tmp/autofix.json 2>/dev/null || echo '{}'
+            echo '```'
+            if [ -f /tmp/deploy.json ]; then
+              echo ""
+              echo "### Deploy"
+              echo '```json'
+              cat /tmp/deploy.json
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

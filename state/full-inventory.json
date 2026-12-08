@@ -1649,6 +1649,40 @@
     {
       "category": "Empire-wide orchestration + One Roof",
       "executed_by": [
+        "empire-auto-ops.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_auto_fix.py",
+      "purpose": "Auto-fix the failures that are safe to fix without a human.",
+      "scheduled_by": [
+        "empire-auto-ops.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_auto_fix.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
+        "empire-auto-ops.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "empire_auto_merge.py",
+      "purpose": "Auto-merge a green, scoped, owner-branch pull request.",
+      "scheduled_by": [
+        "empire-auto-ops.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_empire_auto_merge.py"
+      ]
+    },
+    {
+      "category": "Empire-wide orchestration + One Roof",
+      "executed_by": [
         "empire-auto-update.yml"
       ],
       "executed_indirectly": false,
@@ -1687,6 +1721,7 @@
       "executed_by": [
         "ch1-daily-produce.yml",
         "ch3-daily-produce.yml",
+        "empire-auto-ops.yml",
         "empire-auto-update.yml",
         "facebook-daily-produce.yml",
         "instagram-daily-produce.yml"
@@ -1703,6 +1738,7 @@
       "scheduled_by": [
         "ch1-daily-produce.yml",
         "ch3-daily-produce.yml",
+        "empire-auto-ops.yml",
         "empire-auto-update.yml",
         "facebook-daily-produce.yml",
         "instagram-daily-produce.yml"
@@ -2592,6 +2628,17 @@
         "test_originality_review_gate.py",
         "test_production_gate.py"
       ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "overall_ceiling.py",
+      "purpose": "What is the highest overall score reachable WITHOUT owner action?",
+      "scheduled_by": [],
+      "status": "DESIGNED",
+      "tests": []
     },
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
@@ -3849,10 +3896,10 @@
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
     "built_idle": 68,
-    "designed": 6,
-    "live": 155,
-    "modules": 229,
-    "workflows": 26
+    "designed": 7,
+    "live": 157,
+    "modules": 232,
+    "workflows": 27
   },
   "workflows": {
     "brain-chain-proof.yml": {
@@ -3917,6 +3964,11 @@
     },
     "empire-24x7-watchdog.yml": {
       "cron": "*/15 * * * *",
+      "has_dispatch": true,
+      "scheduled": true
+    },
+    "empire-auto-ops.yml": {
+      "cron": "*/30 * * * *",
       "has_dispatch": true,
       "scheduled": true
     },

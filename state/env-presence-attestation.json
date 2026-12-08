@@ -1,0 +1,40 @@
+{
+  "schema": "EMPIRE_ENV_PRESENCE_V1",
+  "observed_at_utc": "2026-12-08T12:09:46.550181+00:00",
+  "present": {
+    "TELEGRAM_BOT_TOKEN": true,
+    "TELEGRAM_CHAT_ID": true,
+    "YT_CREDENTIALS": true,
+    "YT_TOKENS_MAIN": true,
+    "CH1_CHANNEL_ID": false,
+    "DROPBOX_TOKEN": false,
+    "GOOGLE_DRIVE_SA_JSON": false,
+    "GOOGLE_DRIVE_FOLDER_ID": false,
+    "HF_TOKEN": true,
+    "KAGGLE_KEY": false,
+    "GEMINI_API_KEY": false,
+    "GROQ_API_KEY": false,
+    "CH2_YOUTUBE_TOKEN": false,
+    "CH3_YOUTUBE_TOKEN": false,
+    "RENDER_API_KEY": false
+  },
+  "present_count": 5,
+  "total": 15,
+  "percent": 33.3,
+  "missing_required": [
+    "CH1_CHANNEL_ID",
+    "CH2_YOUTUBE_TOKEN",
+    "CH3_YOUTUBE_TOKEN",
+    "DROPBOX_TOKEN",
+    "GEMINI_API_KEY",
+    "GROQ_API_KEY",
+    "KAGGLE_KEY"
+  ],
+  "missing_optional": [
+    "GOOGLE_DRIVE_FOLDER_ID",
+    "GOOGLE_DRIVE_SA_JSON",
+    "RENDER_API_KEY"
+  ],
+  "values_recorded": false,
+  "truth": "Presence only. A present secret is not a working secret: it has not been exercised here. Absent means the runner could not see it, which is also what happens on a fork or a PR."
+}

@@ -215,7 +215,11 @@ def generate(prompt: str, system: str = "", *, max_hops: int | None = None) -> d
             trail.append({"id": provider["id"], "state": "FAILED", "reason": f"http_{exc.code}"})
             continue
         except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
-            trail.append({"id": provider["id"], "state": "FAILED", "reason": type(exc).__name__})
+            # Keep what the provider actually said. A bare exception class name
+            # hides the one fact that makes a failure actionable.
+            detail = str(exc).strip() or type(exc).__name__
+            trail.append({"id": provider["id"], "state": "FAILED",
+                          "reason": detail[:300], "error": type(exc).__name__})
             continue
         if not text:
             trail.append({"id": provider["id"], "state": "FAILED", "reason": "empty_text"})

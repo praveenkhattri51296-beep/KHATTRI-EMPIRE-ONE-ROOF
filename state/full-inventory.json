@@ -520,7 +520,9 @@
       "purpose": "3-Hour CTR Auto-Rescue Doctor for CH1 (YouTube) \u2014 Stage 1 prep, report-only.",
       "scheduled_by": [],
       "status": "LIVE",
-      "tests": []
+      "tests": [
+        "test_ch1_ctr_doctor.py"
+      ]
     },
     {
       "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
@@ -669,7 +671,9 @@
       "purpose": "3-Word Idea -> 10x Pillar Package generator \u2014 Stage 1 prep, report-only.",
       "scheduled_by": [],
       "status": "LIVE",
-      "tests": []
+      "tests": [
+        "test_ch1_pillar_package.py"
+      ]
     },
     {
       "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
@@ -3882,7 +3886,8 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_secret_vault.py"
+        "test_secret_vault.py",
+        "test_vault_control.py"
       ]
     },
     {

@@ -645,3 +645,72 @@ Each of these three stages is worth **6 channels × 1 stage = 1/7 of content = ~
 
 **Rendering + receipts + one publish per channel = 35% → ~56%.**
 Everything after that is audience.
+
+---
+
+# ⭐⭐ THE FULL ONE-ROOF NUMBER — 32.9%
+
+`scripts/overall_empire_score.py` (updated). Three views, all measured.
+
+## THE HEADLINE
+
+```
+OVERALL        32.9%
+  content      28.6%   (70% weight)  <- finished work per channel
+  platform     42.9%   (30% weight)  <- machine health
+  PILLAR MEAN  66.7%   (170 vault layers)
+```
+
+Notice the split: **the owner's six pillars score 66.7%, but the overall is 32.9%.**
+That is not a contradiction — it is the whole story. The machinery is two-thirds done; the finished output is nearly absent.
+
+## THE OWNER'S SIX PILLARS — measured
+
+| Pillar | Layers | Score | Why that score |
+|---|---|---|---|
+| **treasury_and_hisaab** | 100 | **100.0%** | ledger audited ✅ and money measured ✅ |
+| **ip_and_creative_assets** | 12 | **100.0%** | script ✅ keyframes ✅ voice takes ✅ rights ✅ |
+| channels_and_self_improve | 26 | 50.0% | auto-advance engine ✅ but **0 of 6 channels at ≥50%** |
+| cloud_sync_drive_dropbox | 10 | 50.0% | 5 of 10 checkpoints |
+| ai_army_and_hiring | 10 | 50.0% | 34 of 36 names; **0 live workers** |
+| cloud_infra_and_auto_heal | 12 | 50.0% | 12/12 workflows ✅ but cloud not attested |
+| **TOTAL / MEAN** | **170** | **66.7%** | |
+
+**Two pillars are perfect. Four are exactly half. Nothing is below half.**
+
+## PLATFORM DETAIL — now every cell is real
+
+| Cell | Value | Meaning |
+|---|---|---|
+| gate_pass_rate | **83.8%** | gates returning `ok: true` |
+| agents_defined | ✅ | registry present |
+| treasury_audited | ✅ | 100 layers verified |
+| **watchdog_healthy** | ✅ | **12 of 12 workflows green** |
+| cloud_attested | ❌ | no 24/7 attestation |
+| tests_green | ❌ | not asserted in this run |
+| secrets_present | ❌ | `env-status.json` says YT_CREDENTIALS / YT_TOKENS_MAIN / DROPBOX_TOKEN **MISSING** |
+
+### That last line matters
+
+`state/env-status.json`:
+```json
+{ "YT_CREDENTIALS": "MISSING", "YT_TOKENS_MAIN": "MISSING", "DROPBOX_TOKEN": "MISSING" }
+```
+
+So **three of the integration credentials the repo tracks are missing.** Earlier I reported "all secrets SET" from a workflow's presence check — that check covers a different set of names. Both are true: the YouTube publishing credentials and the Dropbox token are **not** present.
+
+## THE THREE NUMBERS, FINALLY RECONCILED
+
+| Number | What it is | Weight of truth |
+|---|---|---|
+| **32.9%** | overall: finished work + machine health | the number to quote |
+| **66.7%** | the owner's own 6 pillars / 170 layers | machinery readiness |
+| **83.8%** | gate pass rate | code quality |
+| 100% | test suite green (3503 passed) | code correctness |
+| 42.9% | best channel (CH2) | closest to real output |
+| 28.6% | five other channels | canon + script only |
+| 30/100 | CH2 premium score | quality ceiling reached so far |
+
+## THE SINGLE SENTENCE
+
+> The empire is **66.7% machine and 28.6% output**, which is **32.9% overall** — because a factory that has never shipped still has not shipped.

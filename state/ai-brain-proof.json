@@ -1,8 +1,8 @@
 {
   "schema": "EMPIRE_AI_BRAIN_PROOF_V1",
-  "observed_at_utc": "2026-12-08T12:49:09.381242+00:00",
+  "observed_at_utc": "2026-12-08T13:04:02.573949+00:00",
   "question": "Reply with exactly one word: GREEN",
-  "latency_seconds": 0.22,
+  "latency_seconds": 0.21,
   "result": {
     "answered": false,
     "answer": "",
@@ -21,6 +21,12 @@
         "state": "FAILED",
         "reason": "non_json_body:'OK\\r\\n'",
         "error": "ValueError"
+      },
+      {
+        "id": "huggingface",
+        "state": "FAILED",
+        "reason": "http_403:{\"error\":\"This authentication method does not have sufficient permissions to call Inference Providers on behalf of user khattrisupreme\"}",
+        "error": "OSError"
       },
       {
         "id": "qwen_local",
@@ -64,6 +70,18 @@
       ],
       "model": "openai/gpt-4o-mini",
       "get_key_free": "https://github.com/settings/tokens"
+    },
+    {
+      "id": "huggingface",
+      "label": "Hugging Face Inference Providers (free tier)",
+      "state": "AVAILABLE",
+      "env_present": "HF_TOKEN",
+      "env_expected": [
+        "HF_TOKEN",
+        "HUGGINGFACE_TOKEN"
+      ],
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "get_key_free": "https://huggingface.co/settings/tokens"
     },
     {
       "id": "qwen_local",

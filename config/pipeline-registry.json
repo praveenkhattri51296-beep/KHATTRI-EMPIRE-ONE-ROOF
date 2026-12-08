@@ -154,6 +154,12 @@
       "schedule": "43 5 * * *",
       "external_publish": false,
       "destructive_actions": false
+    },
+    "one-roof-audit.yml": {
+      "purpose": "read-only single-screen audit of the whole empire (lanes, CH2 review, points gaps); prints only",
+      "schedule": "37 5 * * *",
+      "external_publish": false,
+      "destructive_actions": false
     }
   },
   "retired_workflows": [

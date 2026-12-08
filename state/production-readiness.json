@@ -24,7 +24,7 @@
     "state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE",
     "total": 10
   },
-  "generated_at_utc": "2026-12-07T22:56:51+00:00",
+  "generated_at_utc": "2026-12-08T03:01:15+00:00",
   "lanes": [
     {
       "evidence": "approved=22 pending=0 rejected=0",
@@ -72,7 +72,7 @@
       "state_file": "state/instagram-topic-rotation.json"
     },
     {
-      "evidence": "token=BOT_ALIVE at 2026-12-07T08:50:59+00:00",
+      "evidence": "token=BOT_ALIVE at 2026-12-08T02:29:56+00:00",
       "label": "Telegram approval gate",
       "lane": "TELEGRAM",
       "live_state": "GATE_TOKEN_ALIVE",

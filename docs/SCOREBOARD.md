@@ -1,6 +1,6 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-07T22:56:51+00:00`
+Generated: `2026-12-08T03:01:15+00:00`
 
 ## Three numbers, three different questions
 
@@ -31,7 +31,7 @@ Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi
 | YouTube — CH3 shorts | `BLOCKED_OPERATIONAL` | — | status=CH3_TOPIC_ROTATION_V1 |
 | Facebook | `BLOCKED_OPERATIONAL` | — | status=ARMED_24X7_FAIL_CLOSED |
 | Instagram | `BLOCKED_OPERATIONAL` | — | status=INSTAGRAM_TOPIC_ROTATION_V1 |
-| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-07T08:50:59+00:00 |
+| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-08T02:29:56+00:00 |
 
 ## Build checks that are failing
 

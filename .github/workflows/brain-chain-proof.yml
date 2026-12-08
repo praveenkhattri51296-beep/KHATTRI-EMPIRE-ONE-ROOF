@@ -2,8 +2,8 @@ name: Brain Chain Proof (4 free brains, no card)
 
 # Runs on a public-repo free runner (unlimited minutes) and answers one question
 # per brain: is it actually usable right now? Missing keys stay WIRED_NO_KEY.
-# Commits exactly one file: state/brain-chain-proof.json, so the verdict survives
-# chat sessions and the owner brief can read it. No artifacts, no secrets printed.
+# Prints the verdict as one annotation + the job summary (main is protected, so no
+# bot commit). Read-only, no artifacts, no secrets printed, no card.
 
 on:
   workflow_dispatch:
@@ -11,7 +11,7 @@ on:
     - cron: "43 5 * * *"
 
 permissions:
-  contents: write   # only to persist state/brain-chain-proof.json (no other writes)
+  contents: read   # read-only: main is protected, so the verdict is printed, not committed
 
 concurrency:
   group: brain-chain-proof
@@ -91,15 +91,14 @@ jobs:
                 f"available={chain.get('available')}/{chain.get('total')} | {states}")
           PY
 
-      - name: Publish the verdict on main (one state file, nothing else)
-        # Branch protection refuses a bot commit on a PR branch, and a failing
-        # commit step must never hide the proof above. On main the commit is
-        # allowed and keeps the verdict for the next chat session.
-        if: always() && github.ref == 'refs/heads/main'
-        continue-on-error: true
+      - name: Print the publishable verdict file
+        # main is protected, so a bot push is refused by design; the fix is to
+        # make the verdict readable from the run itself instead of pretending a
+        # commit happened. The JSON is printed between markers and also added to
+        # the job summary, so the next chat session (and the owner) can read it.
+        if: always()
         run: |
           set -euo pipefail
-          mkdir -p state
           python3 -B - <<'PY'
           import datetime, json, os
           root = os.environ.get("RUNNER_TEMP", "/tmp")
@@ -111,18 +110,16 @@ jobs:
                   out[key] = json.load(open(os.path.join(root, name)))
               except Exception as exc:
                   out[key] = {"error": type(exc).__name__}
-          with open("state/brain-chain-proof.json", "w", encoding="utf-8") as fh:
-              json.dump(out, fh, indent=2, sort_keys=True)
-              fh.write("\\n")
-          print("WROTE state/brain-chain-proof.json")
+          qwen = out.get("qwen") or {}
+          chain = out.get("chain") or {}
+          verdict = (f"qwen={qwen.get('verdict')} gb={qwen.get('total_gb')} "
+                     f"available={chain.get('available')}/{chain.get('total')} paid=False")
+          print(f"::warning title=BRAIN VERDICT::{verdict}")
+          print("<<<BRAIN_VERDICT_JSON")
+          print(json.dumps(out, sort_keys=True))
+          print("BRAIN_VERDICT_JSON>>>")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+              s.write("## Brain chain verdict\n\n")
+              s.write(f"`{verdict}`\n")
+              s.write("\n```json\n" + json.dumps(out, indent=2, sort_keys=True) + "\n```\n")
           PY
-          git config user.name "khattri-brain-bot"
-          git config user.email "brain-bot@users.noreply.github.com"
-          git add state/brain-chain-proof.json
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -q -m "Brain chain proof (auto)"
-          for i in 1 2 3; do
-            git fetch -q origin main && git rebase -q origin/main || true
-            if git push -q origin HEAD:main; then echo pushed; break; fi
-            sleep 8
-          done

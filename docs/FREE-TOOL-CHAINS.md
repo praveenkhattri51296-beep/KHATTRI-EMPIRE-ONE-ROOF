@@ -1,10 +1,10 @@
 # FREE TOOL FALLBACK CHAINS — only what is really wired
 
-Generated `2026-12-08T16:30:48+00:00` · **4/4 chains have a live hop** · **4 failover-tested** · paid service used: **False**
+Generated `2026-12-08T16:34:04+00:00` · **4/4 chains have a live hop** · **3 failover-tested** · paid service used: **False**
 
 | Chain | Live now | Backup | Failover test |
 |---|---|---|---|
-| brain_script_writer | `local_topic_bank` | github_models | **PASS** |
+| brain_script_writer | `local_topic_bank` | none | **WIRED_SINGLE** |
 | gpu_render | `cached_keyframes` | cpu_10x_cinema | **PASS** |
 | voice | `kokoro_onnx` | edge_tts | **PASS** |
 | storage_backup | `github_releases` | google_drive, dropbox | **PASS** |
@@ -18,7 +18,7 @@ Generated `2026-12-08T16:30:48+00:00` · **4/4 chains have a live hop** · **4 f
 | repo topic bank + writer | **AVAILABLE** | `scripts/ch1_script_writer.py` | deterministic, zero key, always available |
 | Google AI Studio (Gemini free) | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | real urllib adapter; stdlib only, no SDK, no card |
 | Groq free tier | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | same adapter module, OpenAI-compatible endpoint |
-| GitHub Models | **AVAILABLE** | `scripts/free_llm_adapter.py` | token is host-pinned; refused off models.github.ai |
+| GitHub Models | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | token is host-pinned; refused off models.github.ai |
 | Qwen on free Kaggle/Colab T4 (own tunnel) | **WIRED_NO_KEY** | `scripts/qwen_local_brain.py` | weights verified from HF at run time; tunnel is the owner's free T4 |
 
 ### gpu_render — render keyframes and motion on free compute

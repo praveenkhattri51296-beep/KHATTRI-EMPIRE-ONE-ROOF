@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-08T02:09:02+00:00",
+  "updated_at_utc": "2026-12-08T18:37:46+00:00",
   "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -12,7 +12,7 @@
   "render_probe": {
     "ok": true,
     "skipped": false,
-    "cloud_percent": 50.0
+    "cloud_percent": 90.0
   },
   "auto_clean": {
     "ok": true,
@@ -53,18 +53,22 @@
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 3,
+    "tracked_videos": 4,
     "total_video_views": 0
   },
   "live_signal_count": 7,
   "top_live_signals": [
     {
+      "source": "NASA Breaking",
+      "title": "Webb\u2019s Near-infrared View Highlights Heavyweight Stars"
+    },
+    {
       "source": "BBC Technology",
-      "title": "'Not good' - Nvidia's top lawyer details finding out about Jensen Huang's affair with alleged spy"
+      "title": "World on borrowed time with AI safety, Microsoft warns"
     },
     {
       "source": "Hacker News",
-      "title": "21-year-old Linux kernel flaw enables firewall bypass via crafted IPv6 packets"
+      "title": "Nano Banana 3"
     },
     {
       "source": "MIT News AI & Tech",
@@ -76,15 +80,11 @@
     },
     {
       "source": "ScienceDaily AI",
-      "title": "A tiny electronic device that learns like the brain could transform AI"
+      "title": "AI reveals a hidden weakness in the deadliest form of brain cancer"
     },
     {
-      "source": "BBC Technology",
-      "title": "Seven key questions about the UK's social media ban for under-16s"
-    },
-    {
-      "source": "Hacker News",
-      "title": "Unprivileged users can hijack TCP ports on Linux kernels since 4.11"
+      "source": "NASA Breaking",
+      "title": "NASA\u2019s Mars Rovers Close Out Year of Records, New Science"
     }
   ],
   "honesty_boundaries": {

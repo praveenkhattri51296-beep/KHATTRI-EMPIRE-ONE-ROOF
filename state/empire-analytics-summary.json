@@ -1,14 +1,14 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-08T11:03:42+00:00",
+  "updated_at_utc": "2026-12-08T18:37:44+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 0,
+  "tracked_videos": 4,
   "total_video_views": 0,
   "total_likes": 0,
   "channels": {
     "CH1": {
-      "status": "NOT_CONFIGURED",
+      "status": "TOKEN_REFRESH_FAILED",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,
@@ -16,32 +16,34 @@
       "top_video_views": 0
     },
     "CH2": {
-      "status": "NOT_CONFIGURED",
+      "status": "YT_API_HTTP_403",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0
+      "top_video_views": 0,
+      "scope_note": "token_refreshed_upload_scope_only"
     },
     "CH3": {
-      "status": "NOT_CONFIGURED",
+      "status": "YT_API_HTTP_403",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0
+      "top_video_views": 0,
+      "scope_note": "token_refreshed_upload_scope_only"
     },
     "Instagram": {
-      "status": "NOT_CONFIGURED",
-      "tracked_videos": 0,
+      "status": "OK",
+      "tracked_videos": 4,
       "channel_views": 0,
       "subscribers": 0,
-      "top_video_title": null,
+      "top_video_title": "Why top faceless tech Reels hold attention past 100% completion — motion, typography, and ",
       "top_video_views": 0
     }
   },
   "self_improve": {
-    "evaluated_count": 0,
+    "evaluated_count": 4,
     "masterpieces": 0,
     "underperformer_unlist_candidates": 0,
     "measured_for_quorum": 0,

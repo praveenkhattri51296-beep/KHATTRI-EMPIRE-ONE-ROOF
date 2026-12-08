@@ -65,7 +65,7 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "id": "github_models",
         "label": "GitHub Models (free with a GitHub account)",
         "env": ("GITHUB_MODELS_TOKEN", "GITHUB_TOKEN"),
-        "model": os.environ.get("FREE_LLM_GITHUB_MODEL", "gpt-4o-mini"),
+        "model": os.environ.get("FREE_LLM_GITHUB_MODEL", "openai/gpt-4o-mini"),
         "url": "https://models.github.ai/inference/chat/completions",
         "credit_url": "https://github.com/settings/tokens",
     },

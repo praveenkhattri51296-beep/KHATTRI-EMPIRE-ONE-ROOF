@@ -725,6 +725,8 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_ch3_readiness_gate.py',
             'scripts/v1_delete_audit.py',
             'tests/test_v1_delete_audit.py',
+            '.gitignore',
+            'tests/test_ch3_live_feed_and_publish.py',
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [

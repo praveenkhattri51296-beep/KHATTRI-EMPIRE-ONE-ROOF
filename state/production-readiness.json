@@ -40,12 +40,12 @@
       "dropbox_automated_cloud_sync_wired",
       "dropbox_sync_and_security_verified"
     ],
-    "observed_at_utc": "2026-12-08T16:34:03.459253Z",
+    "observed_at_utc": "2026-12-08T16:46:01.678660Z",
     "passed": 6,
     "state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE",
     "total": 10
   },
-  "generated_at_utc": "2026-12-08T16:34:04+00:00",
+  "generated_at_utc": "2026-12-08T16:46:02+00:00",
   "lane_states": {
     "ch1": "OWNER_PROTECTED_STATUS_ONLY",
     "ch2": "BLOCKED_PRODUCTION_NOT_READY",

@@ -88,5 +88,5 @@ jobs:
             echo "Upload not requested: plan only."
             exit 0
           fi
-          python3 -I -B scripts/hf_storage_adapter.py --ensure-repo --repo "$TARGET_REPO"
           python3 -I -B scripts/empire_clone_to_hf.py --upload --repo "$TARGET_REPO"
+          echo "clone job finished; failures above are printed redacted"

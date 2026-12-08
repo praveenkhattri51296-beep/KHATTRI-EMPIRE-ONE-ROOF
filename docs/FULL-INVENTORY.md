@@ -37,7 +37,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 21 | `ch1_session_observer.py` | Session-only observer for the existing read-only CH1 local watcher. | **BUILT-IDLE** | unit-tested in `test_ch1_observer_context.py`, nothing executes it |
 | 22 | `ch1_stage1_autorun.py` | CH1 Stage-1 autorun -- runs every --produce cycle automatically, zero gate. | **LIVE** | imported and called by `ch1_daily_autopilot.py` |
 | 23 | `ch1_telegram_publish_gate.py` | Per-video Telegram approval gate for CH1 publishing. | **LIVE** | imported and called by `ch1_daily_autopilot.py`, `ch1_youtube_publish.py` |
-| 24 | `ch1_telegram_unlist_gate.py` | Telegram 1-Tap Unlist Approval Gate for Underperforming Videos. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 24 | `ch1_telegram_unlist_gate.py` | Telegram 1-Tap Unlist Approval Gate for Underperforming Videos. | **BUILT-IDLE** | unit-tested in `test_ch1_telegram_unlist_gate.py`, nothing executes it |
 | 25 | `ch1_v10_package_gate.py` | Verify portable CH1 V10 package safety and deterministic preflight. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 26 | `ch1_video_assembler.py` | CH1 video assembler -- studio voice audio + dark-psychology script -> cinematic MP4. | **LIVE** | imported and called by `ch1_daily_autopilot.py`, `empire_premium_grade_gate.py` |
 | 27 | `ch1_voiceover.py` | CH1 voiceover synthesis -- narration_text -> studio-mastered mp3. | **LIVE** | imported and called by `ch1_daily_autopilot.py` |
@@ -199,7 +199,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 20 | `build_scratch_subtitles.py` | Build review-only Hinglish subtitles from deterministic scratch dialogue timing. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 21 | `build_ultimate_workboard.py` | Build the parent-project workboard across CH1, CH2, backend and recovery. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 22 | `canon_continuity_gate.py` | Validate the canonical continuity index against existing authority, without activating work. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 23 | `channel_kit_lane_gate.py` | Read-only lane gate for one non-CH1 channel kit (Facebook, CH2, CH3, Instagram). | **BUILT-IDLE** | unit-tested in `test_one_roof_ch1_isolation.py`, nothing executes it |
+| 23 | `channel_kit_lane_gate.py` | Read-only lane gate for one non-CH1 channel kit (Facebook, CH2, CH3, Instagram). | **BUILT-IDLE** | unit-tested in `test_channel_kit_lane_gate.py`, nothing executes it |
 | 24 | `channel_kit_operations_gate.py` | Read-only operations gate for the non-CH1 channel kits. | **BUILT-IDLE** | unit-tested in `test_channel_kit_operations_gate.py`, nothing executes it |
 | 25 | `ci_artifact_secret_gate.py` | Scan exact job-controlled status inputs; never print candidate material. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 26 | `ci_billing_recovery_watch.py` | Read-only observation of historical billing-blocked pull_request CI for PR184. | **BUILT-IDLE** | unit-tested in `test_ci_billing_recovery_watch.py`, nothing executes it |

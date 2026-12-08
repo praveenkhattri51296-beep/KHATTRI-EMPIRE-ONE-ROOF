@@ -14,13 +14,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "ONE_ROOF_LIVE_STATE_V1"
 DEFAULT_TIMEOUT = 25
 
@@ -64,14 +66,94 @@ def build_state(status: int, body: dict, *, url: str) -> dict:
             for key, value in lanes.items()
         },
         "missing_checkpoints": sorted(k for k, v in checkpoints.items() if v is not True),
-        "publish_authorized": body.get("publish_authorized"),
-        "uploads_performed": body.get("uploads_performed"),
+        # Fail closed: an absent field is NOT permission. Only a literal True
+        # from the worker can make this true, and the worker never sends one.
+        "publish_authorized": body.get("publish_authorized") is True,
+        "uploads_performed": body.get("uploads_performed") if isinstance(
+            body.get("uploads_performed"), int) and not isinstance(
+            body.get("uploads_performed"), bool) else 0,
         "truth": (
             "Live probe mirror only. It proves the container answered and reports what it "
             "could verify; it does not authorize publishing, prove uptime between probes, "
             "or wire cloud storage."
         ),
     }
+
+
+KEEPALIVE_PATH = Path("state") / "one-roof-keepalive.json"
+KEEPALIVE_FRESH = timedelta(hours=6)
+
+
+def _git_utc_commit_time(path: Path) -> datetime | None:
+    """When git last committed this file. A local probe has no network at all."""
+    try:
+        done = subprocess.run(
+            ["git", "log", "-1", "--format=%cI", "--", str(path)],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=30, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    stamp = (done.stdout or "").strip()
+    if not stamp:
+        return None
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def keepalive_evidence(root: Path = ROOT, *, now: datetime | None = None) -> dict:
+    """Fold state/one-roof-keepalive.json into an attestation verdict.
+
+    The Render host is TLS-blocked from some runners, but the keepalive workflow
+    reaches it on GitHub's network every ten minutes and commits the answer.
+    That committed answer is real evidence: a 200 with a fresh commit time.
+    """
+    now = now or datetime.now(timezone.utc)
+    path = Path(root) / KEEPALIVE_PATH
+    verdict = {"checkpoint": "live_cloud_host_heartbeat_attested", "attested": False,
+               "source": "state/one-roof-keepalive.json", "reason": "keepalive_file_missing"}
+    if not path.is_file():
+        return verdict
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        verdict["reason"] = "keepalive_file_unreadable"
+        return verdict
+    answered = doc.get("answered") if isinstance(doc, dict) else None
+    if not (isinstance(answered, dict) and answered.get("status") == 200):
+        verdict["reason"] = "last_probe_not_200"
+        return verdict
+    stamp = _git_utc_commit_time(KEEPALIVE_PATH)
+    if stamp is None:
+        verdict["reason"] = "commit_time_unknown"
+        return verdict
+    age = now - stamp
+    verdict["committed_at_utc"] = stamp.isoformat().replace("+00:00", "Z")
+    verdict["age_hours"] = round(age.total_seconds() / 3600.0, 2)
+    if timedelta(0) <= age <= KEEPALIVE_FRESH:
+        verdict.update(attested=True, reason="host answered 200 in a fresh keepalive commit")
+    else:
+        verdict["reason"] = "keepalive_commit_is_stale"
+    return verdict
+
+
+def fold_local_evidence(state: dict, *, root: Path = ROOT,
+                        now: datetime | None = None) -> dict:
+    """Add the checkpoints only the GitHub side can prove. Never removes one."""
+    evidence = keepalive_evidence(root, now=now)
+    state = dict(state)
+    state["local_evidence"] = {"live_cloud_host_heartbeat_attested": evidence}
+    if evidence["attested"] and "live_cloud_host_heartbeat_attested" in (
+            state.get("missing_checkpoints") or []):
+        state["missing_checkpoints"] = [name for name in state["missing_checkpoints"]
+                                        if name != evidence["checkpoint"]]
+    missing = state.get("missing_checkpoints") or []
+    total = state.get("no_laptop_24x7_total")
+    if isinstance(total, int) and total > 0 and not state.get("missing_checkpoints") is None:
+        state["no_laptop_24x7_passed"] = total - len(missing)
+        state["no_laptop_24x7_percent"] = round(100.0 * state["no_laptop_24x7_passed"] / total, 1)
+    return state
 
 
 def unavailable_state(url: str, reason: str) -> dict:
@@ -186,6 +268,10 @@ def main(argv: list[str] | None = None) -> int:
                 time.sleep(5 * attempt)
             continue
         state = build_state(status, body, url=args.url)
+        # Merge the daily GitHub-schedule evidence that the container itself
+        # cannot observe, so a stale committed file cannot report "not running"
+        # for a host that is being kept alive every ten minutes.
+        state = fold_local_evidence(state, root=ROOT, now=datetime.now(timezone.utc))
         write_state(state, Path(args.out))
         if args.markdown_out:
             markdown = Path(args.markdown_out)

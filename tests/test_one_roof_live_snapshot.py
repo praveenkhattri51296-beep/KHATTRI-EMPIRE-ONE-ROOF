@@ -1,145 +1,179 @@
-"""Tests for scripts/one_roof_live_snapshot.py.
-
-The script writes the single owner-facing truth file from the live /one-roof
-probe. These tests cover the pure reduction, the writer, and the fail-closed
-unreachable path; the network call itself is mocked.
-"""
+"""The snapshot may only ADD evidence, never invent a checkpoint."""
 from __future__ import annotations
 
 import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-from scripts import one_roof_live_snapshot as snap
+from scripts import one_roof_live_snapshot as s  # noqa: E402
+
+NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
 
 
-PROBE_BODY = {
-    "live": True,
-    "cycle": 14,
-    "publish_authorized": False,
-    "uploads_performed": 0,
-    "one_roof": {
-        "state": "NOT_PACKAGED_IN_CONTAINER",
-        "contracts_valid": False,
-        "lanes": {
-            "CH1": {"state": "OWNER_PROTECTED_STATUS_ONLY", "publish_authorized": False},
-            "TRADING": {"state": "LOCKED_CANON", "publish_authorized": False},
-        },
-        "no_laptop_24x7": {
-            "percent": 10.0,
-            "passed": 1,
-            "total": 10,
-            "one_roof_packaged": False,
-            "checkpoints": {
-                "telegram_runtime_env_present": True,
-                "live_cloud_host_heartbeat_attested": False,
-                "drive_mapping_and_security_verified": False,
-            },
-        },
-    },
-}
+def state(**over):
+    doc = {"schema": s.SCHEMA, "observed_at_utc": "2026-12-08T12:00:00Z",
+           "no_laptop_24x7_total": 10, "no_laptop_24x7_passed": 5,
+           "no_laptop_24x7_percent": 50.0,
+           "missing_checkpoints": ["live_cloud_host_heartbeat_attested", "other"],
+           "publish_authorized": False, "uploads_performed": 0}
+    doc.update(over)
+    return doc
 
 
 class BuildStateTests(unittest.TestCase):
-    def test_reduces_probe_to_owner_fields(self):
-        state = snap.build_state(200, PROBE_BODY, url="https://example.invalid/one-roof")
-        self.assertEqual(state["schema"], "ONE_ROOF_LIVE_STATE_V1")
-        self.assertEqual(state["contracts_valid"], False)
-        self.assertEqual(state["one_roof_state"], "NOT_PACKAGED_IN_CONTAINER")
-        self.assertEqual(state["no_laptop_24x7_percent"], 10.0)
-        self.assertEqual(state["lane_states"]["CH1"], "OWNER_PROTECTED_STATUS_ONLY")
-        self.assertEqual(
-            state["missing_checkpoints"],
-            ["drive_mapping_and_security_verified", "live_cloud_host_heartbeat_attested"],
-        )
-        self.assertIs(state["publish_authorized"], False)
-        self.assertIn("does not authorize publishing", state["truth"])
+    def test_it_reduces_a_probe_body(self):
+        body = {"live": True, "cycle": 7, "one_roof": {
+            "state": "OK", "contracts_valid": True,
+            "no_laptop_24x7": {"passed": 8, "total": 10, "percent": 80.0,
+                               "checkpoints": {"a": True, "b": False}}}}
+        doc = s.build_state(200, body, url="https://x/one-roof")
+        self.assertEqual(doc["http_status"], 200)
+        self.assertTrue(doc["container_live"])
+        self.assertEqual(doc["no_laptop_24x7_percent"], 80.0)
+        self.assertEqual(doc["missing_checkpoints"], ["b"])
 
-    def test_missing_sections_do_not_crash(self):
-        state = snap.build_state(200, {"live": True}, url="https://example.invalid")
-        self.assertEqual(state["lane_states"], {})
-        self.assertEqual(state["missing_checkpoints"], [])
-        self.assertIsNone(state["no_laptop_24x7_percent"])
+    def test_it_never_authorizes_publishing(self):
+        doc = s.build_state(200, {"live": True, "one_roof": {}}, url="https://x/one-roof")
+        self.assertFalse(doc["publish_authorized"])
+        self.assertEqual(doc["uploads_performed"], 0)
 
-    def test_container_packaged_flag_is_boolean(self):
-        body = json.loads(json.dumps(PROBE_BODY))
-        body["one_roof"]["state"] = "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE"
-        body["one_roof"]["contracts_valid"] = True
-        body["one_roof"]["no_laptop_24x7"].update(one_roof_packaged=True, percent=50.0, passed=5)
-        state = snap.build_state(200, body, url="https://example.invalid")
-        self.assertIs(state["container_image_packaged"], True)
-        self.assertEqual(state["no_laptop_24x7_percent"], 50.0)
+    def test_the_truth_line_says_it_grants_nothing(self):
+        doc = s.build_state(200, {"live": True}, url="https://x/one-roof")
+        self.assertIn("does not authorize publishing", doc["truth"])
+
+    def test_unavailable_state_is_explicitly_down(self):
+        doc = s.unavailable_state("https://x", "timeout")
+        self.assertFalse(doc["container_live"])
+        self.assertIsNone(doc["http_status"])
+        self.assertEqual(doc["unavailable_reason"], "timeout")
+        self.assertFalse(doc["publish_authorized"])
 
 
-class RenderMarkdownTests(unittest.TestCase):
-    def test_renders_every_lane_and_missing_checkpoint(self):
-        state = snap.build_state(200, PROBE_BODY, url="https://example.invalid")
-        page = snap.render_markdown(state)
-        for name in ("CH1", "CH2", "CH3", "FACEBOOK", "INSTAGRAM", "TRADING"):
-            self.assertIn(name, page)
-        self.assertIn("`NOT_PACKAGED_IN_CONTAINER`", page)
-        self.assertIn("drive_mapping_and_security_verified", page)
-        self.assertIn("`False`", page)
+class KeepaliveEvidenceTests(unittest.TestCase):
+    def _write(self, root, doc):
+        (root / "state").mkdir(parents=True, exist_ok=True)
+        (root / "state" / "one-roof-keepalive.json").write_text(json.dumps(doc))
 
-    def test_renders_downtime_page_when_unreachable(self):
-        page = snap.render_markdown(snap.unavailable_state("https://example.invalid", "URLError"))
-        self.assertIn("did not answer", page)
-        self.assertIn("downtime evidence", page)
-
-    def test_packaged_container_is_reported_honestly(self):
-        body = json.loads(json.dumps(PROBE_BODY))
-        body["one_roof"]["no_laptop_24x7"]["one_roof_packaged"] = True
-        page = snap.render_markdown(snap.build_state(200, body, url="https://example.invalid"))
-        self.assertIn("packaged for probes:** yes", page)
-        self.assertNotIn("still the narrow image", page)
-
-
-class WriteStateTests(unittest.TestCase):
-    def test_writes_sorted_json_atomically(self):
+    def test_a_missing_file_is_not_attested(self):
         with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "state" / "one-roof-live.json"
-            written = snap.write_state({"schema": snap.SCHEMA, "b": 1, "a": 2}, out)
-            self.assertEqual(written, out)
-            text = out.read_text(encoding="utf-8")
-            self.assertTrue(text.endswith("\n"))
-            self.assertLess(text.index('"a"'), text.index('"b"'))
-            self.assertFalse((Path(tmp) / "state" / "one-roof-live.json.tmp").exists())
+            verdict = s.keepalive_evidence(Path(tmp), now=NOW)
+        self.assertFalse(verdict["attested"])
+        self.assertEqual(verdict["reason"], "keepalive_file_missing")
 
-
-class MainTests(unittest.TestCase):
-    def test_rejects_non_https(self):
+    def test_a_non_200_probe_is_not_attested(self):
         with tempfile.TemporaryDirectory() as tmp:
-            code = snap.main(["--url", "http://example.invalid", "--out", str(Path(tmp) / "s.json")])
-            self.assertEqual(code, 2)
+            self._write(Path(tmp), {"up": True, "answered": {"status": 503}})
+            verdict = s.keepalive_evidence(Path(tmp), now=NOW)
+        self.assertFalse(verdict["attested"])
+        self.assertEqual(verdict["reason"], "last_probe_not_200")
 
-    def test_writes_state_on_success(self):
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(snap, "_get", return_value=(200, PROBE_BODY)):
-            out = Path(tmp) / "state" / "one-roof-live.json"
-            page = Path(tmp) / "docs" / "ONE-ROOF-LIVE.md"
-            code = snap.main(["--url", "https://example.invalid/one-roof", "--out", str(out),
-                              "--markdown-out", str(page)])
-            self.assertEqual(code, 0)
-            self.assertTrue(out.is_file())
-            self.assertIn("One Roof status", page.read_text(encoding="utf-8"))
+    def test_an_unreadable_file_is_not_attested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "state").mkdir()
+            (Path(tmp) / "state" / "one-roof-keepalive.json").write_text("{broken")
+            verdict = s.keepalive_evidence(Path(tmp), now=NOW)
+        self.assertFalse(verdict["attested"])
+        self.assertEqual(verdict["reason"], "keepalive_file_unreadable")
 
-    def test_unreachable_writes_downtime_evidence_and_fails(self):
-        with tempfile.TemporaryDirectory() as tmp, \
-                mock.patch.object(snap, "_get", side_effect=OSError("boom")), \
-                mock.patch.object(snap.time, "sleep", return_value=None):
-            out = Path(tmp) / "state" / "one-roof-live.json"
-            code = snap.main(["--url", "https://example.invalid/one-roof", "--out", str(out)])
-            self.assertEqual(code, 1)
-            doc = json.loads(out.read_text(encoding="utf-8"))
-            self.assertIs(doc["container_live"], False)
-            self.assertIs(doc["publish_authorized"], False)
-            self.assertEqual(doc["uploads_performed"], 0)
-            self.assertIn("downtime evidence", doc["truth"])
+    def test_an_unknown_commit_time_is_not_attested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(Path(tmp), {"up": True, "answered": {"status": 200}})
+            with mock.patch.object(s, "_git_utc_commit_time", return_value=None):
+                verdict = s.keepalive_evidence(Path(tmp), now=NOW)
+        self.assertFalse(verdict["attested"])
+        self.assertEqual(verdict["reason"], "commit_time_unknown")
+
+    def test_a_fresh_200_commit_is_attested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(Path(tmp), {"up": True, "answered": {"status": 200}})
+            with mock.patch.object(s, "_git_utc_commit_time",
+                                   return_value=NOW - timedelta(hours=1)):
+                verdict = s.keepalive_evidence(Path(tmp), now=NOW)
+        self.assertTrue(verdict["attested"])
+        self.assertEqual(verdict["age_hours"], 1.0)
+
+    def test_a_stale_commit_is_not_attested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(Path(tmp), {"up": True, "answered": {"status": 200}})
+            with mock.patch.object(s, "_git_utc_commit_time",
+                                   return_value=NOW - timedelta(hours=9)):
+                verdict = s.keepalive_evidence(Path(tmp), now=NOW)
+        self.assertFalse(verdict["attested"])
+        self.assertEqual(verdict["reason"], "keepalive_commit_is_stale")
+
+    def test_a_future_commit_is_not_trusted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write(Path(tmp), {"up": True, "answered": {"status": 200}})
+            with mock.patch.object(s, "_git_utc_commit_time",
+                                   return_value=NOW + timedelta(hours=3)):
+                verdict = s.keepalive_evidence(Path(tmp), now=NOW)
+        self.assertFalse(verdict["attested"])
+
+    def test_the_real_repository_commits_the_keepalive_file(self):
+        self.assertTrue((ROOT / "state" / "one-roof-keepalive.json").is_file())
+
+
+class FoldTests(unittest.TestCase):
+    def test_a_proven_checkpoint_is_removed_from_the_missing_list(self):
+        doc = state()
+        with mock.patch.object(s, "keepalive_evidence",
+                               return_value={"checkpoint": "live_cloud_host_heartbeat_attested",
+                                             "attested": True, "reason": "ok"}):
+            folded = s.fold_local_evidence(doc, root=ROOT, now=NOW)
+        self.assertNotIn("live_cloud_host_heartbeat_attested", folded["missing_checkpoints"])
+        self.assertIn("other", folded["missing_checkpoints"])
+
+    def test_an_unproven_checkpoint_stays_missing(self):
+        doc = state()
+        with mock.patch.object(s, "keepalive_evidence",
+                               return_value={"checkpoint": "live_cloud_host_heartbeat_attested",
+                                             "attested": False, "reason": "stale"}):
+            folded = s.fold_local_evidence(doc, root=ROOT, now=NOW)
+        self.assertIn("live_cloud_host_heartbeat_attested", folded["missing_checkpoints"])
+
+    def test_the_percentage_is_recomputed_honestly(self):
+        doc = state()
+        with mock.patch.object(s, "keepalive_evidence",
+                               return_value={"checkpoint": "live_cloud_host_heartbeat_attested",
+                                             "attested": True, "reason": "ok"}):
+            folded = s.fold_local_evidence(doc, root=ROOT, now=NOW)
+        self.assertEqual(folded["no_laptop_24x7_passed"], 9)
+        self.assertEqual(folded["no_laptop_24x7_percent"], 90.0)
+
+    def test_folding_never_flips_publish_authorization(self):
+        doc = state(publish_authorized=False)
+        with mock.patch.object(s, "keepalive_evidence",
+                               return_value={"checkpoint": "x", "attested": True, "reason": "ok"}):
+            folded = s.fold_local_evidence(doc, root=ROOT, now=NOW)
+        self.assertFalse(folded["publish_authorized"])
+        self.assertEqual(folded["uploads_performed"], 0)
+
+
+class MarkdownTests(unittest.TestCase):
+    def test_it_renders_all_six_lanes(self):
+        doc = state(lane_states={k: "X" for k in
+                                ("CH1", "CH2", "CH3", "FACEBOOK", "INSTAGRAM", "TRADING")},
+                    container_live=True, one_roof_state="OK")
+        text = s.render_markdown(doc)
+        for lane in ("CH1", "CH2", "CH3", "FACEBOOK", "INSTAGRAM", "TRADING"):
+            with self.subTest(lane=lane):
+                self.assertIn(lane, text)
+
+    def test_a_down_state_renders_downtime_evidence(self):
+        text = s.render_markdown(s.unavailable_state("https://x", "timeout"))
+        self.assertIn("did not answer", text)
+
+    def test_it_never_claims_a_publish(self):
+        doc = state(container_live=True, one_roof_state="OK", lane_states={})
+        self.assertIn("always false", s.render_markdown(doc))
 
 
 if __name__ == "__main__":

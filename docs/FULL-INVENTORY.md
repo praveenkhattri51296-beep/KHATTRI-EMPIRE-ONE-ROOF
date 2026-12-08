@@ -2,7 +2,7 @@
 
 Generated from the repository by `scripts/full_inventory.py`. Read-only: no publishing, no network, no secrets.
 
-**237 modules** · **162 LIVE** · **73 BUILT-IDLE** · **2 DESIGNED** · **31 workflows**
+**237 modules** · **162 LIVE** · **74 BUILT-IDLE** · **1 DESIGNED** · **31 workflows**
 
 | Status | Meaning |
 |---|---|
@@ -164,12 +164,12 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 37 | `ultimate_status.py` | Generate the ULTIMATE EXTREME GOD-TIER zero-to-current control report. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 38 | `ultimate_workboard_gate.py` | Verify parent workboard score arithmetic, continuity and fail-closed boundaries. | **LIVE** | workflow runs it: `control-plane.yml` |
 
-## Analytics + self-improvement — 4 modules (0 live / 3 idle / 1 designed)
+## Analytics + self-improvement — 4 modules (0 live / 4 idle / 0 designed)
 
 | # | Module | What it does | Status | Proof |
 |---|---|---|---|---|
 | 1 | `analytics_import.py` | Import an explicitly selected YouTube Analytics CSV without network access. | **BUILT-IDLE** | unit-tested in `test_analytics_import.py`, nothing executes it |
-| 2 | `autocut.py` | Conservatively tighten a video with auto-editor. | **DESIGNED** | no workflow, no test |
+| 2 | `autocut.py` | Conservatively tighten a video with auto-editor. | **BUILT-IDLE** | unit-tested in `test_autocut.py`, nothing executes it |
 | 3 | `vertical_text_video.py` | Render a local, silent, text-only 9:16 preview from supplied scene copy. | **BUILT-IDLE** | unit-tested in `test_vertical_text_video.py`, nothing executes it |
 | 4 | `video_performance_self_improver.py` | Video Performance Self-Improvement Grader & Underperformer Unlist-Staging Gate. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
 
@@ -184,7 +184,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 5 | `animatic_preflight.py` | Validate the EP01 animatic blueprint and build its rights-honest asset manifest. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 6 | `animatic_qc_review_gate.py` | Validate rendered, human-observed exact-candidate animatic QC evidence. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 7 | `archive_provenance_gate.py` | Check a historical archive receipt without accessing Drive or asserting a restore. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 8 | `autonomous_unlist_quorum.py` | 200-Team Unlist-vs-Keep quorum evaluator — dry-run only. | **BUILT-IDLE** | unit-tested in `test_treasury_and_self_improver.py`, nothing executes it |
+| 8 | `autonomous_unlist_quorum.py` | 200-Team Unlist-vs-Keep quorum evaluator — dry-run only. | **BUILT-IDLE** | unit-tested in `test_autonomous_unlist_quorum.py`, nothing executes it |
 | 9 | `autonomy_control_gate.py` | Verify adopted autonomy controls and evidence-based deferrals fail closed. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 10 | `brain_chain_proof.py` | Prove the 4-hop brain chain from a live runner, and print a 3-line table. | **LIVE** | workflow runs it: `brain-chain-proof.yml` |
 | 11 | `build_active_animatic_review.py` | Build the active Selected-Version-B no-asset EP01 review surface. | **LIVE** | workflow runs it: `control-plane.yml` |

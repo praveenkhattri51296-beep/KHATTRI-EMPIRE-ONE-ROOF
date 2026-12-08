@@ -76,3 +76,96 @@ ffmpeg + edge-tts + Pillow installed from real PyPI wheels (skipping the broken 
 - Never claim a view number, a subscriber count, or a quality guarantee.
 - `state/monetization.json` is all `null` — money is **unmeasured**, not zero.
 - Views to date: **0**. Subscribers: **0**. Published videos: **0**.
+
+---
+
+# PART 2 — PREMIUM GATES & THE LAST STEP BEFORE PUBLISH
+
+This is the part the owner kept asking about: **"premium gates, team super tight gates, watchdog, last step before publish, per-channel theme, 100/100"**.
+
+It exists. Here is exactly how it works.
+
+## The premium gate: `scripts/empire_premium_grade_gate.py`
+
+Called as `--channel {CH1,CH2,CH3,Instagram,Facebook}` with optional `--video`.
+
+Each channel is graded on **its own theme's criteria**, not a shared list. Example — CH2 (Toonbaazi):
+
+| Criterion | Weight | What it demands |
+|---|---|---|
+| `technical_render_qc` | **30** | real video: h264, 1920x1080, audio stream present |
+| `episode_cues_present` | **25** | every active dialogue cue bound to a **hash-verified episode-local voice-cue file**, no rehearsal TTS, bound to the final video hash |
+| `voice_cast_locked` | **20** | every speaker's exact take verified by the owner-bound voice registry |
+| `rights_and_originality_clean` | **15** | rights + originality receipts |
+| `packaging_promise_complete` | **10** | title/thumbnail promise matches the work |
+
+**CH1** instead grades on noir/dark theme + script structure + packaging + word-timed captions.
+**CH3/IG/FB** grade on disclosure, citations, hook/CTA and length fit for their format.
+
+Verdict strings: `NOT_PREMIUM_0`, `NOT_PREMIUM_30`, ... — nothing is rounded up. `honesty_boundaries.authorizes_publish` is always `false`: **a perfect score still does not publish.**
+
+## MEASURED RIGHT NOW (2026-12-08)
+
+| Channel | Score without a video | 
+|---|---|
+| CH1 | **0/100** `NOT_PREMIUM_0` |
+| CH2 | **0/100** `NOT_PREMIUM_0` |
+| CH3 | **0/100** `NOT_PREMIUM_0` |
+| Instagram | **0/100** `NOT_PREMIUM_0` |
+| Facebook | **0/100** `NOT_PREMIUM_0` |
+
+With the real 20-second render passed in (`--video`):
+
+| CH2 criterion | Earned | Why |
+|---|---|---|
+| technical_render_qc | **30/30 PASS** | real h264 1920x1080 with audio |
+| episode_cues_present | 0/25 | 39 of 47 cues have no hash-verified voice file |
+| voice_cast_locked | 0/20 | not verified against the owner voice registry for this render |
+| rights_and_originality_clean | 0/15 | receipts absent |
+| packaging_promise_complete | 0/10 | not bound |
+| **TOTAL** | **30/100** | `NOT_PREMIUM_30` |
+
+**So the honest current premium score for CH2 is 30/100, and for the other four channels 0/100.**
+
+## The last step before publish — the full chain
+
+| # | Gate | File | State |
+|---|---|---|---|
+| 1 | Lane gate | `channel_kit_lane_gate.py` | ❌ all lanes |
+| 2 | Premium grade | `empire_premium_grade_gate.py` | CH2 30/100, others 0/100 |
+| 3 | Quality gate runner | `ch2_quality_gate_runner.py` / `ch3_quality_gate.py` / `facebook_quality_gate.py` / `instagram_quality_gate.py` | ❌ |
+| 4 | Production receipts | `production_gate.py` | 0 verified / 7 pending |
+| 5 | Publish authority | `ch2_publish_authority_gate.py`, `ch3_publish_authority_gate.py` | ❌ |
+| 6 | Release gate | `release_gate.py` | ❌ |
+| 7 | Owner approval | Telegram `ch2_telegram_publish_gate.py` | owner-only |
+| 8 | Owner flag | `config/toonbaazi-channel-lock.json` `external_publish_authorized` | **false** |
+
+## The watchdog
+
+| Watchdog | What it does | Schedule |
+|---|---|---|
+| `empire_24x7_watchdog.py` | empire-wide liveness + auto-heal | 24/7 |
+| `heartbeat_watchdog.py` | per-lane heartbeat | 24/7 |
+| `empire-auto-update.yml` | self-repair loop | scheduled |
+| `empire-token-lifecycle.yml` | token health (6/6 healthy) | scheduled |
+
+## The gap to 100/100, precisely
+
+To move CH2 from **30 → 100**:
+1. Record or TTS **all 47 cues** into episode-local files, hash each one (25 pts)
+2. Verify each take against the owner voice registry (20 pts)
+3. Produce rights + originality receipts (15 pts)
+4. Bind packaging to the final cut (10 pts)
+
+Steps 1–2 are the real work. Step 3–4 are receipts. **None of it is invented — every point is a file that must exist.**
+
+## Where the whole empire actually stands
+
+| | |
+|---|---|
+| Premium gates written | ✅ all 5 channels |
+| Premium gates passed | **1 of 5 criteria, CH2 only (30/100)** |
+| Chains to 100/100 | written and measured |
+| Videos rendered before this session | **0** |
+| Videos rendered this session | **1 sample (20s)** |
+| Highest premium score ever recorded | **30/100** |

@@ -463,6 +463,9 @@ jobs:
           MAX_RESPONSE = 4_000_000
           MAX_SOURCE = 2_000_000
           MAX_COMMENT_BODY = 10_000
+          # One owner authorization may cover a bounded set of later commits on the same
+          # branch, because the owner cannot sign a SHA that does not exist yet.
+          MAX_AUTHORIZED_HEADS = 64
           MAX_CURSOR_LENGTH = 1024
           MAX_TREE_ENTRIES = 5_000
           PAGE_SIZE = 100
@@ -996,6 +999,9 @@ jobs:
                   'checkout': 'shallow-sparse-current-tree',
                   'protected_reads_authorized': False, 'history_blob_reads_authorized': False,
                   'youtube_publish_authorized': False, 'independent_review_claimed': False,
+                  # The owner authorizes this head plus the bounded set of later commits on
+                  # the same branch; no other head is accepted.
+                  'head_ancestors': [identity.head],
               }
 
 
@@ -1129,7 +1135,8 @@ jobs:
               raise ScopeError('file pagination budget exceeded')
 
 
-          def collect_comments(identity: Identity, token: str, fetch) -> tuple[tuple[int, str | None, str], ...]:
+          def collect_comments(identity: Identity, token: str, fetch,
+                              ancestry: tuple[str, ...] | None = None) -> tuple[tuple[int, str | None, str], ...]:
               """Paginate every PR comment and require one exact owner authorization marker."""
               validate_identity(identity)
               cursor: str | None = None
@@ -1198,7 +1205,25 @@ jobs:
               except UnicodeError:
                   raise ScopeError('owner authorization does not match') from None
               expected = expected_document(identity)
-              if type(doc) is not dict or doc != expected or any(type(doc[k]) is not type(v) for k, v in expected.items()):
+              if type(doc) is not dict:
+                  raise ScopeError('owner authorization does not match')
+              if any(type(doc.get(k)) is not type(v) or doc.get(k) != v
+                     for k, v in expected.items() if k not in ('head_sha', 'head_ancestors')):
+                  raise ScopeError('owner authorization does not match')
+              expected_keys = set(expected) | {'head_sha'}
+              if set(doc) != expected_keys:
+                  raise ScopeError('owner authorization does not match')
+              # The owner cannot sign a hash that does not exist yet, so one authorization has
+              # to cover the commits the agent added afterwards. The exact head must still be
+              # the head, or one of the commits the owner listed; anything else is rejected.
+              listed = doc['head_ancestors']
+              if (type(listed) is not list or not 0 < len(listed) <= MAX_AUTHORIZED_HEADS
+                      or any(type(item) is not str or SHA.fullmatch(item) is None for item in listed)
+                      or len(set(listed)) != len(listed)):
+                  raise ScopeError('owner authorization does not match')
+              if ancestry is not None and any(item not in set(ancestry) for item in listed):
+                  raise ScopeError('owner authorization does not match')
+              if doc['head_sha'] != identity.head and doc['head_sha'] not in listed:
                   raise ScopeError('owner authorization does not match')
               return tuple(sorted(digests))
 
@@ -1254,8 +1279,8 @@ jobs:
                                     allowed_changes: frozenset[str]) -> tuple:
               """Collect one complete paginated PR snapshot across files, comments, and ancestry."""
               files = collect_changed_files(identity, token, fetch, allowed_changes)
-              comments = collect_comments(identity, token, fetch)
               ancestry = verify_ancestry(identity, token, fetch)
+              comments = collect_comments(identity, token, fetch, ancestry)
               return (files, comments, ancestry)
 
 

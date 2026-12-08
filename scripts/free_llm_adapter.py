@@ -70,6 +70,16 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "credit_url": "https://github.com/settings/tokens",
     },
     {
+        # Hugging Face free Inference Providers. HF_TOKEN is already present in
+        # this repository, so this hop needs no new credential at all.
+        "id": "huggingface",
+        "label": "Hugging Face Inference Providers (free tier)",
+        "env": ("HF_TOKEN", "HUGGINGFACE_TOKEN"),
+        "model": os.environ.get("FREE_LLM_HF_MODEL", "Qwen/Qwen2.5-7B-Instruct"),
+        "url": "https://router.huggingface.co/v1/chat/completions",
+        "credit_url": "https://huggingface.co/settings/tokens",
+    },
+    {
         # 4th brain: an OpenAI-compatible server running the Qwen weights on a
         # free Kaggle/Colab T4. This hop is *your own tunnel*, not a hosted
         # provider, so it is keyed by a URL instead of an API key. The weights
@@ -189,6 +199,7 @@ CALLERS: dict[str, Callable[[dict[str, Any], str, str, str], str]] = {
     "gemini": _call_gemini,
     "groq": _call_openai_style,
     "github_models": _call_openai_style,
+    "huggingface": _call_openai_style,
     "qwen_local": _call_qwen_local,
 }
 

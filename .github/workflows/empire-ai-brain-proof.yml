@@ -40,6 +40,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python3 -B scripts/empire_ai_brain_proof.py --write state/ai-brain-proof.json
       - name: Persist the proof
         if: always()

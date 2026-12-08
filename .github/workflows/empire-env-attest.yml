@@ -10,6 +10,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - "state/**"
+      - "scripts/empire_env_attest.py"
+      - ".github/workflows/empire-env-attest.yml"
 
 permissions:
   contents: write

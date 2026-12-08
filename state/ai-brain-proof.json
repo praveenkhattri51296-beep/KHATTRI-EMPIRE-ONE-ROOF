@@ -1,0 +1,68 @@
+{
+  "schema": "EMPIRE_AI_BRAIN_PROOF_V1",
+  "observed_at_utc": "2026-12-08T12:30:13.115654+00:00",
+  "question": "Reply with exactly one word: GREEN",
+  "latency_seconds": 0.22,
+  "result": {
+    "answered": false,
+    "answer": "",
+    "provider": null,
+    "attempts": null
+  },
+  "providers": [
+    {
+      "id": "gemini",
+      "label": "Google AI Studio (Gemini free tier)",
+      "state": "WIRED_NO_KEY",
+      "env_present": null,
+      "env_expected": [
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY"
+      ],
+      "model": "gemini-2.0-flash",
+      "get_key_free": "https://aistudio.google.com/apikey"
+    },
+    {
+      "id": "groq",
+      "label": "Groq (free tier)",
+      "state": "WIRED_NO_KEY",
+      "env_present": null,
+      "env_expected": [
+        "GROQ_API_KEY"
+      ],
+      "model": "llama-3.3-70b-versatile",
+      "get_key_free": "https://console.groq.com/keys"
+    },
+    {
+      "id": "github_models",
+      "label": "GitHub Models (free with a GitHub account)",
+      "state": "AVAILABLE",
+      "env_present": "GITHUB_TOKEN",
+      "env_expected": [
+        "GITHUB_MODELS_TOKEN",
+        "GITHUB_TOKEN"
+      ],
+      "model": "openai/gpt-4o-mini",
+      "get_key_free": "https://github.com/settings/tokens"
+    },
+    {
+      "id": "qwen_local",
+      "label": "Qwen on free Kaggle/Colab T4 (your own tunnel)",
+      "state": "WIRED_NO_KEY",
+      "env_present": null,
+      "env_expected": [
+        "QWEN_LOCAL_URL"
+      ],
+      "model": "strata-engine/Qwen4-35B-A3B-Strata",
+      "get_key_free": "https://colab.research.google.com/"
+    }
+  ],
+  "free_chain": [
+    "github_models (GITHUB_TOKEN)",
+    "gemini",
+    "groq",
+    "qwen_local"
+  ],
+  "new_secret_required": false,
+  "truth": "A proof of one answer at one moment. It does not establish quality, uptime, or that every provider in the chain works."
+}

@@ -87,7 +87,7 @@ CHAINS: dict[str, dict] = {
             {"id": "github_releases", "label": "GitHub Releases (2GB/file, free)",
              "adapter": "scripts/git_persist_state.py", "env": [],
              "note": "state persistence already commits to git"},
-            {"id": "huggingface", "label": "Hugging Face (~300GB, private repo)",
+            {"id": "huggingface", "label": "Hugging Face (100GB private, free)",
              "adapter": "scripts/hf_storage_adapter.py", "env": ["HF_TOKEN", "HUGGINGFACE_TOKEN"],
              "note": "real uploader/list/ensure-repo adapter; stdlib only, private by default, no card"},
             {"id": "google_drive", "label": "Google Drive 15GB",

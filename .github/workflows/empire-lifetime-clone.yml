@@ -75,6 +75,24 @@ jobs:
             "huggingface_hub==0.27.1"
           python3 -c "import huggingface_hub, sys; print('HF_CLIENT', huggingface_hub.__version__)"
 
+      - name: Say the free quota out loud (no network, no writes)
+        run: |
+          set -euo pipefail
+          python3 -B -c "
+          import json, os, sys
+          sys.path.insert(0, '.')
+          from scripts.hf_storage_adapter import FREE_PRIVATE_GB
+          plan = json.load(open(os.environ['RUNNER_TEMP'] + '/clone-plan.json'))
+          need = round(plan.get('total_mib', 0) / 1024, 2)
+          verdict = 'FITS' if need <= FREE_PRIVATE_GB else 'OVER_FREE_QUOTA'
+          print(f'::notice title=HF free quota::free_private_gb={FREE_PRIVATE_GB} '
+                f'need_gb={need} verdict={verdict} card_required=False')
+          if verdict != 'FITS':
+              print('::warning title=HF free quota::plan exceeds the free private quota; '
+                    'nothing is uploaded silently. Split the plan or public-repo the '
+                    'regenerable parts.')
+          "
+
       - name: Clone to the private HF repo (only when asked and keyed)
         run: |
           set -euo pipefail

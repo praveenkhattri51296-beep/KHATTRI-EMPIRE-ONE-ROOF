@@ -7,7 +7,12 @@ Why this exists
 Three kinds of asset in this empire are irreplaceable: the owner's generated
 keyframes, the voice model files, and the published video masters. Git is the
 wrong place for them (size, and a 1 GB repo limit). The free, no-card home is a
-**private** Hugging Face repo (~300 GB).
+**private** Hugging Face repo.
+
+Honest capacity (checked against huggingface.co/docs/hub/storage-limits):
+free accounts get **100 GB of private storage** and best-effort public storage;
+the "300 GB" figure is a per-repository size guideline, NOT free private space.
+So this job fills private space first and stays under 100 GB by design.
 
 What is *not* cloned
 --------------------

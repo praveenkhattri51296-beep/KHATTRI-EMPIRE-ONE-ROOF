@@ -1,6 +1,6 @@
 # FREE TOOL FALLBACK CHAINS — only what is really wired
 
-Generated `2026-12-08T01:18:38+00:00` · **4/4 chains have a live hop** · **4 failover-tested** · paid service used: **False**
+Generated `2026-12-08T02:37:42+00:00` · **4/4 chains have a live hop** · **4 failover-tested** · paid service used: **False**
 
 | Chain | Live now | Backup | Failover test |
 |---|---|---|---|
@@ -19,6 +19,7 @@ Generated `2026-12-08T01:18:38+00:00` · **4/4 chains have a live hop** · **4 f
 | Google AI Studio (Gemini free) | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | real urllib adapter; stdlib only, no SDK, no card |
 | Groq free tier | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | same adapter module, OpenAI-compatible endpoint |
 | GitHub Models | **AVAILABLE** | `scripts/free_llm_adapter.py` | token is host-pinned; refused off models.github.ai |
+| Qwen on free Kaggle/Colab T4 (own tunnel) | **WIRED_NO_KEY** | `scripts/qwen_local_brain.py` | weights verified from HF at run time; tunnel is the owner's free T4 |
 
 ### gpu_render — render keyframes and motion on free compute
 
@@ -41,7 +42,7 @@ Generated `2026-12-08T01:18:38+00:00` · **4/4 chains have a live hop** · **4 f
 | Hop | State | Adapter | Note |
 |---|---|---|---|
 | GitHub Releases (2GB/file, free) | **AVAILABLE** | `scripts/git_persist_state.py` | state persistence already commits to git |
-| Hugging Face (~300GB, private repo) | **WIRED_NO_KEY** | `scripts/hf_storage_adapter.py` | real uploader/list/ensure-repo adapter; stdlib only, private by default, no card |
+| Hugging Face (100GB private, free) | **WIRED_NO_KEY** | `scripts/hf_storage_adapter.py` | real uploader/list/ensure-repo adapter; stdlib only, private by default, no card |
 | Google Drive 15GB | **AVAILABLE** | `scripts/ch1_secrets_dropbox_sync.py` | Drive evidence exists; automated sync workflow absent |
 | Dropbox 2GB | **AVAILABLE** | `scripts/ch1_secrets_dropbox_sync.py` | bridge script exists |
 

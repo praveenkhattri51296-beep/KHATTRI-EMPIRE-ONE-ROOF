@@ -1975,6 +1975,22 @@
     {
       "category": "Backend \u00b7 safety, owner control, gates, evidence",
       "executed_by": [],
+      "executed_indirectly": true,
+      "imported_by": [
+        "ch1_script_writer.py"
+      ],
+      "module": "free_llm_adapter.py",
+      "purpose": "Free LLM adapters \u2014 the door, not the receipt.",
+      "scheduled_by": [],
+      "status": "LIVE",
+      "tests": [
+        "test_free_llm_adapter.py",
+        "test_scoped_pr_validation.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
       "executed_indirectly": false,
       "imported_by": [],
       "module": "free_local_preflight.py",
@@ -1984,6 +2000,25 @@
       "tests": [
         "test_free_local_preflight.py",
         "test_v1_release_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "free_tool_fallback_chains.py",
+      "purpose": "Free-tool fallback chains \u2014 declared, probed, proven. No invention.",
+      "scheduled_by": [
+        "one-roof-live-snapshot.yml"
+      ],
+      "status": "LIVE",
+      "tests": [
+        "test_free_tool_fallback_chains.py",
+        "test_hf_storage_adapter.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -2067,6 +2102,20 @@
         "test_heartbeat_watchdog_v1140.py",
         "test_kit_v1123_loop.py",
         "test_v1_release_evidence.py"
+      ]
+    },
+    {
+      "category": "Backend \u00b7 safety, owner control, gates, evidence",
+      "executed_by": [],
+      "executed_indirectly": false,
+      "imported_by": [],
+      "module": "hf_storage_adapter.py",
+      "purpose": "Hugging Face Hub storage adapter \u2014 the ~300 GB free lifetime hop.",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
+      "tests": [
+        "test_hf_storage_adapter.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -3689,10 +3738,10 @@
   "schema": "FULL_INVENTORY_V1",
   "status_rule": "LIVE = a workflow step executes it. Named-only in a workflow file is not execution. BUILT-IDLE = real code and a unit test, nothing calls it. DESIGNED = no workflow, no test.",
   "totals": {
-    "built_idle": 67,
+    "built_idle": 68,
     "designed": 5,
-    "live": 148,
-    "modules": 220,
+    "live": 150,
+    "modules": 223,
     "workflows": 23
   },
   "workflows": {

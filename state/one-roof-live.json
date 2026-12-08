@@ -17,20 +17,16 @@
       "age_hours": 0.07,
       "attested": true,
       "checkpoint": "live_cloud_host_heartbeat_attested",
-      "committed_at_utc": "2026-12-08T16:54:59Z",
+      "committed_at_utc": "2026-12-08T17:08:20Z",
       "reason": "host answered 200 in a fresh keepalive commit",
       "source": "state/one-roof-keepalive.json"
     }
   },
-  "missing_checkpoints": [
-    "drive_automated_cloud_sync_wired",
-    "dropbox_automated_cloud_sync_wired",
-    "dropbox_sync_and_security_verified"
-  ],
-  "no_laptop_24x7_passed": 7,
-  "no_laptop_24x7_percent": 70.0,
+  "missing_checkpoints": [],
+  "no_laptop_24x7_passed": 10,
+  "no_laptop_24x7_percent": 100.0,
   "no_laptop_24x7_total": 10,
-  "observed_at_utc": "2026-12-08T16:59:03.675122Z",
+  "observed_at_utc": "2026-12-08T17:12:41.555387Z",
   "one_roof_state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE",
   "publish_authorized": false,
   "schema": "ONE_ROOF_LIVE_STATE_V1",

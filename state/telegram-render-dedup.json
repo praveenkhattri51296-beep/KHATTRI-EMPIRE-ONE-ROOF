@@ -317,6 +317,19 @@
       "script_sha256": "57482558c9f6648f76b3f99690de23d144e1334a6b82f5cd5d454c625375e6fc",
       "video_sha256": "e3ef75ffa58fc27191e799696cba8311c4745c47d94ac4c65ce4aa680c9c12b4",
       "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 5,
+      "base_assets_fingerprint": "dfd1e4d600d9938f413db0ce8af5f5d12a9b36f2eace0efc3998cb7485b51cb3",
+      "channel": "instagram",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "9e3155a0550b5c1e5ab3dfc43a06a1dd96ee90be256abae3099f75f11ced4957",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-08T19:09:34.335154+00:00",
+      "script_id": "ig-ai-workflow-11:c2dcdd24089b",
+      "script_sha256": "c2dcdd24089ba376a052537204dd5d90fc5cbf6a598203dff79775b3926d6b4d",
+      "video_sha256": "bef6a401ff90d3778637774a0d0fe6d44ec420f68bca1dfa5aa050660045f2d9",
+      "voice_cues_count": 0
     }
   ],
   "version": 1

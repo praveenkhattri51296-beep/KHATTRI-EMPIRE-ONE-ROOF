@@ -272,3 +272,105 @@ trigger rather than assuming the cron is honoured.
 
 Start from: `invalid_grant` = owner must re-consent. The lane side is now verified
 end-to-end up to the upload call.
+
+---
+
+## Session record — 2026-12-09 (fourth pass): the 16-point gap is 2 secrets, and both are now written down
+
+The previous record said "supply secret 2 and 3". It did not say **what those
+secrets must contain**, so every session re-derived the schema from
+`ch1_owner_receipt_gate.py`. That stops here.
+
+### Verified, not asserted
+
+The two templates below were run through the real
+`scripts/ch1_materialize_owner_state.py` inside the real checkout, with no
+commits and nothing printed. Result:
+
+```json
+{"ok": true, "state": "READ_ONLY_CONTROL_VERIFIED",
+ "readonly_control_ready": true, "control_overall": "READ_ONLY_VERIFIED",
+ "owner_receipt_state": "VERIFIED_READ_ONLY_OWNER_CONTROL",
+ "failure_count": 0, "activation_ready": false}
+```
+
+and the scoring orchestrator then reported:
+
+```
+CH1 mission_breakdown: {'earned': 25, 'possible': 30}
+  expected_handle                  4/4  PASS
+  branding_integrity               5/5  PASS
+  verifier_package_integrity       5/5  PASS
+  portable_verifier_owner_run      5/5  PASS   <- was 0
+  local_owner_receipt_gate         6/6  PASS   <- was 0
+  activation_ready                 0/5  missing
+```
+
+**CH1 14/30 -> 25/30.** The remaining 5 are `activation_ready`, which is
+`activation_ready = False` as a literal in `ch1_control_gate.py` line 133, with
+`activation_requires` listing four things a read-only receipt cannot prove:
+a current branding backup receipt, an explicit owner-authorized customization
+scope, and a post-change official API read-back. That is a design decision, not
+a defect, and it must not be faked to move a number.
+
+### Secret 2 — `CH1_OWNER_RECEIPT_JSON`
+
+Exactly these 14 fields. Any extra or missing field fails the gate.
+
+```json
+{
+  "schema": 2,
+  "observed_at": "2026-12-09T00:00:00Z",
+  "handle": "@unfortunatelyhuman_",
+  "channel_id": "UCuy4vdFV3fHUmbhXCKmSHtg",
+  "verified_scopes": ["https://www.googleapis.com/auth/youtube.readonly"],
+  "exact_handle_verified": true,
+  "exact_channel_id_pinned": true,
+  "youtube_readonly_scope_verified": true,
+  "youtube_write_scope_absent": true,
+  "portable_verifier_v10_executed": true,
+  "oauth_token_revoked": true,
+  "verifier_build_id": "ch1-portable-v10-stdlib-pkce-ephemeral-token",
+  "channel_identity_evidence_reference": "youtube-studio-advanced-settings",
+  "execution_evidence_reference": "portable-v10-owner-run"
+}
+```
+
+Rules the gate enforces: `schema` must be the int `2`; `handle` and
+`verifier_build_id` must match `config/ch1-control-contract.json` exactly;
+`channel_id` must match `^UC[A-Za-z0-9_-]{22}$` **and** the pin below;
+`verified_scopes` must be exactly that one-element list;
+`observed_at` must be timezone-aware ISO-8601 and **less than 90 days old**, so
+refresh it when it ages out. Anything named `token`, `refresh_token`,
+`credentials`, `client_secret`, `oauth_code`, `cookie` and friends is rejected
+outright.
+
+### Secret 3 — `CH1_CHANNEL_PIN_JSON`
+
+```json
+{
+  "schema": 1,
+  "handle": "@unfortunatelyhuman_",
+  "channel_id": "UCuy4vdFV3fHUmbhXCKmSHtg",
+  "source": "owner-confirmed-youtube-studio-advanced-settings"
+}
+```
+
+Exactly four keys; `schema` is the int `1`; `source` must be that literal
+string; `channel_id` must equal the receipt's.
+
+### Order of operations, and why
+
+1. Re-consent YouTube first (`scripts/ch1_youtube_oauth_consent.py`) and update
+   `YT_TOKENS_MAIN`. Without a live token the lane produces and approves but
+   every upload is refused with `invalid_grant`.
+2. Add the two secrets.
+3. Next run calls `ch1_materialize_owner_state.py` (already wired into both
+   `ch1-daily-produce.yml` and `ch1-publish-approved.yml`), writes both private
+   files with mode 0600, and removes them again automatically if the gate is not
+   green — so a bad secret can never leave half-valid state behind.
+
+### Do not re-derive
+
+`ALLOWED_FIELDS` is 14 fields, `REQUIRED_EVIDENCE_FLAGS` is 6 flags, and both
+templates above are proven against the live gate. Start from them.

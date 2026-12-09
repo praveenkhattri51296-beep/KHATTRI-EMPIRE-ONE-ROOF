@@ -1,4 +1,4 @@
-import json,shutil,tempfile,unittest
+import json,re,shutil,tempfile,unittest
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from scripts.ch1_owner_receipt_gate import evaluate,REQUIRED_SCOPE
@@ -100,3 +100,79 @@ class Ch1OwnerReceiptGateTests(unittest.TestCase):
    root,path,r=self.fixture(temp);r['channel_id']='not-a-channel';r['credentials']={'access_token':'secret'};path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
   self.assertTrue(any('channel ID' in item for item in fail));self.assertTrue(any('forbidden private fields' in item for item in fail));self.assertFalse(report['ok'])
 if __name__=='__main__':unittest.main()
+
+
+class DocumentedTemplateDriftTests(unittest.TestCase):
+    """The copy-paste templates in docs must stay valid against the real gate.
+
+    docs/CH1-CONTINUITY.md publishes two templates for the owner secrets. They
+    were proven green when written (CH1 14/30 -> 25/30). If ALLOWED_FIELDS or
+    the pin schema changes, those templates silently rot and the Owner pastes a
+    secret that fails the gate -- with no obvious reason why. This pins the
+    documented shape to the code.
+    """
+
+    def _block(self, heading):
+        doc = (ROOT / "docs" / "CH1-CONTINUITY.md").read_text(encoding="utf-8")
+        section = doc.split(heading, 1)[1]
+        # stop at the next heading so a later section cannot supply the block
+        section = re.split(r"\n### ", section, 1)[0]
+        try:
+            block = section.split("```json", 1)[1].split("```", 1)[0]
+        except IndexError as exc:  # pragma: no cover - docs structure guard
+            raise AssertionError(f"no ```json template under {heading!r}") from exc
+        return json.loads(block)
+
+    def _documented_receipt(self):
+        return self._block("### Secret 2")
+
+    def _documented_pin(self):
+        return self._block("### Secret 3")
+
+    def test_documented_receipt_matches_the_gate_schema(self):
+        from scripts.ch1_owner_receipt_gate import ALLOWED_FIELDS, REQUIRED_EVIDENCE_FLAGS
+        receipt = self._documented_receipt()
+        self.assertEqual(set(receipt), ALLOWED_FIELDS,
+                         "documented receipt template drifted from ALLOWED_FIELDS")
+        for flag in REQUIRED_EVIDENCE_FLAGS:
+            self.assertIs(receipt[flag], True, f"{flag} must be the literal boolean true")
+        self.assertEqual(receipt["verified_scopes"], [REQUIRED_SCOPE])
+        self.assertIs(type(receipt["schema"]), int)
+        self.assertEqual(receipt["schema"], 2)
+
+    def test_documented_pin_matches_the_gate_schema(self):
+        pin = self._documented_pin()
+        self.assertEqual(set(pin), {"schema", "handle", "channel_id", "source"})
+        self.assertIs(type(pin["schema"]), int)
+        self.assertEqual(pin["schema"], 1)
+        self.assertEqual(pin["source"], "owner-confirmed-youtube-studio-advanced-settings")
+
+    def test_documented_template_actually_verifies_end_to_end(self):
+        """Run the real materialize + gate path with the documented templates."""
+        import os
+        import subprocess
+        import sys
+        receipt = self._documented_receipt()
+        pin = self._documented_pin()
+        # observed_at is fixed in the docs; refresh it so the 90-day rule holds
+        receipt = dict(receipt, observed_at=datetime.now(timezone.utc)
+                       .replace(microsecond=0).isoformat().replace("+00:00", "Z"))
+        env = dict(os.environ,
+                   CH1_OWNER_RECEIPT_JSON=json.dumps(receipt),
+                   CH1_CHANNEL_PIN_JSON=json.dumps(pin))
+        written = [ROOT / "state" / "ch1-owner-control-receipt.json",
+                   ROOT / "state" / "ch1-independent-channel-pin.json"]
+        try:
+            proc = subprocess.run(
+                [sys.executable, "scripts/ch1_materialize_owner_state.py"],
+                cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+            out = json.loads(proc.stdout)
+            self.assertEqual(proc.returncode, 0,
+                             f"documented templates do not verify: {out}")
+            self.assertTrue(out["readonly_control_ready"])
+            self.assertEqual(out["owner_receipt_state"], "VERIFIED_READ_ONLY_OWNER_CONTROL")
+            self.assertFalse(out["activation_ready"], "activation must stay false by design")
+        finally:
+            for path in written:
+                if path.exists():
+                    path.unlink()

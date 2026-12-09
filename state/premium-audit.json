@@ -6,45 +6,6 @@
    "ok": false,
    "score": 10,
    "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T11:57:04.892566+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 70,
-   "verdict": "NOT_PREMIUM_70",
-   "graded_at_utc": "2026-12-08T11:57:04.896285+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T12:05:16.183830+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
    "graded_at_utc": "2026-12-08T12:05:16.185784+00:00",
    "subject": "FB-DRAFT-001",
    "failed_criteria": [
@@ -2632,7 +2593,34 @@
    "failed_criteria": [
     "snappy_hook_present"
    ]
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T09:05:06.797555+00:00",
+   "subject": "fundamental-attribution-error-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T09:05:58.266680+00:00",
+   "subject": "fundamental-attribution-error-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T09:06:49.531355+00:00",
+   "subject": "fundamental-attribution-error-short-2",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-09T06:12:30.647126+00:00"
+ "updated_at_utc": "2026-12-09T09:06:49.531787+00:00"
 }

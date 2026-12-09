@@ -4,62 +4,6 @@
   {
    "channel": "Facebook",
    "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T12:18:36.174865+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T12:18:36.176667+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T12:18:36.180336+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T12:18:36.183102+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
    "score": 70,
    "verdict": "NOT_PREMIUM_70",
    "graded_at_utc": "2026-12-08T12:18:36.186822+00:00",
@@ -2581,7 +2525,43 @@
    "graded_at_utc": "2026-12-09T10:05:08.535006+00:00",
    "subject": "spotlight-effect-short-2",
    "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T10:23:19.837424+00:00",
+   "subject": "loss-aversion-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T10:30:07.456989+00:00",
+   "subject": "reciprocity-trap-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T10:31:27.255295+00:00",
+   "subject": "reciprocity-trap-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T10:32:46.076529+00:00",
+   "subject": "reciprocity-trap-short-2",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-09T10:05:08.536735+00:00"
+ "updated_at_utc": "2026-12-09T10:32:46.076987+00:00"
 }

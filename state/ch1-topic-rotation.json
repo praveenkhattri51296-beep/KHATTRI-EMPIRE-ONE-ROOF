@@ -1,6 +1,5 @@
 {
   "used_topic_ids": [
-    "darvo",
     "foot-in-the-door",
     "sunk-cost-fallacy",
     "triangulation",
@@ -29,6 +28,7 @@
     "trauma-bonding",
     "ben-franklin-effect",
     "gaslighting",
-    "love-bombing"
+    "love-bombing",
+    "darvo"
   ]
 }

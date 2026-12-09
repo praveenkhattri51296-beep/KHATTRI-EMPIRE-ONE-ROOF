@@ -134,6 +134,37 @@ jobs:
               time.sleep(20)
           PYWAIT
 
+      # Rebuild the two gitignored CH1 owner-control files
+      # (state/ch1-owner-control-receipt.json + state/ch1-independent-channel-pin.json)
+      # from repository secrets. A CI runner starts from a clean checkout, so
+      # without them ch1_control_gate reports readonly_control_ready=false and
+      # ch1_youtube_publish.publish() refuses EVERY upload -- the token being
+      # valid makes no difference. ch1-publish-approved.yml already did this;
+      # this producer workflow did not, which is why same-run publishing could
+      # never have worked. Exit 2 = secrets not set (recorded, not fatal: the
+      # run still produces renders); exit 1 = secrets present but invalid,
+      # which is a real failure and stops before a doomed publish attempt.
+      - name: Materialize CH1 owner-control state from secrets
+        if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+        env:
+          CH1_OWNER_RECEIPT_JSON: ${{ secrets.CH1_OWNER_RECEIPT_JSON }}
+          CH1_CHANNEL_PIN_JSON: ${{ secrets.CH1_CHANNEL_PIN_JSON }}
+        run: |
+          set +e
+          python3 scripts/ch1_materialize_owner_state.py
+          RC=$?
+          set -e
+          if [ "$RC" -eq 2 ]; then
+            echo "::notice title=CH1 owner-control secrets not set::publish will refuse every upload until CH1_OWNER_RECEIPT_JSON and CH1_CHANNEL_PIN_JSON exist."
+            echo "## CH1 owner-control: secrets not set" >> "$GITHUB_STEP_SUMMARY"
+            echo "Publish cannot succeed until \`CH1_OWNER_RECEIPT_JSON\` and \`CH1_CHANNEL_PIN_JSON\` are set." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$RC" -ne 0 ]; then
+            echo "::error title=CH1 owner-control invalid::materialize exited $RC -- the receipt/pin secrets are present but do not verify."
+            exit 1
+          fi
+
       - name: Publish videos approved during THIS run (before the runner dies)
         if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
         env:

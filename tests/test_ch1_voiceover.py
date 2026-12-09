@@ -567,3 +567,38 @@ class SeededLedgerTests(unittest.TestCase):
         for entry in voiceover._published_log(self.root)["entries"]:
             self.assertLessEqual(len(entry["opening_words"]), 40)
             self.assertNotIn("narration_text", entry)
+
+
+class Ch2VoiceBucketTests(unittest.TestCase):
+    """CH2's own bucket: four owner-locked characters, and the retired names stay dead."""
+
+    KIT = Path(__file__).resolve().parents[1] / "channel-kits" / "ch2" / "kit.json"
+
+    def _bucket(self):
+        import json as _json
+        return _json.loads(self.KIT.read_text(encoding="utf-8"))["voice_bucket"]
+
+    def test_bucket_is_ch2_only_and_authorises_nothing(self):
+        bucket = self._bucket()
+        self.assertEqual(bucket["scope"], "CH2_ONLY")
+        self.assertIs(bucket["authorizes_publish"], False)
+
+    def test_every_character_is_owner_confirmed(self):
+        expected = {"GOLU": "voice-22", "KHATTRI": "voice-25", "ROCKY": "voice-55", "PROFESSOR": "voice-08"}
+        characters = self._bucket()["characters"]
+        self.assertEqual({k: v["voice_id"] for k, v in characters.items()}, expected)
+        for row in characters.values():
+            self.assertIs(row["owner_confirmed"], True)
+
+    def test_no_ch1_or_ch3_voice_is_in_the_ch2_bucket(self):
+        bucket = self._bucket()
+        ch2_voices = {row["voice_id"] for row in bucket["characters"].values()}
+        for other in voiceover.load_bucket().values():
+            self.assertNotIn(other["voice_id"], ch2_voices)
+        self.assertIn("kokoro_onnx:am_onyx", bucket["excluded_for_ch2"])
+        self.assertIn("kokoro_onnx:am_michael", bucket["excluded_for_ch2"])
+
+    def test_retired_channel_names_cannot_come_back(self):
+        retired = self._bucket()["retired_identities"]
+        self.assertIn("Babloo Bawal", retired)
+        self.assertIn("Desi Dramebaz", retired)

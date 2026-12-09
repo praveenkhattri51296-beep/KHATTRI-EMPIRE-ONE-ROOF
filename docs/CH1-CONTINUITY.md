@@ -198,3 +198,77 @@ so the button and the poller must change together or every tap silently stops ma
 **A second, independent way to unblock without touching that file.** Telegram's `getUpdates` returns the full text of any normal message the Owner sends to the bot, and that text has no 64-byte cap. So "approve `<sha256>`" / "reject `<sha256>`" sent as a plain chat message is a viable owner-side path that needs no Telegram limit and no `CONTROL_PATHS` change — only an addition to the poller's update loop, which is the same blocked file. Recorded here so a future session can weigh it against changing the button encoding.
 
 **Do not re-diagnose this.** The chain above cost six PRs. Start from `telegram_send_ok_payload_rejected` and the 76-byte count.
+
+---
+
+## Session record — 2026-12-09 (third pass): the real publish blocker is a dead OAuth token
+
+Earlier passes in this session concluded that the 76-byte Telegram `callback_data`
+was what stopped publishing. That was **true but not the whole truth**: with the
+Owner's auto-approve switch actually delivered to every step, the pipeline now
+runs, records approvals, and reaches the YouTube upload call — where it fails for a
+completely different reason.
+
+### Run 48338254137 — the first readable publish failure
+
+```json
+"reason": "token refresh rejected: HTTP 400 invalid_grant (Token has been expired or revoked.)"
+```
+
+Three videos, same reason. `YT_TOKENS_MAIN` **is set** (envcheck reports `SET`), so
+this is not a missing secret: the refresh token exists but Google has revoked or
+expired it.
+
+**This is owner-only and cannot be fixed in the repo.** `AGENTS.md` L81:
+*"The YouTube refresh token can only come from a one-time Owner-run script with a
+real Google login in a real browser (`scripts/ch1_youtube_oauth_consent.py`) — this
+is Google's own consent requirement, not a repo rule, and no key/signature/agent can
+substitute for the Owner's own click."*
+
+Owner action: run `scripts/ch1_youtube_oauth_consent.py` with the real Google login,
+then update the `YT_TOKENS_MAIN` secret with the new refresh token.
+
+### The four bugs that hid it (all fixed this pass, all lane-side)
+
+| # | bug | effect |
+|---|---|---|
+1 | `produce()` always called `request_approval()` before the auto-approve branch | auto mode waited for a button that Telegram rejects; no record written |
+2 | failed send did `continue` | render never reached `manifest["pending"]`, so the publisher never saw it |
+3 | `CH1_AUTOPILOT_AUTO_APPROVE` wired only into `ch1-publish-approved.yml` | `auto_approve_enabled()` was **false** in the produce step despite the repo variable being `true` |
+4 | `OUT=$(python3 ...)` under GitHub's `bash -e` | the step died **at that line**, so `RC` was never read and no reason was ever printed |
+
+Bug 4 is why three consecutive PRs that added the reason to the step summary and
+then to the annotation all appeared to do nothing: they were downstream of the line
+that killed the step. It is now reproduced and verified locally by executing the
+real extracted step script under `bash -e`.
+
+### Verified state at `3eb2464`
+
+| item | value |
+|---|---|
+approvals ledger | **31** approved, 22 consumed → **9 auto-approvals created** this pass |
+publish quota | still `2026-12-07 / 4` — zero uploads, because every upload is refused |
+topic rotation | **30 / 30 used** |
+produce step | ✅ green |
+`ch1_control_gate` | rc=0, `readonly_control_ready:false` |
+`ch1_v10_package_gate` | rc=0, `ok:true` |
+`ch1_launch_schedule_gate` | rc=0, `ok:true` |
+
+### Two more real gaps found, not yet fixed (need an owner decision)
+
+**A. Topic bank is exhausted.** `ch1_script_writer.py` `_pick_topic()` falls back to
+`return topics[0]` once every id is in `used_topic_ids`. Rotation is 30/30, so every
+future cycle re-renders topic #1 while reporting `PREMIUM_100`. That is a
+green-but-idle pipeline. The bank lives in `ch1_script_writer.py`, which needs
+checking against `CONTROL_PATHS` before any change.
+
+**B. The 6-hourly cron under-fires.** `ch1-daily-produce.yml` declares
+`0 */6 * * *` (4/day), but the last six scheduled runs landed **7.5h to 19h apart**
+— including a 19-hour gap (2026-12-08 01:39 → 2026-12-08 20:56). GitHub drops
+scheduled events silently. For a 24/7 lane the schedule needs a second, offset
+trigger rather than assuming the cron is honoured.
+
+### Do not re-diagnose
+
+Start from: `invalid_grant` = owner must re-consent. The lane side is now verified
+end-to-end up to the upload call.

@@ -33,6 +33,7 @@ import hashlib
 import json
 import os
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -74,8 +75,30 @@ def _refresh_access_token(client_id: str, client_secret: str, refresh_token: str
     }).encode("utf-8")
     req = urllib.request.Request(TOKEN_ENDPOINT, data=body, method="POST",
                                   headers={"Content-Type": "application/x-www-form-urlencoded"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # A revoked/expired refresh token returns 400 invalid_grant, and a
+        # disabled account 401 invalid_client. Google's error CODE is a public
+        # identifier; no token, client id or secret is ever echoed back. The
+        # empire-token-lifecycle lane already surfaces HTTP_400 for CH1, so
+        # this keeps the publish path truthful and actionable instead of
+        # turning it into a bare "unexpected_error:HTTPError".
+        try:
+            detail = json.loads(exc.read().decode("utf-8", errors="replace"))
+        except (ValueError, UnicodeError, OSError):
+            detail = {}
+        code = str((detail or {}).get("error") or "")[:40]
+        desc = str((detail or {}).get("error_description") or "")[:120]
+        reason = f"token refresh rejected: HTTP {exc.code}"
+        if code:
+            reason += f" {code}"
+        if desc:
+            reason += f" ({desc})"
+        raise PublishRefused(reason) from None
+    except (urllib.error.URLError, OSError, ValueError, UnicodeError) as exc:
+        raise PublishRefused(f"token refresh unavailable: {type(exc).__name__}") from None
     token = payload.get("access_token")
     if not token:
         raise PublishRefused("token refresh did not return an access_token")

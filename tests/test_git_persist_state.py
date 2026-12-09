@@ -209,6 +209,23 @@ class GitPersistStateTests(unittest.TestCase):
         # exits 1, which aborts the step before the annotation is printed -- so
         # the pipeline must be made non-fatal or the annotation silently vanishes
         # exactly when the output is empty or fully filtered out.
+    def test_producer_receives_the_owner_auto_approve_switch(self) -> None:
+        """The auto-approve switch must reach the PRODUCE step, not only publish.
+
+        ch1-publish-approved.yml wired vars.CH1_AUTOPILOT_AUTO_APPROVE, but
+        ch1-daily-produce.yml never did. So with the switch ON in the repo
+        variables (confirmed live: AUTOAPPROVE=true), auto_approve_enabled() was
+        still false inside the producer, which therefore took the Telegram-tap
+        path -- and that message is rejected (76-byte callback_data against
+        Telegram's 64-byte cap), so no approval record was ever written and
+        nothing could publish.
+        """
+        repo_root = Path(__file__).resolve().parents[1]
+        text = (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
+        self.assertIn("vars.CH1_AUTOPILOT_AUTO_APPROVE", text,
+                      "the producer does not receive the owner's auto-approve switch; "
+                      "auto mode will silently behave as tap mode")
+
     def test_produce_retry_keeps_the_shell_non_fatal_inside_the_loop(self) -> None:
         """`set +e` must sit inside the retry loop, not once before it.
 

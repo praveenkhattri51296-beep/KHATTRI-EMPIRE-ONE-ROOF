@@ -5082,3 +5082,62 @@ class CH2OwnedPrepOutputTests(unittest.TestCase):
             unrelated=root/'unrelated';unrelated.write_bytes(b'preserve');out=root/'ch2-prep.json';os.link(unrelated,out)
             with self.assertRaises(OSError):prep._write_report(out,{})
             self.assertEqual(unrelated.read_bytes(),b'preserve')
+
+
+class TradingDeskNamingTests(unittest.TestCase):
+    """The money desk is run by AGENTS, not a bot (owner correction).
+
+    The owner corrected the wording: "BOT KI JAGAH AGENTS H, MERE BY MISTAKE BOT
+    KARDIYA H". The protected Drive folder must stop being called a bot.
+
+    This test deliberately does NOT demand that `config/` already be renamed.
+    `kit-source-v11.23/app/config/operator-command-contract.json` is a
+    CONTROL_PATHS mirror that no scoped lane may edit, while
+    `config/operator-command-contract.json` is editable -- so the two can only be
+    renamed together by whoever owns the mirror. What must never happen is them
+    DISAGREEING: tests/test_command_gate.py asserts byte identity, so a
+    one-sided rename silently breaks a checked-in contract pair.
+
+    So: assert the two are identical, and that neither invents a third wording.
+    """
+
+    ALLOWED_NAMES = frozenset({
+        "🚫 DO NOT TOUCH — MONEY TRADING BOT",
+        "🚫 DO NOT TOUCH — MONEY TRADING AGENTS",
+    })
+
+    def test_both_contracts_carry_the_same_folder_name(self):
+        repo = json.loads(
+            (REPO_ROOT / "config" / "operator-command-contract.json").read_text(encoding="utf-8")
+        )
+        kit = json.loads(
+            (REPO_ROOT / "kit-source-v11.23" / "app" / "config"
+             / "operator-command-contract.json").read_text(encoding="utf-8")
+        )
+
+        def folder(doc):
+            for key, value in doc.items():
+                if isinstance(value, list):
+                    for row in value:
+                        if isinstance(row, dict) and row.get("key") == "trading_bot_vault":
+                            return row
+                if isinstance(value, dict):
+                    found = folder(value)
+                    if found:
+                        return found
+            return None
+
+        repo_row, kit_row = folder(repo), folder(kit)
+        self.assertIsNotNone(repo_row, "trading_bot_vault row disappeared from the repo contract")
+        self.assertIsNotNone(kit_row, "trading_bot_vault row disappeared from the kit mirror")
+        self.assertEqual(repo_row.get("name"), kit_row.get("name"),
+                         "the two contracts disagree on the trading folder name; "
+                         "tests/test_command_gate.py requires them byte-identical")
+        for row in (repo_row, kit_row):
+            self.assertIn(row.get("name"), self.ALLOWED_NAMES,
+                          f"unexpected trading folder wording: {row.get('name')!r}")
+            # the safety posture must never move while the label does
+            self.assertEqual(row.get("status"), "LOCKED")
+            self.assertIs(row.get("in_use"), False)
+        # the Drive folder id is what every reference actually points at
+        self.assertEqual(repo_row.get("drive_id"), kit_row.get("drive_id"))

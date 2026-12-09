@@ -145,6 +145,58 @@ class ProduceTests(unittest.TestCase):
         self.assertEqual(result["requested"], [],
                          "a video the Owner was never offered is not 'requested'")
 
+    def test_failed_approval_send_carries_a_secret_free_diagnosis(self):
+        """A failed approval send must say WHY, without leaking the token.
+
+        request_approval() collapses a bad token shape, an HTTP 400/403 from
+        Telegram, a non-JSON body and a missing message_id into a single False.
+        That made the live CH1 blocker ('telegram_approval_request_failed' on
+        every video) impossible to act on. The diagnosis must classify the
+        failure and must never contain the token, the chat_id or Telegram's raw
+        response body.
+        """
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "request_approval", return_value=False):
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        failures = result["approval_failures"]
+        self.assertTrue(failures)
+        allowed = {
+            "token_shape_invalid", "chat_id_shape_invalid",
+            "telegram_http_400_bad_request", "telegram_http_401_unauthorized_token",
+            "telegram_http_403_forbidden_bot_blocked_or_no_access",
+            "telegram_http_404_chat_not_found", "telegram_http_429_rate_limited",
+            "telegram_network_unreachable", "telegram_send_unclassified",
+            "telegram_response_not_json", "telegram_ok_false", "telegram_send_ok",
+        }
+        for row in failures:
+            self.assertIn("diagnosis", row)
+            diag = row["diagnosis"]
+            # Either a known classification, or telegram_http_<code>: never free text,
+            # so no token, chat_id or Telegram response body can ride along.
+            self.assertTrue(diag in allowed or diag.startswith("telegram_http_"), diag)
+            self.assertNotIn("tok:)", diag)
+
+    def test_telegram_diagnosis_rejects_bad_shapes_without_network(self):
+        self.assertEqual(autopilot._telegram_send_diagnosis("", "123"), "token_shape_invalid")
+        self.assertEqual(autopilot._telegram_send_diagnosis("notatoken", "123"), "token_shape_invalid")
+        self.assertEqual(
+            autopilot._telegram_send_diagnosis("123456789:" + "A" * 34, "not-a-chat"),
+            "chat_id_shape_invalid",
+        )
+
+    def test_telegram_probe_runs_at_most_once_per_cycle(self):
+        """Three failed videos must not triple the outbound API traffic."""
+        calls = []
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "request_approval", return_value=False), \
+             mock.patch.object(autopilot, "_telegram_send_diagnosis",
+                               side_effect=lambda *a: calls.append(1) or "probe") as probe:
+            autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        self.assertEqual(len(calls), 1, "diagnosis probe fired more than once")
+        self.assertEqual(probe.call_count, 1)
+
     def test_stage1_autorun_result_is_included_and_never_blocks_production(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
         with mock.patch.dict("os.environ", env, clear=True), \

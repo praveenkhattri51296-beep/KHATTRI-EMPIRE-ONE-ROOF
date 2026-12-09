@@ -137,6 +137,67 @@ def _load_topic(topic_id: str) -> dict[str, Any] | None:
     return None
 
 
+def _telegram_send_diagnosis(token: str, chat_id: str) -> str:
+    """Explain WHY a Telegram approval button could not be delivered.
+
+    approval_gate.request_approval() collapses every failure path to False:
+    a bad token shape, an HTTP 400/403 from Telegram, a non-JSON body, or a
+    missing message_id all look identical from the caller. That made a real,
+    live CH1 blocker ("telegram_approval_request_failed" on every video)
+    impossible to act on -- the owner had no way to tell "bot was blocked"
+    from "chat_id is wrong" from "the send simply timed out".
+
+    This probes the same endpoint with a plain text message (no inline
+    keyboard, so a markdown/button problem cannot mask it) and returns a short,
+    secret-free code. It NEVER returns the token, the chat_id, or Telegram's
+    raw message body -- only a classification, so the value is safe to put in a
+    step summary or an ::error:: annotation.
+    """
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    if not token or not approval_gate.TOKEN_RE.fullmatch(token):
+        return "token_shape_invalid"
+    if not approval_gate.CHAT_ID_RE.fullmatch(str(chat_id)):
+        return "chat_id_shape_invalid"
+    payload = urllib.parse.urlencode({
+        "chat_id": chat_id,
+        "text": "CH1 approval-send self-test (safe to ignore)",
+        "disable_notification": "true",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendMessage", data=payload, method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 - fixed host
+            body = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # Telegram returns a structured error_code/description here. Classify it;
+        # never echo the raw body (it can contain the bot username / chat hints).
+        code = getattr(exc, "code", None)
+        if code == 400:
+            return "telegram_http_400_bad_request"
+        if code == 401:
+            return "telegram_http_401_unauthorized_token"
+        if code == 403:
+            return "telegram_http_403_forbidden_bot_blocked_or_no_access"
+        if code == 404:
+            return "telegram_http_404_chat_not_found"
+        if code == 429:
+            return "telegram_http_429_rate_limited"
+        return f"telegram_http_{code or 'unknown'}"
+    except urllib.error.URLError:
+        return "telegram_network_unreachable"
+    except (OSError, ValueError, UnicodeDecodeError):
+        return "telegram_send_unclassified"
+    if not isinstance(body, dict):
+        return "telegram_response_not_json"
+    if body.get("ok") is not True:
+        return "telegram_ok_false"
+    return "telegram_send_ok"
+
+
 def produce(
     voiceover_module,
     video_assembler_module,
@@ -187,6 +248,9 @@ def produce(
     # A video that reached every gate but could not be offered to the Owner is a
     # real failure, not a success: it exists nowhere the Owner can approve it.
     approval_failures: list[dict[str, Any]] = []
+    # Probe Telegram at most once per cycle: three failed videos must not
+    # triple the API traffic against an endpoint that may be rate-limiting us.
+    telegram_diagnosis: str | None = None
     for i, (kind, script, meta, size) in enumerate(jobs):
         slug = f"{scripts_result['topic_id']}-{kind}-{i}"
         audio_path = AUDIO_DIR / f"{slug}.mp3"
@@ -326,10 +390,13 @@ def produce(
                 description_preview=meta["description"],
             )
             if not asked:
+                if telegram_diagnosis is None:
+                    telegram_diagnosis = _telegram_send_diagnosis(token, chat_id)
                 approval_failures.append({
                     "video_sha256": video_sha256,
                     "kind": kind,
                     "reason": "telegram_approval_request_failed",
+                    "diagnosis": telegram_diagnosis,
                 })
                 continue
             # Stored relative to ROOT (not absolute) so the manifest stays valid

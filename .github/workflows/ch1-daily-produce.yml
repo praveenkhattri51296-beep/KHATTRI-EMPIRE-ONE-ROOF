@@ -216,8 +216,17 @@ jobs:
           # error -- and must fail this step. Hiding it (continue-on-error)
           # is exactly how a dead CH1 token stayed invisible while the run
           # reported success. Nothing here bypasses the approval gate.
+          # `bash -e` (GitHub's default for `run:`) aborts the step the moment a
+          # command substitution exits non-zero -- i.e. at `OUT=$(...)` itself,
+          # before RC is even read. That is why every failing publish reported
+          # nothing but a bare "Process completed with exit code 1": no log, no
+          # summary, no annotation, and the real reason was lost. Capture the
+          # exit code under `set +e` and restore `-e` afterwards, so the reason
+          # is always reported instead of the reporting dying first.
+          set +e
           OUT=$(python3 scripts/ch1_daily_autopilot.py --publish-approved 2>&1)
           RC=$?
+          set -e
           echo "$OUT"
           echo "## Same-run publish result (rc=$RC)" >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
@@ -229,10 +238,19 @@ jobs:
             # the API and are the only channel that survives this environment's
             # unreadable job logs. Printing only a generic "see the summary"
             # message made a real PublishRefused indistinguishable from a crash.
+            # GitHub runs this script under `bash -e`. A diagnostic pipeline
+            # that legitimately finds no match (grep exits 1, or head closes the
+            # pipe first) would therefore kill the step HERE -- before the
+            # annotation is ever written -- which is exactly what happened: the
+            # run reported only a bare "Process completed with exit code 1" and
+            # the real reason stayed invisible. Extract under `set +e` so the
+            # reporting path can never be what fails.
+            set +e
             REASON=$(printf '%s\n' "$OUT" | grep -o '"reason": *"[^"]*"' | head -3 | cut -c1-260 | tr '\n' ' ')
             if [ -z "$REASON" ]; then
               REASON=$(printf '%s\n' "$OUT" | grep -v '^[[:space:]]*$' | tail -3 | cut -c1-260 | tr '\n' ' ')
             fi
+            set -e
             echo "::error title=CH1 publish failed (rc=$RC)::${REASON:-no diagnostic output}"
             exit "$RC"
           fi
@@ -254,18 +272,26 @@ jobs:
           # in both the log and the summary. Echo the JSON like the same-run
           # step does, and surface a non-zero exit as a readable annotation.
           set -uo pipefail
+          # Same `bash -e` trap as the step above: without this the step dies at
+          # the command substitution and reports nothing at all.
+          set +e
           OUT=$(python3 scripts/ch1_daily_autopilot.py --publish-approved 2>&1)
           RC=$?
+          set -e
           echo "$OUT"
           echo "## Cross-run publish result (rc=$RC)" >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           echo "$OUT" | tail -60 >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           if [ "$RC" -ne 0 ]; then
+            # Same `bash -e` trap as the same-run step: never let the
+            # diagnostic extraction itself abort the step.
+            set +e
             REASON=$(printf '%s\n' "$OUT" | grep -o '"reason": *"[^"]*"' | head -3 | cut -c1-260 | tr '\n' ' ')
             if [ -z "$REASON" ]; then
               REASON=$(printf '%s\n' "$OUT" | grep -v '^[[:space:]]*$' | tail -3 | cut -c1-260 | tr '\n' ' ')
             fi
+            set -e
             echo "::error title=CH1 cross-run publish failed (rc=$RC)::${REASON:-no diagnostic output}"
             exit "$RC"
           fi

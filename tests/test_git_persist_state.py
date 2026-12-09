@@ -245,6 +245,57 @@ class GitPersistStateTests(unittest.TestCase):
                 "auto mode will silently behave as tap mode in that step",
             )
 
+    def test_publish_steps_report_the_reason_under_bash_e(self) -> None:
+        """A failing publish must still be able to say WHY it failed.
+
+        GitHub runs `run:` blocks under `bash -e`, so a bare
+        `OUT=$(python3 ...)` aborts the step the instant the command exits
+        non-zero -- before RC is read, before the step summary, and before the
+        error annotation. Live symptom: every failed publish produced only
+        "Process completed with exit code 1", with no log, no summary and no
+        reason, because the reporting code itself was what died first.
+
+        Executes the real step script with a stub interpreter that fails, and
+        asserts the annotation is emitted.
+        """
+        import os
+        import re
+        import subprocess
+        import tempfile
+
+        import yaml
+
+        repo_root = Path(__file__).resolve().parents[1]
+        doc = yaml.safe_load(
+            (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
+        )
+        steps = doc["jobs"]["produce"]["steps"]
+        payload = '{"ok": false, "failed": [{"reason": "YT_CREDENTIALS not set"}]}'
+
+        for prefix in ("Publish videos approved during THIS run",
+                       "Publish any already-approved videos"):
+            step = next(x for x in steps if str(x.get("name", "")).startswith(prefix))
+            script = re.sub(r"\$\{\{.*?\}\}", "", step["run"])
+            bindir = tempfile.mkdtemp()
+            stub = Path(bindir) / "python3"
+            stub.write_text(
+                '#!/bin/bash\nprintf \'%s\\\\n\' "$PAYLOAD"\nexit 1\n', encoding="utf-8"
+            )
+            stub.chmod(0o755)
+            env = dict(os.environ)
+            env.pop("GITHUB_STEP_SUMMARY", None)
+            env.update(PATH=bindir + os.pathsep + os.environ["PATH"], PAYLOAD=payload,
+                       GITHUB_STEP_SUMMARY=os.path.join(bindir, "summary"))
+            proc = subprocess.run(["bash", "-e", "-c", script], env=env,
+                                  capture_output=True, text=True, timeout=60)
+            annotations = [ln for ln in proc.stdout.splitlines() if ln.startswith("::error")]
+            self.assertEqual(proc.returncode, 1, f"{prefix}: must still fail on a failed publish")
+            self.assertTrue(annotations,
+                            f"{prefix}: failed publish emitted no annotation -- under `bash -e` "
+                            "the capture killed the step before it could report a reason")
+            self.assertIn("YT_CREDENTIALS", annotations[0],
+                          f"{prefix}: annotation does not carry the real reason")
+
     def test_produce_retry_keeps_the_shell_non_fatal_inside_the_loop(self) -> None:
         """`set +e` must sit inside the retry loop, not once before it.
 

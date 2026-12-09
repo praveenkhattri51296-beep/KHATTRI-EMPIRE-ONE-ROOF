@@ -350,7 +350,7 @@ jobs:
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
             --message "CH1 autopilot: persist topic-rotation/publish-quota/dedup state [skip ci]" \
-            --files state/ch1-topic-rotation.json state/ch1-publish-quota.json state/ch1-publish-approvals.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json state/voice-theme-heal-log.json
+            --files state/ch1-topic-rotation.json state/ch1-voice-rotation.json state/ch1-publish-quota.json state/ch1-publish-approvals.json state/ch1-published-takes.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json state/voice-theme-heal-log.json
 
       # Premium audit entries MUST reach main even on workflow_dispatch dry-runs
       # (the step above skips them: schedule || dry_run == false). Without this,
@@ -365,4 +365,4 @@ jobs:
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
             --message "CH1 autopilot: persist premium audit [skip ci]" \
-            --files state/premium-audit.json state/voice-theme-heal-log.json
+            --files state/premium-audit.json state/voice-theme-heal-log.json state/ch1-voice-rotation.json state/ch1-published-takes.json

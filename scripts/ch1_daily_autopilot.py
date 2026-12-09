@@ -388,12 +388,26 @@ def produce(
             # video could pass every gate, be recorded as requested, and still have
             # no approval row the Owner could ever tap -- a silent dead end. Record
             # it as a visible per-video failure instead of dropping it on the floor.
-            asked = approval_gate.request_approval(
-                token, chat_id,
-                video_sha256=video_sha256,
-                title=meta["title"],
-                description_preview=meta["description"],
-            )
+            # When the Owner's standing auto-approve switch is ON, the per-video
+            # Telegram tap is not the approval path at all: record_auto_approval()
+            # is. Sending a button first is not just redundant, it is a dead end --
+            # that message carries a 76-byte callback_data against Telegram's
+            # 64-byte cap, so it is rejected with 400 BUTTON_DATA_INVALID, never
+            # writes a state record, and then is_approved() refuses the hash (no
+            # record) *and* publish_approved() never sees the video because it was
+            # skipped below. Auto mode therefore has to record its own decision
+            # directly instead of waiting for a button that cannot be delivered.
+            # The switch is owner-controlled and OFF by default; with it off this
+            # branch is not taken and the Telegram tap remains the only path.
+            if approval_gate.auto_approve_enabled():
+                asked = approval_gate.record_auto_approval(video_sha256, str(meta["title"]))
+            else:
+                asked = approval_gate.request_approval(
+                    token, chat_id,
+                    video_sha256=video_sha256,
+                    title=meta["title"],
+                    description_preview=meta["description"],
+                )
             if not asked:
                 if telegram_diagnosis is None:
                     telegram_diagnosis = _telegram_send_diagnosis(token, chat_id)
@@ -403,7 +417,16 @@ def produce(
                     "reason": "telegram_approval_request_failed",
                     "diagnosis": telegram_diagnosis,
                 })
-                continue
+                # Do NOT skip recording the render. A failed Telegram send in
+                # TAP mode genuinely leaves the video unapprovable by anyone, so
+                # there is nothing to publish and skipping is correct. In AUTO
+                # mode the approval decision does not depend on Telegram at all
+                # (record_auto_approval already wrote it), so dropping the video
+                # here would discard a fully approved render purely because a
+                # notification could not be delivered -- and if we fall through,
+                # the same-run publish step gets a real chance to upload it.
+                if not approval_gate.auto_approve_enabled():
+                    continue
             # Stored relative to ROOT (not absolute) so the manifest stays valid
             # after being restored into a different checkout -- e.g. a later,
             # separate GitHub Actions run that pulls this run's video artifact
@@ -423,8 +446,15 @@ def produce(
 
     if not dry_run:
         _save_manifest(manifest)
+    # In AUTO mode an approval-notification failure is a cosmetic problem, not a
+    # production failure: the render exists, its approval record exists, and the
+    # publish step can use it. Reporting ok:false there would fail an otherwise
+    # healthy scheduled cycle over a notification (and, before the retry fix, it
+    # fired the whole produce twice). In TAP mode it stays fatal, because the
+    # Owner genuinely cannot approve anything that never reached them.
+    blocking_approval_failures = [] if approval_gate.auto_approve_enabled() else approval_failures
     return {
-        "ok": not approval_failures,
+        "ok": not blocking_approval_failures,
         "dry_run": dry_run,
         "topic_id": scripts_result["topic_id"],
         "requested": requested,

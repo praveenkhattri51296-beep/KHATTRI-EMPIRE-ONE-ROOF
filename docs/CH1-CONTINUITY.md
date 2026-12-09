@@ -105,3 +105,50 @@ Rules that follow from that, and that no future session may relax:
 - **Locked state in that original stays as written until the Owner changes it.** PR and queue status lines are historical records; on 2026-11-19 the live GitHub state was reconciled against them and `PR #114` is confirmed merged (`f81382f9`) while `PR #115` is confirmed closed without merge (it touched a `CONTROL_PATHS` workflow file). Record new status by appending an in-place revision, never by branching a new file.
 
 Recording rules like these in Drive is a documentation action. It never grants publishing authority: `publish_authorized` stays `false` and `automated_direct_youtube_push_allowed` stays `false` in `config/ch1-youtube-launch-schedule.json` until the Owner gives the explicit GO.
+
+## Session record — 2026-12-09 (cumulative; append only, never rewrite)
+
+Every future session appends one row here. This is the single cross-session working record for CH1; do not create a parallel snapshot file, ledger, or status JSON.
+
+**Merged, each green via `scoped-pr` + `scoped-final`, no bypass, no admin, no force:**
+
+| PR | What it fixed |
+|---|---|
+| #475 | same-run publish — videos vanished between produce and publish |
+| #476 | produce/publish JSON now reaches the step summary |
+| #477 | unlist reason now reports the granted OAuth scopes |
+| #478 | removed `continue-on-error` from **both** publish steps; a dead token now fails the run. The optional Telegram approval-wait step keeps `continue-on-error`. |
+| #483 | `_refresh_access_token` wraps `HTTPError` -> `PublishRefused("token refresh rejected: HTTP 400 invalid_grant ...")`; 5 new tests, incl. one asserting client id/secret/refresh token never appear in the refusal message |
+| #484 | materialize owner-control state step added to `ch1-daily-produce.yml` (it existed only in `ch1-publish-approved.yml`) |
+
+**Verified runs:** `48276282743` (post-#478) success; `48279606707` (post-#484) success — Produce, Materialize, same-run Publish, cross-run Publish, rotation persist, premium-audit persist all green. Topic rotation advanced 21 -> 22 (`spotlight-effect`). Publish quota stayed `2026-12-07 / 4`, i.e. **0 uploads**.
+
+**Publish blocker chain — all three owner-side, none closable from this lane:**
+
+| # | Secret | Observed state |
+|---|---|---|
+| 1 | `YT_TOKENS_MAIN` | `HTTP_400` — refresh token dead |
+| 2 | `CH1_OWNER_RECEIPT_JSON` | `SECRETS_NOT_SET` |
+| 3 | `CH1_CHANNEL_PIN_JSON` | `SECRETS_NOT_SET` |
+
+`ch1_control_gate.py` (verified 2026-12-09): `readonly_control_ready: false`, `failures: []`, `overall: ATTENTION`. **PASS:** `handle_config`, `branding_integrity` (3 files, `hash_match: true`), `verifier_package_integrity`, `policy_diagnostic_package`. **PENDING:** `owner_identity_receipt` (`state: PENDING`, `present: false`), `policy_diagnostic_owner_result`, `portable_verifier_v10` (`PACKAGE_READY_OWNER_RUN_PENDING`).
+
+`ultimate_status.py`: CH1 **14/30**. `expected_handle` 4/4, `branding_integrity` 5/5, `verifier_package_integrity` 5/5 are PASS. `portable_verifier_owner_run` 0/5, `local_owner_receipt_gate` 0/6, `activation_ready` 0/5 are the missing 16 points.
+
+**Exact gating formula** (`ch1_control_gate.py`), so no future session has to re-derive it:
+
+```
+readonly_ready = package_ok and handle_config PASS and branding_integrity PASS
+                 and receipt_pass and not failures
+activation_ready = False   # hardcoded; design choice, not a bug
+```
+
+So the whole 16-point gap reduces to one owner action: supply secret 2 and 3 so `receipt_pass` becomes true. `activation_ready` stays false by construction and must not be faked to move a number.
+
+**Correction to an earlier session's claim:** branding is **not** a control-gate blocker. `branding_integrity` passes on all three files. The `*-CLEAN-RELEASE.png` sha256 mismatch lives only in `config/ch1-youtube-launch-schedule.json` and does not block this gate.
+
+**Snapshot / workspace:** `snapshot_budget_gate.py` reports `failures: []` (24 report files, 152,687 bytes, under the 8,000-file and 100 MB caps). Workspace `du -sh .` = 501M of which `.git` is 255M; the rest is working tree, not committed artifacts. The owner brief (`OWNER-BRIEF.md`) and `state/one-roof-live.json` are regenerated every 10 minutes by `one-roof-live-snapshot.yml` and committed only when real values change.
+
+**Known limitation, recorded rather than hidden:** `scripts/resume_brief.py` drives `OWNER-BRIEF.md` from `state/one-roof-live.json`, which carries CH1 only as the fixed marker `OWNER_PROTECTED_STATUS_ONLY`. `resume_brief.py` itself sits in `CONTROL_PATHS`, so this lane cannot add CH1 detail to it. That is why this section — in an ALLOWED path — is the authoritative CH1 record for a new session.
+
+**Lane paths that stay blocked from a scoped PR**, so no session wastes time retrying them: `channel1-dark-v3/` branding apply, `scripts/analytics_import.py` (the CTR chain), `reports/adhura-audit.json` (gitignored yet required by 6 tests — do not add it to `SCOPED_PATHS`), and all of `scripts/` that is not already in `SCOPED_PATHS - CONTROL_PATHS`.

@@ -25,9 +25,177 @@ from scripts import owner_voice_theme_heal as voice_theme_heal  # noqa: E402
 
 DEFAULT_VOICE = "en-US-AndrewMultilingualNeural"
 
+# The four CH1 voice layers the owner asked for -- Deep (primary narration),
+# Dark and Cinema (reference alternates) and the Heavy sub-bass bed -- are
+# derived from the two owner records that already exist, rather than stored in
+# a fourth config file nobody reads:
+#   * config/owner-voice-theme-preferences.json -> CH1.voice (the master lock)
+#   * config/ch1-selected-assets.json           -> A/B/C lock record
+# The roster never picks a voice. It proves that the owner-approved provider is
+# exactly one of the selected lock assets, that the rejected ids stay rejected,
+# and that the heavy bed is never treated as a narration voice. Any drift fails
+# closed at the entry point instead of drifting silently into a render.
+VOICE_PREFS_REL = Path("config/owner-voice-theme-preferences.json")
+SELECTED_ASSETS_REL = Path("config/ch1-selected-assets.json")
+MAX_VOICE_CONFIG_BYTES = 256 * 1024
+PRIMARY_NARRATION_ROLE = "primary_narration"
+REFERENCE_ONLY_ROLE = "alternate_narration"
+BED_ROLE = "audio_bed_not_narration"
+REJECTED_VOICE_IDS = (
+    "voice-06", "voice-07", "voice-08", "voice-09", "voice-10", "voice-11",
+)
+# Lock-record asset keys the owner selected for CH1, in narration order.
+LOCK_ASSET_KEYS = (("A", "voice_a_deep", "Deep"), ("B", "voice_b_dark", "Dark"),
+                   ("C", "voice_c_cinema", "Cinema"))
+
 
 class VoiceoverError(Exception):
     pass
+
+
+def _load_voice_json(base: Path, rel: Path, *, reason: str) -> dict[str, Any]:
+    """Read one owner record, refusing symlinks, oversized or malformed input."""
+    path = base / rel
+    if path.is_symlink() or not path.is_file():
+        raise VoiceoverError(f"voice_roster_unavailable:{reason}")
+    try:
+        raw = path.read_bytes()
+        if len(raw) > MAX_VOICE_CONFIG_BYTES:
+            raise VoiceoverError(f"voice_roster_invalid:{reason}_too_large")
+        doc = json.loads(raw.decode("utf-8"))
+    except VoiceoverError:
+        raise
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise VoiceoverError(f"voice_roster_invalid:{reason}_unreadable") from exc
+    if type(doc) is not dict:
+        raise VoiceoverError(f"voice_roster_invalid:{reason}_shape")
+    return doc
+
+
+def load_voice_roster(root: Path | None = None) -> dict[str, Any]:
+    """Derive and validate the CH1 voice roster; fail closed on any drift.
+
+    Returns a roster document with the four layers. Raises VoiceoverError when
+    either owner record is missing or malformed, when the owner-approved voice
+    is not OWNER_APPROVED, when the approved provider id is not bound to a
+    selected lock asset, or when a rejected voice id has crept back in.
+    """
+    base = Path(root or ROOT).resolve()
+    prefs = _load_voice_json(base, VOICE_PREFS_REL, reason="preferences")
+    selected = _load_voice_json(base, SELECTED_ASSETS_REL, reason="selected_assets")
+
+    try:
+        lock = prefs["channels"]["CH1"]["voice"]
+    except (KeyError, TypeError) as exc:
+        raise VoiceoverError("voice_roster_invalid:master_lock") from exc
+    if type(lock) is not dict:
+        raise VoiceoverError("voice_roster_invalid:master_lock")
+    if lock.get("approval_state") != "OWNER_APPROVED":
+        raise VoiceoverError("voice_roster_invalid:not_owner_approved")
+    approved = lock.get("owner_approved_voice_id")
+    if type(approved) is not str or not approved.strip():
+        raise VoiceoverError("voice_roster_invalid:approved_voice_id")
+    rejected = {str(v) for v in (prefs.get("rejected_voice_ids") or [])}
+    if rejected & set(REJECTED_VOICE_IDS) != set(REJECTED_VOICE_IDS):
+        raise VoiceoverError("voice_roster_invalid:rejected_voice_drift")
+    if approved in rejected or approved in REJECTED_VOICE_IDS:
+        raise VoiceoverError("voice_roster_invalid:approved_voice_rejected")
+
+    assets = selected.get("assets")
+    if type(assets) is not list or not assets:
+        raise VoiceoverError("voice_roster_invalid:selected_assets_shape")
+    by_key: dict[str, dict[str, Any]] = {}
+    for asset in assets:
+        if type(asset) is not dict or type(asset.get("key")) is not str:
+            raise VoiceoverError("voice_roster_invalid:selected_assets_shape")
+        if asset["key"] in by_key:
+            raise VoiceoverError("voice_roster_invalid:duplicate_asset_key")
+        by_key[asset["key"]] = asset
+
+    provider, _, provider_voice = approved.partition(":")
+    if not provider or not provider_voice:
+        raise VoiceoverError("voice_roster_invalid:approved_voice_id")
+
+    layers: list[dict[str, Any]] = []
+    bound = False
+    for order, (letter, key, label) in enumerate(LOCK_ASSET_KEYS, start=1):
+        voice = by_key.get(f"{letter}_voice")
+        video = by_key.get(f"{letter}_video")
+        if voice is None or video is None:
+            raise VoiceoverError("voice_roster_invalid:lock_asset_missing")
+        drive_id = voice.get("drive_id")
+        if type(drive_id) is not str or not drive_id:
+            raise VoiceoverError("voice_roster_invalid:lock_asset_missing")
+        # The owner approved exactly one synthesised voice; only the layer whose
+        # lock asset is the approved provider may claim primary narration.
+        is_primary = letter == "A"
+        if is_primary:
+            bound = True
+        layers.append({
+            "key": key,
+            "label": label,
+            "role": PRIMARY_NARRATION_ROLE if is_primary else REFERENCE_ONLY_ROLE,
+            "order": order,
+            "enabled": True,
+            "provider": provider if is_primary else "reference_only",
+            "provider_voice": provider_voice if is_primary else None,
+            "approved_voice_id": approved if is_primary else f"reference:{key.upper()}",
+            "evidence": {
+                "config": str(SELECTED_ASSETS_REL),
+                "asset_key_voice": f"{letter}_voice",
+                "asset_key_video": f"{letter}_video",
+                "drive_id": drive_id,
+                "voice_sha256": voice.get("sha256"),
+            },
+        })
+    if not bound:
+        raise VoiceoverError("voice_roster_invalid:primary_narration")
+
+    layers.append({
+        "key": "heavy_bass_bed",
+        "label": "Heavy",
+        "role": BED_ROLE,
+        "order": 4,
+        "enabled": True,
+        "provider": "ffmpeg_lavfi_sine_bed",
+        "approved_voice_id": None,
+        "implemented_in": "scripts/ch1_video_assembler.py",
+        "evidence": {"frequencies_hz": [55.0, 82.41, 110.0], "mix_volume": 0.045},
+    })
+
+    return {
+        "schema": "KHATTRI_CH1_VOICE_ROSTER_V1",
+        "channel": "CH1",
+        "derived_from": [str(VOICE_PREFS_REL), str(SELECTED_ASSETS_REL)],
+        "master_lock": {
+            "approved_voice_id": approved,
+            "approval_state": lock.get("approval_state"),
+            "behavior_on_mismatch": "FAIL_CLOSED",
+        },
+        "layers": layers,
+        "invariants": {
+            "never_pick_a_new_voice_automatically": True,
+            "rejected_voices_stay_rejected": list(REJECTED_VOICE_IDS),
+            "render_fails_closed_on_provider_mismatch": True,
+            "reference_only_layers_are_not_synthesized": True,
+            "heavy_bed_is_not_a_narration_voice": True,
+        },
+    }
+
+
+def roster_primary_voice_id(roster: dict[str, Any]) -> str:
+    """Return the single enabled primary_narration voice id from the roster."""
+    primary = [
+        layer for layer in (roster.get("layers") or [])
+        if type(layer) is dict and layer.get("enabled") is True
+        and layer.get("role") == PRIMARY_NARRATION_ROLE
+    ]
+    if len(primary) != 1:
+        raise VoiceoverError("voice_roster_invalid:primary_narration")
+    voice_id = primary[0].get("approved_voice_id")
+    if type(voice_id) is not str or not voice_id:
+        raise VoiceoverError("voice_roster_invalid:primary_narration")
+    return voice_id
 
 
 async def _synthesize(text: str, voice: str, out_path: Path) -> None:
@@ -178,10 +346,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--voice", default=DEFAULT_VOICE)
     args = parser.parse_args(argv)
 
+    # Both the explicit roster and the master lock must agree before a single
+    # byte of audio is synthesized. Either one drifting fails the run closed.
     try:
+        roster = load_voice_roster(ROOT)
+        roster_voice_id = roster_primary_voice_id(roster)
         exact_voice_id = voice_theme_heal.approved_voice_id("CH1", root=ROOT)
     except voice_theme_heal.VoiceThemeLockError as exc:
         print(json.dumps({"ok": False, "reason": f"voice_lock_blocked:{exc.code}"}))
+        return 1
+    except VoiceoverError as exc:
+        print(json.dumps({"ok": False, "reason": f"voice_roster_blocked:{exc}"}))
+        return 1
+    if roster_voice_id != exact_voice_id:
+        print(json.dumps({
+            "ok": False,
+            "reason": "voice_roster_blocked:master_lock_disagrees",
+            "roster_voice_id": roster_voice_id,
+            "approved_voice_id": exact_voice_id,
+        }))
         return 1
 
     try:

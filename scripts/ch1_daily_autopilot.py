@@ -343,10 +343,6 @@ def produce(
             extra={
                 "orientation": "landscape" if kind == "long" else "vertical",
                 "scene_image_prompts": assembly.get("scene_image_prompts") if isinstance(assembly, dict) else None,
-                # The assembler reports the wordmark it actually drew; the
-                # branding criterion grades that evidence, never a contract
-                # file that only says a watermark is required.
-                "brand_marks": assembly.get("brand_marks") if isinstance(assembly, dict) else None,
                 "narration_text": script["narration_text"],
                 "kind": kind,
                 "hook": script.get("hook") or "",

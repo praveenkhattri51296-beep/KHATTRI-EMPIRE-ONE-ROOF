@@ -438,10 +438,6 @@ def assemble_video(
         "scene_image_prompts": [m["prompt"] for m in scene_meta],
         "scene_image_sha256s": [m["image_sha256"] for m in scene_meta],
         "scene_image_sources": [m["source"] for m in scene_meta],
-        # Report the mark that was actually drawn, so a grader can check the
-        # render's identity instead of trusting a contract file that merely
-        # says a watermark is required.
-        "brand_marks": [CHANNEL_WORDMARK],
     }
 
 

@@ -108,6 +108,26 @@ def pick_next_topic(topics: list[dict[str, Any]], state: dict[str, Any],
     for row in topics:
         if row["id"] not in used:
             return row
+    # Every topic has been used, so the bank is exhausted and rotation has to
+    # wrap. Return the LEAST recently used topic, not topics[0].
+    #
+    # used_topic_ids is kept in recency order: _save_rotation_state removes a
+    # re-used id and appends it again, so index 0 is the oldest use. Returning
+    # topics[0] here (bank order, not recency order) meant that once all 30 ids
+    # were consumed every cycle re-rendered the SAME topic -- topic #1 -- forever,
+    # while the audit recorded PREMIUM_100. A green pipeline producing the same
+    # video every six hours is green-but-idle, not working.
+    used_order = [tid for tid in state.get("used_topic_ids", []) if isinstance(tid, str)]
+    by_id = {row["id"]: row for row in topics}
+    if used_order and set(used_order) == set(by_id):
+        return by_id[used_order[0]]
+    if not used_order:
+        return topics[0]
+    # Partial/foreign state (ids that are no longer in the bank): fall back to
+    # whichever topic was used longest ago, else the first unused one above.
+    for tid in used_order:
+        if tid in by_id:
+            return by_id[tid]
     return topics[0]
 
 

@@ -226,6 +226,34 @@ class ProduceTests(unittest.TestCase):
                            "test must be replaced with a positive assertion")
         self.assertGreater(len(reject.encode()), 64)
 
+    def test_both_scheduled_crons_are_declared_and_are_idempotent_by_design(self):
+        """A dropped cron must not mean a dropped cycle.
+
+        Observed scheduled gaps on this lane ran from 7.5h up to 19h against a
+        declared 6h cadence, because GitHub drops scheduled events silently. A
+        single cron has no fallback, so a dropped tick is a lost produce cycle
+        for a lane that is supposed to run 24/7.
+
+        Two offset crons halve that exposure. This test pins both the presence
+        of the second trigger and the property that makes a double-fire safe:
+        runs are serialised by a non-cancelling concurrency group, so an offset
+        trigger can never overlap the primary one.
+        """
+        import yaml
+
+        repo_root = Path(__file__).resolve().parents[1]
+        doc = yaml.safe_load(
+            (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
+        )
+        crons = [row["cron"] for row in doc[True]["schedule"]]
+        self.assertGreaterEqual(len(crons), 2,
+                                "only one cron: a silently dropped tick loses the whole cycle")
+        self.assertIn("0 */6 * * *", crons, "the declared 6-hourly primary cron disappeared")
+        self.assertIn("30 3,9,15,21 * * *", crons, "the offset backup cron is missing")
+        # overlap safety: offset runs queue, never cancel the running one
+        self.assertEqual(doc["concurrency"]["cancel-in-progress"], False,
+                         "an offset trigger must not cancel the primary run mid-produce")
+
     def test_auto_approve_records_its_own_decision_without_telegram(self):
         """With CH1_AUTOPILOT_AUTO_APPROVE=true the tap is not the approval path.
 

@@ -80,6 +80,41 @@ class RotationTests(unittest.TestCase):
         chosen = writer.pick_next_topic(topics, state)
         self.assertEqual(chosen["id"], "a")
 
+    def test_exhausted_bank_wraps_to_least_recently_used_not_topic_zero(self):
+        """A fully-rotated bank must not pin forever on topics[0].
+
+        Live state was used_topic_ids 30/30, and the old fallback was
+        `return topics[0]`. Because _save_rotation_state re-appends a re-used id
+        (recency order), the oldest entry is index 0 of used_topic_ids -- which
+        is NOT topics[0] once the bank has wrapped. The old code therefore
+        re-rendered the same topic every cycle while the premium audit kept
+        reporting PREMIUM_100: green, expensive, and idle.
+        """
+        ids = [f"t{i}" for i in range(30)]
+        topics = [dict(SAMPLE_TOPIC, id=i) for i in ids]
+        # every topic consumed, recency order deliberately != bank order
+        used_order = ["t9"] + [i for i in ids if i != "t9"]
+        state = {"used_topic_ids": used_order}
+        chosen = writer.pick_next_topic(topics, state)
+        self.assertEqual(chosen["id"], "t9",
+                         "exhausted bank must wrap to the least recently used topic, not topics[0]")
+        self.assertNotEqual(chosen["id"], topics[0]["id"])
+
+    def test_exhausted_bank_advances_on_each_cycle(self):
+        """Consecutive cycles over an exhausted bank must not repeat one topic."""
+        ids = [f"t{i}" for i in range(5)]
+        topics = [dict(SAMPLE_TOPIC, id=i) for i in ids]
+        state = {"used_topic_ids": ["t3", "t4", "t0", "t1", "t2"]}
+        picks = []
+        for _ in range(5):
+            chosen = writer.pick_next_topic(topics, state)
+            picks.append(chosen["id"])
+            # mirror _save_rotation_state: move to the end of rotation
+            order = [t for t in state["used_topic_ids"] if t != chosen["id"]]
+            state["used_topic_ids"] = order + [chosen["id"]]
+        self.assertEqual(len(set(picks)), 5, f"rotation stuck: {picks}")
+        self.assertEqual(picks, ["t3", "t4", "t0", "t1", "t2"])
+
     def test_forced_topic_id_overrides_rotation(self):
         topics = [dict(SAMPLE_TOPIC, id="a"), dict(SAMPLE_TOPIC, id="b")]
         state = {"used_topic_ids": []}

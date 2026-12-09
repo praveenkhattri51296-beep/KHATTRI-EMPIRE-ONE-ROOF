@@ -1,14 +1,14 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-08T18:37:46+00:00",
+  "updated_at_utc": "2026-12-09T11:33:13+00:00",
   "ok": true,
   "empire_progress": {
-    "production_avg_pct": 91,
-    "infra_pct": 100,
-    "overall_pct": 96,
+    "production_avg_pct": 87,
+    "infra_pct": 92,
+    "overall_pct": 90,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "96% L4 AUTO-PRO \u2022 271 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "90% L4 AUTO-PRO \u2022 278 PASS \u2022 75/75 Sync \u2022 CI 11/11",
   "render_probe": {
     "ok": true,
     "skipped": false,
@@ -22,7 +22,7 @@
   "auto_test": {
     "ok": true,
     "skipped": false,
-    "tests_ran": 271,
+    "tests_ran": 278,
     "returncode": 0
   },
   "ci_contract_audit": {
@@ -47,36 +47,36 @@
   "ch3_feed_count": 7,
   "free_gpu_mode": "CACHED_GPU_KEYFRAMES",
   "token_lifecycle": {
-    "ok": true,
-    "healthy_count": 6,
+    "ok": false,
+    "healthy_count": 5,
     "configured_count": 6
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 4,
+    "tracked_videos": 5,
     "total_video_views": 0
   },
   "live_signal_count": 7,
   "top_live_signals": [
     {
       "source": "NASA Breaking",
-      "title": "Webb\u2019s Near-infrared View Highlights Heavyweight Stars"
+      "title": "APOD: 2026 December 9 \u2013 Gaia Discovers Thousands of Potential Exoplanets"
     },
     {
       "source": "BBC Technology",
-      "title": "World on borrowed time with AI safety, Microsoft warns"
+      "title": "TikTok first company to be fined under Australia's social media ban"
     },
     {
       "source": "Hacker News",
-      "title": "Nano Banana 3"
+      "title": "Kodak Revives Microfilm for Long-Term Records Preservation"
     },
     {
       "source": "MIT News AI & Tech",
-      "title": "What does it mean to be a scientist in a world with AI?"
+      "title": "Data centers can produce pollution that is detectable from space, MIT study finds"
     },
     {
       "source": "Ars Technica",
-      "title": "NSA advises immediate transition to quantum-safe crypto. What you should know."
+      "title": "Microsoft president says AI models converse using \"language\" humans don't understand"
     },
     {
       "source": "ScienceDaily AI",
@@ -84,7 +84,7 @@
     },
     {
       "source": "NASA Breaking",
-      "title": "NASA\u2019s Mars Rovers Close Out Year of Records, New Science"
+      "title": "Hunting for Hidden Fires in the Amazon"
     }
   ],
   "honesty_boundaries": {

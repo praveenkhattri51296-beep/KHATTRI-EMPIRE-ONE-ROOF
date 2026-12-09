@@ -1,9 +1,9 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-08T18:37:44+00:00",
+  "updated_at_utc": "2026-12-09T11:33:10+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 4,
+  "tracked_videos": 5,
   "total_video_views": 0,
   "total_likes": 0,
   "channels": {
@@ -35,15 +35,15 @@
     },
     "Instagram": {
       "status": "OK",
-      "tracked_videos": 4,
+      "tracked_videos": 5,
       "channel_views": 0,
       "subscribers": 0,
-      "top_video_title": "Why top faceless tech Reels hold attention past 100% completion — motion, typography, and ",
+      "top_video_title": "How resilient 24/7 media pipelines prevent silent OAuth and Meta token failures before the",
       "top_video_views": 0
     }
   },
   "self_improve": {
-    "evaluated_count": 4,
+    "evaluated_count": 5,
     "masterpieces": 0,
     "underperformer_unlist_candidates": 0,
     "measured_for_quorum": 0,

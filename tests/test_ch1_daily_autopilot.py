@@ -124,6 +124,27 @@ class ProduceTests(unittest.TestCase):
         self.assertEqual(len(result["requested"]), 3)
         self.assertEqual(req.call_count, 3)
 
+    def test_failed_telegram_send_is_reported_not_silently_dropped(self):
+        """A video whose approval request never reached Telegram is a failure.
+
+        request_approval() returns False when the Telegram send itself fails
+        (blocked bot, bad chat_id, 4xx/5xx) and writes no pending record at all.
+        The old code ignored that return value, so such a video passed every
+        gate, counted as 'requested', and then had no approval row anywhere the
+        Owner could tap -- a silent dead end. It must show up in the result and
+        must not be reported as a clean success.
+        """
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "request_approval", return_value=False):
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        self.assertFalse(result["ok"], "a failed approval send must not report ok:true")
+        self.assertEqual(len(result["approval_failures"]), 3)
+        self.assertEqual(result["approval_failures"][0]["reason"],
+                         "telegram_approval_request_failed")
+        self.assertEqual(result["requested"], [],
+                         "a video the Owner was never offered is not 'requested'")
+
     def test_stage1_autorun_result_is_included_and_never_blocks_production(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
         with mock.patch.dict("os.environ", env, clear=True), \

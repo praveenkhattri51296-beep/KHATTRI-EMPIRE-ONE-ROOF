@@ -27,6 +27,13 @@ SAMPLE_TOPIC = {
 }
 
 
+def _base_only(root: Path):
+    """Isolate the fixture root: these tests are about the bank file, not the
+    built-in expansion table (which is covered by TopicExpansionTests)."""
+    from unittest import mock
+    return mock.patch.object(writer, "TOPIC_EXPANSION", ())
+
+
 def _write_bank(root: Path, topics: list[dict]) -> None:
     bank_path = root / writer.TOPIC_BANK_REL
     bank_path.parent.mkdir(parents=True, exist_ok=True)
@@ -38,7 +45,8 @@ class TopicBankLoadingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write_bank(root, [SAMPLE_TOPIC])
-            topics = writer._load_topic_bank(root)
+            with _base_only(root):
+                topics = writer._load_topic_bank(root)
             self.assertEqual(len(topics), 1)
             self.assertEqual(topics[0]["id"], "sample-topic")
 
@@ -48,7 +56,8 @@ class TopicBankLoadingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write_bank(root, [broken])
-            topics = writer._load_topic_bank(root)
+            with _base_only(root):
+                topics = writer._load_topic_bank(root)
             self.assertEqual(topics, [])
 
     def test_rejects_topic_with_empty_mechanism_points(self):
@@ -57,13 +66,15 @@ class TopicBankLoadingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write_bank(root, [broken])
-            topics = writer._load_topic_bank(root)
+            with _base_only(root):
+                topics = writer._load_topic_bank(root)
             self.assertEqual(topics, [])
 
     def test_missing_bank_file_returns_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            topics = writer._load_topic_bank(root)
+            with _base_only(root):
+                topics = writer._load_topic_bank(root)
             self.assertEqual(topics, [])
 
 
@@ -186,7 +197,8 @@ class EndToEndRunTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write_bank(root, [])
-            result = writer.run(root, "runtime/out.json", None)
+            with _base_only(root):
+                result = writer.run(root, "runtime/out.json", None)
             self.assertFalse(result["ok"])
 
     def test_run_with_forced_unknown_topic_reports_failure(self):
@@ -207,3 +219,42 @@ class EndToEndRunTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TopicExpansionTests(unittest.TestCase):
+    """The bank must keep producing NEW subjects, not silently wrap forever."""
+
+    def test_expansion_topics_are_present_and_valid(self):
+        from scripts import ch1_script_writer as writer
+
+        rows = writer._load_topic_bank(writer.ROOT)
+        ids = [row["id"] for row in rows]
+        self.assertEqual(len(ids), len(set(ids)), "duplicate topic id across banks")
+        # the original 30 plus a real expansion
+        self.assertGreater(len(rows), 30)
+        for row in rows:
+            for field in writer.REQUIRED_TOPIC_FIELDS:
+                self.assertTrue(row.get(field), f"{row['id']} missing {field}")
+
+    def test_the_expansion_never_reinvents_a_base_topic(self):
+        from scripts import ch1_script_writer as writer
+
+        base_ids = {row["id"] for row in writer._valid_topics(
+            json.loads((writer.ROOT / writer.TOPIC_BANK_REL).read_text(encoding="utf-8"))["topics"]
+        )}
+        expansion_ids = {row["id"] for row in writer._valid_topics(list(writer.TOPIC_EXPANSION))}
+        self.assertGreaterEqual(len(expansion_ids), 40)
+        self.assertEqual(base_ids & expansion_ids, set())
+
+    def test_every_expansion_topic_satisfies_the_same_schema(self):
+        from scripts import ch1_script_writer as writer
+
+        self.assertEqual(len(writer._valid_topics(list(writer.TOPIC_EXPANSION))), len(writer.TOPIC_EXPANSION))
+
+    def test_a_used_topic_is_never_picked_while_a_fresh_one_exists(self):
+        from scripts import ch1_script_writer as writer
+
+        topics = writer._load_topic_bank(writer.ROOT)
+        used = [row["id"] for row in topics[:-1]]
+        pick = writer.pick_next_topic(topics, {"used_topic_ids": used})
+        self.assertEqual(pick["id"], topics[-1]["id"])

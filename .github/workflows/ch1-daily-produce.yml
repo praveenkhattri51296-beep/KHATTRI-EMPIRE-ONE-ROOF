@@ -227,14 +227,20 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      # Without this, state/ch1-topic-rotation.json and
-      # state/ch1-publish-quota.json only ever exist on this run's throwaway
-      # runner -- every future run starts from a fresh checkout with no
-      # memory of them, so topic rotation never advances past topic #1 and
-      # the daily upload-quota guard never remembers a prior upload. Commits
-      # ONLY these two small state files (never video/audio/scripts), and
-      # only when they actually changed.
-      - name: Persist topic-rotation and publish-quota state
+      # Without this, state/ch1-topic-rotation.json,
+      # state/ch1-publish-quota.json and state/ch1-publish-approvals.json only
+      # ever exist on this run's throwaway runner -- every future run starts
+      # from a fresh checkout with no memory of them, so topic rotation never
+      # advances past topic #1, the daily upload-quota guard never remembers a
+      # prior upload, and (the publish-blocking one) the approval request this
+      # run just sent to Telegram is lost the moment the runner is torn down:
+      # a later poller sees no record for that video hash, is_approved()
+      # correctly refuses an unknown hash, and the Owner's tap matches nothing.
+      # The publish poller already persists this file; the producer must too,
+      # or nothing it asks approval for can ever be published. Commits ONLY
+      # these small state files (never video/audio/scripts), and only when they
+      # actually changed.
+      - name: Persist topic-rotation, publish-quota and approval state
         if: ${{ always() && (github.event_name == 'schedule' || inputs.dry_run == false) }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -244,7 +250,7 @@ jobs:
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
             --message "CH1 autopilot: persist topic-rotation/publish-quota/dedup state [skip ci]" \
-            --files state/ch1-topic-rotation.json state/ch1-publish-quota.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json state/voice-theme-heal-log.json
+            --files state/ch1-topic-rotation.json state/ch1-publish-quota.json state/ch1-publish-approvals.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json state/voice-theme-heal-log.json
 
       # Premium audit entries MUST reach main even on workflow_dispatch dry-runs
       # (the step above skips them: schedule || dry_run == false). Without this,

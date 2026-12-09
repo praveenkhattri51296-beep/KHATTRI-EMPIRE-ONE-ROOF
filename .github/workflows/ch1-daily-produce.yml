@@ -224,7 +224,16 @@ jobs:
           echo "$OUT" | tail -60 >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           if [ "$RC" -ne 0 ]; then
-            echo "::error title=CH1 publish failed::publish_approved exited $RC -- see the step summary for the exact reason (token, quota or approval)."
+            # Put the actual reason in the ANNOTATION, not only the step summary.
+            # The summary needs a signed-in browser; annotations are readable via
+            # the API and are the only channel that survives this environment's
+            # unreadable job logs. Printing only a generic "see the summary"
+            # message made a real PublishRefused indistinguishable from a crash.
+            REASON=$(printf '%s\n' "$OUT" | grep -o '"reason": *"[^"]*"' | head -3 | cut -c1-260 | tr '\n' ' ')
+            if [ -z "$REASON" ]; then
+              REASON=$(printf '%s\n' "$OUT" | grep -v '^[[:space:]]*$' | tail -3 | cut -c1-260 | tr '\n' ' ')
+            fi
+            echo "::error title=CH1 publish failed (rc=$RC)::${REASON:-no diagnostic output}"
             exit "$RC"
           fi
 
@@ -253,8 +262,11 @@ jobs:
           echo "$OUT" | tail -60 >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           if [ "$RC" -ne 0 ]; then
-            REASON=$(printf '%s\n' "$OUT" | grep -viE '^\s*$|^\s+File "|^\s+[a-z_]+\(|^Traceback' | tail -1 | cut -c1-400)
-            echo "::error title=CH1 cross-run publish failed (rc=$RC)::${REASON:-no diagnostic line in output}"
+            REASON=$(printf '%s\n' "$OUT" | grep -o '"reason": *"[^"]*"' | head -3 | cut -c1-260 | tr '\n' ' ')
+            if [ -z "$REASON" ]; then
+              REASON=$(printf '%s\n' "$OUT" | grep -v '^[[:space:]]*$' | tail -3 | cut -c1-260 | tr '\n' ' ')
+            fi
+            echo "::error title=CH1 cross-run publish failed (rc=$RC)::${REASON:-no diagnostic output}"
             exit "$RC"
           fi
 

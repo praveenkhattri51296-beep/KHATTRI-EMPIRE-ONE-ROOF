@@ -59,8 +59,87 @@ jobs:
             sleep 5
           done
 
+      # ---------------------------------------------------------------
+      # SAME-RUN PUBLISH -- the missing link.
+      #
+      # runtime/ is gitignored (.gitignore:64), so pending-videos.json, the
+      # rendered mp4/mp3 and the Telegram approval record all die with this
+      # throwaway runner. Every future run starts from a fresh checkout and
+      # has no idea the previous run's rendered video ever existed -- so an
+      # approved render could never be published, and the owner kept being
+      # asked to approve videos that no longer existed anywhere.
+      #
+      # These two steps close that gap for the same run only:
+      #   1. give every freshly requested approval a bounded window to be
+      #      tapped (config var CH1_SAME_RUN_APPROVAL_WAIT_SECONDS, default
+      #      0 = off, hard-capped so a run can never hang),
+      #   2. publish the videos THIS run has an approval for, before the
+      #      runner is destroyed.
+      # The untouched publisher chokepoint (ch1_youtube_publish ->
+      # is_approved) still gates every upload: a video with no approval
+      # record is still never published. Nothing is auto-approved here.
+      # ---------------------------------------------------------------
+      - name: Wait briefly for same-run Telegram approvals (bounded, optional)
+        if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WAIT_SECONDS: ${{ vars.CH1_SAME_RUN_APPROVAL_WAIT_SECONDS }}
+        run: |
+          set -euo pipefail
+          wait_s="${WAIT_SECONDS:-0}"
+          case "$wait_s" in ''|*[!0-9]*) wait_s=0 ;; esac
+          if [ "$wait_s" -le 0 ]; then
+            echo "CH1_SAME_RUN_APPROVAL_WAIT_SECONDS unset/0 -- not waiting for a tap."
+            exit 0
+          fi
+          # hard cap: a broken/looping poll can never hang the job
+          if [ "$wait_s" -gt 900 ]; then wait_s=900; fi
+          echo "Waiting up to ${wait_s}s for same-run Telegram approvals..."
+          python3 - "$wait_s" <<'PYWAIT'
+          import os, sys, time
+          sys.path.insert(0, os.getcwd())
+          from scripts import ch1_telegram_publish_gate as gate
+
+          limit = int(sys.argv[1])
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+          chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
+          if not (token and chat_id):
+              print("no Telegram credentials -- skipping wait")
+              raise SystemExit(0)
+          deadline = time.time() + limit
+          while time.time() < deadline:
+              gate.poll_approvals(token, chat_id)
+              state = gate._load_state()
+              waiting = [k for k, v in state["requests"].items()
+                         if v.get("status") == "pending" and not v.get("consumed")]
+              if not waiting:
+                  print("no pending approvals left")
+                  break
+              time.sleep(20)
+          PYWAIT
+
+      - name: Publish videos approved during THIS run (before the runner dies)
+        if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+          EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+        run: |
+          set -euo pipefail
+          # publish_approved() is the unchanged, approval-gated publisher.
+          # It is now also called on the runner that actually holds the
+          # rendered file. A refusal/failure is reported, never fatal.
+          python3 scripts/ch1_daily_autopilot.py --publish-approved || \
+            echo "same-run publish reported a non-zero result (see output above)"
+
       - name: Publish any already-approved videos (never skips the Telegram approval check)
         if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+        continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

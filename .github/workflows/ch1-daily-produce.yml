@@ -136,7 +136,6 @@ jobs:
 
       - name: Publish videos approved during THIS run (before the runner dies)
         if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
-        continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -144,20 +143,28 @@ jobs:
           YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
           EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           # publish_approved() is the unchanged, approval-gated publisher.
-          # It is now also called on the runner that actually holds the
-          # rendered file. A refusal/failure is reported, never fatal.
-          OUT=$(python3 scripts/ch1_daily_autopilot.py --publish-approved 2>&1) || true
+          # Exit 0 means every pending video was either published or simply
+          # still awaiting a tap (ok:true). A non-zero exit is a REAL failure
+          # -- PublishRefused, a dead/expired OAuth refresh token, a quota
+          # error -- and must fail this step. Hiding it (continue-on-error)
+          # is exactly how a dead CH1 token stayed invisible while the run
+          # reported success. Nothing here bypasses the approval gate.
+          OUT=$(python3 scripts/ch1_daily_autopilot.py --publish-approved 2>&1)
+          RC=$?
           echo "$OUT"
-          echo "## Same-run publish result" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Same-run publish result (rc=$RC)" >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
           echo "$OUT" | tail -60 >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RC" -ne 0 ]; then
+            echo "::error title=CH1 publish failed::publish_approved exited $RC -- see the step summary for the exact reason (token, quota or approval)."
+            exit "$RC"
+          fi
 
       - name: Publish any already-approved videos (never skips the Telegram approval check)
         if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
-        continue-on-error: true
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

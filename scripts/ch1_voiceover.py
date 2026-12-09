@@ -216,6 +216,42 @@ def already_published(text: str, root: Path = ROOT) -> dict[str, Any] | None:
     return None
 
 
+def already_published_phrase(text: str, root: Path = ROOT,
+                              *, min_words: int = 12) -> dict[str, Any] | None:
+    """Catch a re-render that only rewords a script the channel already shipped.
+
+    Exact narration identity is not enough: the same script with one new
+    sentence is the same video to an audience. This compares the opening words
+    of the narration -- the hook -- against every entry already published. A
+    shared 12-word opening run is a repeat; a genuinely new hook is not.
+    """
+    words = _opening_words(text)
+    if len(words) < min_words:
+        return None
+    for entry in _published_log(root).get("entries", []):
+        if not isinstance(entry, dict):
+            continue
+        earlier = entry.get("opening_words")
+        if not isinstance(earlier, list):
+            continue
+        run = 0
+        for a, b in zip(words, [str(w) for w in earlier]):
+            if a != b:
+                break
+            run += 1
+        if run >= min_words:
+            return entry
+    return None
+
+
+def _opening_words(text: str, limit: int = 40) -> list[str]:
+    """First N spoken words, normalised the same way the fingerprint is."""
+    import re
+
+    cleaned = re.sub(r"[^a-z0-9\s']+", " ", str(text or "").casefold())
+    return [w for w in cleaned.split() if w][:limit]
+
+
 def record_published(text: str, *, video_id: str = "", title: str = "",
                      root: Path = ROOT) -> None:
     """Remember a published narration so the next cycle cannot repeat it.
@@ -235,6 +271,9 @@ def record_published(text: str, *, video_id: str = "", title: str = "",
             return
         entries.append({
             "narration_sha256": fingerprint,
+            # The opening run, so a reworded version of the same script is
+            # still recognisable as the same video.
+            "opening_words": _opening_words(text),
             "video_id": str(video_id or ""),
             "title": str(title or "")[:200],
             "published_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

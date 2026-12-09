@@ -489,3 +489,38 @@ class PublishedTakesLedgerTests(unittest.TestCase):
         (self.root / "state").mkdir()
         (self.root / "state" / "ch1-published-takes.json").write_text("{not json", encoding="utf-8")
         self.assertIsNone(voiceover.already_published("anything at all", root=self.root))
+
+
+class RewordedNarrationTests(unittest.TestCase):
+    """A reworded version of a shipped script is still the same video."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    SHIPPED = ("This is Unfortunately Human. Why agreeing to one small request "
+               "makes you far more likely to agree to a bigger one later.")
+
+    def test_the_same_opening_with_a_new_tail_is_a_repeat(self):
+        voiceover.record_published(self.SHIPPED, video_id="old", root=self.root)
+        reworded = self.SHIPPED + " Here is one more sentence added at the end."
+        earlier = voiceover.already_published_phrase(reworded, root=self.root)
+        self.assertIsNotNone(earlier)
+        self.assertEqual(earlier["video_id"], "old")
+
+    def test_a_genuinely_new_hook_is_not_a_repeat(self):
+        voiceover.record_published(self.SHIPPED, root=self.root)
+        fresh = ("Nobody teaches you what happens in the first nine seconds of a "
+                 "conversation, and that is exactly where the trap is set.")
+        self.assertIsNone(voiceover.already_published_phrase(fresh, root=self.root))
+
+    def test_a_too_short_script_is_never_matched_by_a_fragment(self):
+        voiceover.record_published(self.SHIPPED, root=self.root)
+        self.assertIsNone(voiceover.already_published_phrase("This is Unfortunately Human.", root=self.root))
+
+    def test_opening_words_are_stored_not_the_whole_script(self):
+        voiceover.record_published(self.SHIPPED, root=self.root)
+        raw = (self.root / "state" / "ch1-published-takes.json").read_text()
+        self.assertNotIn("agreeing to one small request", raw)
+        self.assertIn("opening_words", raw)

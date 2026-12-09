@@ -270,7 +270,7 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
         # The owner's other hard rule: never publish the same video twice. A
         # re-render of the same words is the same video to an audience, so it is
         # refused here by narration identity, not by file hash.
-        earlier = _bucket.already_published(narrated_text)
+        earlier = _bucket.already_published(narrated_text) or _bucket.already_published_phrase(narrated_text)
         if earlier is not None:
             raise PublishRefused(
                 "refusing to upload: this narration was already published "

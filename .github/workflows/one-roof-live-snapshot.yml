@@ -7,7 +7,17 @@ name: One Roof live truth snapshot
 # YouTube, never reads a secret, and never touches CH1 private state.
 on:
   schedule:
+    # Measured 2026-12-09: this declared */10 but actually fired 2-4 times a DAY
+    # (last runs 04:02, 18:51, 17:12). GitHub drops scheduled events, and for
+    # high-frequency crons it drops most of them -- a */10 that really runs
+    # twice a day makes "24/7" untrue on paper and in fact.
+    #
+    # Two offset crons do not fix dropping, but they double the number of
+    # chances per hour, and each run is cheap and idempotent (it overwrites one
+    # file only when real values changed). cancel-in-progress stays false so the
+    # offset trigger can never abort a running probe.
     - cron: "*/10 * * * *"
+    - cron: "5,25,45 * * * *"
   workflow_dispatch:
 
 permissions:

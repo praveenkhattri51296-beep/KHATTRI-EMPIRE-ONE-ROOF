@@ -178,3 +178,60 @@ class MarkdownTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SnapshotScheduleTests(unittest.TestCase):
+    """A */10 cron that fires twice a day is not 24/7.
+
+    Measured on 2026-12-09: one-roof-live-snapshot declares `*/10 * * * *` but
+    actually ran at 04:02 and 18:51 -- two fires in ~15 hours. GitHub drops
+    scheduled events, and for high-frequency crons it drops most of them.
+
+    The staleness machinery already reports that honestly
+    (keepalive_evidence() -> "keepalive_commit_is_stale", age_hours 10.05), so
+    the remaining fix is to give the schedule more chances: a second, offset
+    cron. This pins both the extra trigger and the property that makes it safe.
+    """
+
+    def _doc(self):
+        import yaml
+        return yaml.safe_load(
+            (ROOT / ".github" / "workflows" / "one-roof-live-snapshot.yml")
+            .read_text(encoding="utf-8")
+        )
+
+    def test_two_offset_crons_are_declared(self):
+        doc = self._doc()
+        crons = [row["cron"] for row in doc[True]["schedule"]]
+        self.assertGreaterEqual(
+            len(crons), 2,
+            "only one cron: with GitHub dropping scheduled events a single */10 "
+            "collapses to a handful of fires per day and the 24/7 claim is untrue",
+        )
+        self.assertIn("*/10 * * * *", crons, "the declared primary cron disappeared")
+        # the backup must be offset, otherwise it is the same tick twice
+        self.assertNotIn(crons[0], crons[1:])
+        self.assertIn("5,25,45 * * * *", crons)
+
+    def test_offset_trigger_never_cancels_a_running_probe(self):
+        doc = self._doc()
+        self.assertEqual(doc["concurrency"]["cancel-in-progress"], False,
+                         "an offset trigger must not abort a probe in flight")
+
+    def test_staleness_still_reports_the_truth(self):
+        """The snapshot must keep telling the owner when it is itself stale."""
+        stale = datetime(2026, 12, 9, 7, 8, 58, tzinfo=timezone.utc)
+        now = datetime(2026, 12, 9, 17, 11, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "state").mkdir()
+            (root / "state" / "one-roof-keepalive.json").write_text(json.dumps({
+                "schema": "KHATTRI_ONE_ROOF_KEEPALIVE_V1",
+                "observed_at_utc": "2026-12-09T07:08:58Z",
+                "answered": {"status": 200},
+            }), encoding="utf-8")
+            with mock.patch.object(s, "_git_utc_commit_time", return_value=stale):
+                verdict = s.keepalive_evidence(root, now=now)
+        self.assertFalse(verdict["attested"])
+        self.assertEqual(verdict["reason"], "keepalive_commit_is_stale")
+        self.assertGreater(verdict["age_hours"], s.KEEPALIVE_FRESH.total_seconds() / 3600)

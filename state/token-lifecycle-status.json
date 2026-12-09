@@ -1,16 +1,16 @@
 {
   "schema": "EMPIRE_TOKEN_LIFECYCLE_STATE_V1",
-  "checked_at_utc": "2026-12-08T03:41:45+00:00",
-  "ok": true,
+  "checked_at_utc": "2026-12-08T23:44:00+00:00",
+  "ok": false,
   "configured_count": 6,
-  "healthy_count": 6,
-  "failed_count": 0,
+  "healthy_count": 5,
+  "failed_count": 1,
   "expiring_count": 0,
   "lanes": {
     "CH1": {
-      "ok": true,
+      "ok": false,
       "configured": true,
-      "mode": "ACTIVE_REFRESHED"
+      "mode": "HTTP_400"
     },
     "CH2": {
       "ok": true,

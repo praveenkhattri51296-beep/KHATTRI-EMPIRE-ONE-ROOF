@@ -45,6 +45,13 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # The Owner's standing auto-approve switch must reach the PRODUCER, not
+          # only the publish poller. Without it here, auto_approve_enabled() is
+          # always false in this step, so produce took the Telegram-tap path even
+          # with the switch ON in the repo variables -- and that tap cannot be
+          # delivered (76-byte callback_data vs Telegram's 64-byte cap), so no
+          # approval record was ever written and nothing could publish.
+          CH1_AUTOPILOT_AUTO_APPROVE: ${{ vars.CH1_AUTOPILOT_AUTO_APPROVE }}
         run: |
           set -euo pipefail
           EXTRA_ARGS=""

@@ -191,6 +191,23 @@ class GitPersistStateTests(unittest.TestCase):
             "every scheduled produce run's Telegram approval request would be lost with the runner",
         )
 
+    def test_produce_failure_is_surfaced_as_a_readable_annotation(self) -> None:
+        """A produce failure must emit an ::error:: annotation.
+
+        ch1-daily-produce.yml retries the whole produce step once, and on the
+        second failure it writes the output into $GITHUB_STEP_SUMMARY -- which
+        cannot be fetched through the API at all, while runner logs frequently
+        fail with a blob EOF. Real CH1 produce failures were therefore
+        undiagnosable from outside. check-runs/{id}/annotations IS readable, so
+        the step must also emit the reason as an ::error:: annotation.
+        """
+        repo_root = Path(__file__).resolve().parents[1]
+        text = (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
+        self.assertIn("::error title=CH1 produce failed", text,
+                      "produce failure reason is no longer surfaced as a readable annotation")
+        self.assertIn("GITHUB_STEP_SUMMARY", text,
+                      "the human-readable step summary should be kept alongside the annotation")
+
     def test_every_approval_written_state_file_reaches_a_persister(self) -> None:
         """Whatever the gate writes must be committed, or the write is pointless."""
         repo_root = Path(__file__).resolve().parents[1]

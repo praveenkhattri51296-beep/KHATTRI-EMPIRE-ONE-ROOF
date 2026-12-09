@@ -152,3 +152,49 @@ So the whole 16-point gap reduces to one owner action: supply secret 2 and 3 so 
 **Known limitation, recorded rather than hidden:** `scripts/resume_brief.py` drives `OWNER-BRIEF.md` from `state/one-roof-live.json`, which carries CH1 only as the fixed marker `OWNER_PROTECTED_STATUS_ONLY`. `resume_brief.py` itself sits in `CONTROL_PATHS`, so this lane cannot add CH1 detail to it. That is why this section — in an ALLOWED path — is the authoritative CH1 record for a new session.
 
 **Lane paths that stay blocked from a scoped PR**, so no session wastes time retrying them: `channel1-dark-v3/` branding apply, `scripts/analytics_import.py` (the CTR chain), `reports/adhura-audit.json` (gitignored yet required by 6 tests — do not add it to `SCOPED_PATHS`), and all of `scripts/` that is not already in `SCOPED_PATHS - CONTROL_PATHS`.
+
+## Session record — 2026-12-09 (second pass). The real publish blocker, proven.
+
+Append-only. Supersedes nothing above; adds the one fact every future session must start from.
+
+**THE BLOCKER: the Telegram approval button's `callback_data` is 76 bytes. Telegram's hard limit is 64 BYTES (not characters).**
+
+```
+"ch1_approve:" + <64-char sha256>  = 76 bytes   reject 400 BUTTON_DATA_INVALID
+"ch1_reject:"  + <64-char sha256>  = 75 bytes   reject 400 BUTTON_DATA_INVALID
+```
+
+Telegram answers `400 Bad Request: BUTTON_DATA_INVALID` and rejects the **whole message**. `_telegram_call()` returns `None`, `request_approval()` returns `False`, and **no pending record is ever written**. That single defect explains every symptom that looked like separate problems:
+
+- `state/ch1-publish-approvals.json` frozen at **22 entries since 2026-12-07**, all `consumed: true`
+- `state/ch1-publish-quota.json` frozen at `2026-12-07 / 4` — 0 uploads
+- renders scoring **`PREMIUM_100`** every cycle and remaining structurally unpublishable
+- `used_topic_ids` reaching 30/30 while nothing shipped
+
+**How it was proven, in order.** Each step cost a PR because the failure was invisible:
+
+1. #486 — the producer never persisted `state/ch1-publish-approvals.json`, so approval rows it created died with the runner. Real, but secondary: with the button broken there was nothing to persist.
+2. #487 / #489 — produce failures showed only "Process completed with exit code 1". The runner log endpoint fails with a blob EOF and step summaries are unreadable via the API, so an `::error::` annotation was added — then had to be fixed twice because `set -euo pipefail` plus an unmatched `grep` aborted before the echo.
+3. #490 — `set +e` sat outside the retry loop while each iteration did `set -e`, so attempt 2's `OUT=$(...)` was fatal: the shell died, `RC=$?` never ran, and the annotation never printed. This also meant **rotation advanced +2 per failed cycle**.
+4. #488 — `request_approval()`'s return value was discarded, so a failed send was reported as a clean success.
+5. #491 — `_telegram_call()` collapses every failure to `None`, so the classification had to be rebuilt in `ch1_daily_autopilot.py` (ALLOWED) as a one-shot probe.
+6. #492 — the probe returned `telegram_send_ok`: a **plain-text** send to the same token and chat *succeeds*. So token shape, `chat_id` and network are all fine, and the rejection is specific to the payload that carries the inline keyboard. Diagnosis split into `telegram_send_ok_payload_rejected`.
+
+Live confirmation, run `48311357111`:
+
+```json
+"reason": "telegram_approval_request_failed",
+"diagnosis": "telegram_send_ok_payload_rejected"
+```
+
+**Why the fix is not in this repo yet.** `scripts/ch1_telegram_publish_gate.py` is a `CONTROL_PATHS` file and is **not** in `BOOTSTRAP_ALLOWED_CHANGES`, so no lane available to a scoped branch can modify it. The encoding also cannot be shortened unilaterally: `poll_approvals()` matches
+
+```python
+re.fullmatch(r"(ch1_approve|ch1_reject):([0-9a-f]{64})", data)
+```
+
+so the button and the poller must change together or every tap silently stops matching. That is an owner decision. Until it changes, **no CH1 video can ever publish regardless of tokens, quotas or gates** — `YT_TOKENS_MAIN` being dead is a *second* blocker behind this one.
+
+**A second, independent way to unblock without touching that file.** Telegram's `getUpdates` returns the full text of any normal message the Owner sends to the bot, and that text has no 64-byte cap. So "approve `<sha256>`" / "reject `<sha256>`" sent as a plain chat message is a viable owner-side path that needs no Telegram limit and no `CONTROL_PATHS` change — only an addition to the poller's update loop, which is the same blocked file. Recorded here so a future session can weigh it against changing the button encoding.
+
+**Do not re-diagnose this.** The chain above cost six PRs. Start from `telegram_send_ok_payload_rejected` and the 76-byte count.

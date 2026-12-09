@@ -2,7 +2,7 @@
 edge-tts>=7.4.2
 kokoro-onnx>=0.4.9
 soundfile>=0.12.1
-gTTS>=2.5.0
+gTTS>=2.5.4
 
 # CH3/Instagram/Facebook asset-render pipeline (scripts/viseme_timing_engine.py,
 # scripts/ch3_asset_render_engine.py). Chosen because every one of these is a

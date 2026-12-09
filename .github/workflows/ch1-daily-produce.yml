@@ -65,7 +65,11 @@ jobs:
                # check-runs/{id}/annotations, so surface the actual reason there:
                # one line, no secrets, no paths -- the last meaningful line of the
                # failing autopilot output plus the exit code.
-               REASON=$(printf '%s\n' "$OUT" | grep -viE '^\s*$|^\s+File "|^\s+[a-z_]+\(|^Traceback' | tail -1 | cut -c1-400)
+               # `set -euo pipefail` is active here: a grep that matches nothing
+               # (and therefore exits 1) would abort the step BEFORE the annotation
+               # is printed, which is exactly how the first version of this failed
+               # silently. `|| true` keeps the pipeline non-fatal.
+               REASON=$(printf '%s\n' "$OUT" | grep -viE '^\s*$|^\s+File "|^\s+[a-z_]+\(|^Traceback' | tail -1 | cut -c1-400 || true)
                echo "::error title=CH1 produce failed (rc=$RC)::${REASON:-no diagnostic line in output}"
                exit 1; }
             sleep 5

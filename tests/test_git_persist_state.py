@@ -205,6 +205,13 @@ class GitPersistStateTests(unittest.TestCase):
         text = (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
         self.assertIn("::error title=CH1 produce failed", text,
                       "produce failure reason is no longer surfaced as a readable annotation")
+        # The step runs under `set -euo pipefail`. A grep that matches nothing
+        # exits 1, which aborts the step before the annotation is printed -- so
+        # the pipeline must be made non-fatal or the annotation silently vanishes
+        # exactly when the output is empty or fully filtered out.
+        self.assertIn("|| true)", text,
+                      "the reason-extraction pipeline is fatal under pipefail; "
+                      "an unmatched grep would abort the step before the annotation")
         self.assertIn("GITHUB_STEP_SUMMARY", text,
                       "the human-readable step summary should be kept alongside the annotation")
 

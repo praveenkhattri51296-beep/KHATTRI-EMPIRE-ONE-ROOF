@@ -4,48 +4,6 @@
   {
    "channel": "Facebook",
    "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T13:18:28.035647+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T13:18:28.039493+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T13:18:28.042943+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
    "score": 70,
    "verdict": "NOT_PREMIUM_70",
    "graded_at_utc": "2026-12-08T13:18:28.047490+00:00",
@@ -2400,7 +2358,34 @@
    "graded_at_utc": "2026-12-09T14:33:49.881596+00:00",
    "subject": "gaslighting-short-2",
    "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T14:47:35.775095+00:00",
+   "subject": "gaslighting-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T14:48:53.254788+00:00",
+   "subject": "gaslighting-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-09T14:50:06.706894+00:00",
+   "subject": "gaslighting-short-2",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-09T14:33:49.882002+00:00"
+ "updated_at_utc": "2026-12-09T14:50:06.707331+00:00"
 }

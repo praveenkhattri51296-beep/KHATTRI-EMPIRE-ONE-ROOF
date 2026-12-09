@@ -6,20 +6,6 @@
    "ok": false,
    "score": 10,
    "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T11:57:04.886801+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
    "graded_at_utc": "2026-12-08T11:57:04.889977+00:00",
    "subject": "FB-DRAFT-001",
    "failed_criteria": [
@@ -2637,7 +2623,19 @@
    "graded_at_utc": "2026-12-09T03:43:05.807367+00:00",
    "subject": "bystander-effect-short-2",
    "failed_criteria": []
+  },
+  {
+   "channel": "CH3",
+   "ok": false,
+   "score": 55,
+   "verdict": "NOT_PREMIUM_55",
+   "graded_at_utc": "2026-12-09T05:52:00.391920+00:00",
+   "subject": "draft",
+   "failed_criteria": [
+    "base_quality_gate_pass",
+    "length_fit_shorts"
+   ]
   }
  ],
- "updated_at_utc": "2026-12-09T03:43:05.808941+00:00"
+ "updated_at_utc": "2026-12-09T05:52:00.392210+00:00"
 }

@@ -1,13 +1,13 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-08T18:51:41+00:00`
+Generated: `2026-12-09T04:03:57+00:00`
 
 ## Three numbers, three different questions
 
 | Number | Value | What it answers |
 |---|---|---|
-| 🏗️ Build health | **100%** | code, gates, tests theek hain? |
-| 🎯 Mission | **45%** | business goal pura hua? |
+| 🏗️ Build health | **89%** | code, gates, tests theek hain? |
+| 🎯 Mission | **35%** | business goal pura hua? |
 | ⚡ Live 24/7 | **100.0%** | cloud bina laptop ke chalta hai? |
 
 Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi karta.
@@ -36,7 +36,7 @@ CH2 review: **7/15** checks pass · master videos in repo: **1**
 - container live: `True`
 - contracts valid: `True`
 - state: `ONE_ROOF_CONTRACTS_VALID_NOT_LIVE`
-- observed: `2026-12-08T18:51:40.491084Z`
+- observed: `2026-12-09T04:03:56.261293Z`
 - no-laptop checkpoints: `10/10`
 
 ## Channels
@@ -48,17 +48,18 @@ CH2 review: **7/15** checks pass · master videos in repo: **1**
 | YouTube — CH3 shorts | `BLOCKED_OPERATIONAL` | — | status=CH3_TOPIC_ROTATION_V1 |
 | Facebook | `BLOCKED_OPERATIONAL` | — | status=ARMED_24X7_FAIL_CLOSED |
 | Instagram | `BLOCKED_OPERATIONAL` | — | status=INSTAGRAM_TOPIC_ROTATION_V1 |
-| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-08T03:41:45+00:00 |
+| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-08T23:44:00+00:00 |
 
 ## Build checks that are failing
 
-- none
+- `safe_mutation_boundaries`
+- `six_hour_backend_audit`
 
 ## Mission breakdown
 
 | Area | Earned | Possible |
 |---|---|---|
-| backend | 10 | 10 |
+| backend | 0 | 10 |
 | ch1 | 14 | 30 |
 | toonbaazi | 18 | 50 |
 | recovery | 3 | 10 |

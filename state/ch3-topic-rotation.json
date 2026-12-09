@@ -1,7 +1,7 @@
 {
   "schema": "CH3_TOPIC_ROTATION_V1",
-  "edition_index": 10,
-  "last_url": "https://www.nasa.gov/image-article/webbs-near-infrared-view-highlights-heavyweight-stars/",
+  "edition_index": 11,
+  "last_url": "https://science.nasa.gov/blog/perseverance-update-when-hearing-hoofbeats-think-zebras/",
   "used_urls": [
     "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/",
     "https://www.bbc.co.uk/news/articles/c6wy48yv4xw7o?at_medium=RSS&at_campaign=rss",
@@ -12,7 +12,8 @@
     "https://www.bbc.co.uk/news/articles/c54gn3mwgx8no?at_medium=RSS&at_campaign=rss",
     "https://science.nasa.gov/image-article/apod-2026-december-7-deep-andromeda/",
     "https://www.nasa.gov/image-article/nasas-roman-space-telescope-first-images-revealed/",
-    "https://www.nasa.gov/image-article/webbs-near-infrared-view-highlights-heavyweight-stars/"
+    "https://www.nasa.gov/image-article/webbs-near-infrared-view-highlights-heavyweight-stars/",
+    "https://science.nasa.gov/blog/perseverance-update-when-hearing-hoofbeats-think-zebras/"
   ],
-  "updated_at": "2026-12-08T18:34:16+00:00"
+  "updated_at": "2026-12-09T05:52:00+00:00"
 }

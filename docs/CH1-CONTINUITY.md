@@ -374,3 +374,71 @@ string; `channel_id` must equal the receipt's.
 
 `ALLOWED_FIELDS` is 14 fields, `REQUIRED_EVIDENCE_FLAGS` is 6 flags, and both
 templates above are proven against the live gate. Start from them.
+
+---
+
+## Session record — 2026-12-09 (fifth pass): measured, not assumed
+
+Two things this pass settled by looking at live run history instead of trusting
+the YAML.
+
+### 1. The 6-hourly produce cron really does drop
+
+`ch1-daily-produce.yml` now carries a second offset cron (`30 3,9,15,21`) next to
+`0 */6`, for the same reason measured across the rest of the fleet: GitHub drops
+scheduled events and a single cron has no fallback. A double-fire is safe and is
+pinned by a test — the concurrency group does not cancel in progress, rotation
+advances once per cycle, approval records are sha-bound and single-use, and the
+publish quota is counted.
+
+### 2. The 24/7 spine was far worse than the produce cron
+
+| workflow | declares | actually ran (2026-12-09) |
+|---|---|---|
+`one-roof-live-snapshot` | `*/10` (~144/day) | 04:02, 18:51 → **2 in 15h** |
+`one-roof-cloud-keepalive` | `*/10` (~144/day) | 2–3 per day |
+`one-roof-drive-sync` | `15 */6` | last 11:14 |
+`one-roof-dropbox-sync` | `45 */6` | last 12:00 |
+
+Only `one-roof-live-snapshot.yml` is in `SCOPED_PATHS − CONTROL_PATHS`, so only
+that one got the offset cron. The other three are `CONTROL_PATHS` and were
+reported rather than touched.
+
+**The good news, and it matters:** `keepalive_evidence()` already told the truth
+about this without being asked —
+
+```json
+{"attested": false, "reason": "keepalive_commit_is_stale", "age_hours": 10.05}
+```
+
+So the honesty machinery is intact. The schedule was the only broken part.
+
+### 3. CH1's remaining gap is unchanged and is still owner-only
+
+```
+approvals        34 (22 consumed)
+publish quota    2026-12-07 / 4   <- zero uploads since
+topic rotation   30 / 30 used
+```
+
+Nothing publishes because `YT_TOKENS_MAIN` returns `invalid_grant`. That is
+Google's consent requirement, not a repo bug. The two owner secrets that lift
+CH1 from 14/30 to 25/30 are written out verbatim in the fourth-pass record above
+and proven against the live gate.
+
+### 4. Corrected: the CH2 "animatic QC is not built" note is stale
+
+`scripts/ch2_automated_animatic_qc.py` **exists** and is wired into
+`ch2_quality_gate_runner.py` and `empire_auto_advance_engine.py`. What is missing
+is the owner's ruling on `originality-review.json` / `platform-policy-review`,
+which `production_gate.py` requires and which no AI may self-certify. That is why
+CH2 production receipts read 0/24. Recorded so no future session rebuilds an
+engine that is already there.
+
+### 5. Trading desk wording
+
+The protected folder is an **AGENTS** desk, not a bot (owner correction). The
+repo can only be renamed together with `kit-source-v11.23/app/config/operator-command-contract.json`,
+which is `CONTROL_PATHS`. A test now fails if the two contracts ever disagree on
+that name, so a one-sided rename cannot slip in. The real Drive folder rename is
+the owner's to make.

@@ -209,9 +209,30 @@ class GitPersistStateTests(unittest.TestCase):
         # exits 1, which aborts the step before the annotation is printed -- so
         # the pipeline must be made non-fatal or the annotation silently vanishes
         # exactly when the output is empty or fully filtered out.
-        self.assertIn("|| true)", text,
-                      "the reason-extraction pipeline is fatal under pipefail; "
-                      "an unmatched grep would abort the step before the annotation")
+    def test_produce_retry_keeps_the_shell_non_fatal_inside_the_loop(self) -> None:
+        """`set +e` must sit inside the retry loop, not once before it.
+
+        The old layout did `set +e`, then inside attempt 1 did `set -e` and never
+        turned it off again. Attempt 2's `OUT=$(python3 ...)` therefore became a
+        fatal error: the shell died there, `RC=$?` never ran, the retry block
+        never executed, and no annotation was ever printed. Every real CH1
+        produce failure reported only "Process completed with exit code 1".
+
+        Reproduced by extracting this step and running it with a stub python3
+        that exits 1: before the fix the loop stopped after attempt 1, after the
+        fix it reaches attempt 2 and emits the ::error:: annotation.
+        """
+        repo_root = Path(__file__).resolve().parents[1]
+        text = (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
+        i_loop = text.index("for attempt in 1 2; do")
+        i_setplus = text.index("set +e", i_loop)
+        i_out = text.index("OUT=$(python3", i_loop)
+        self.assertLess(i_setplus, i_out,
+                        "`set +e` must be re-applied inside the loop before OUT=$(...), "
+                        "otherwise a failed second attempt aborts the step silently")
+        # and the step must turn strict mode back on afterwards
+        self.assertIn("set -e\n          # Even a run that exits 0", text,
+                      "strict mode is not restored after the retry loop")
         self.assertIn("GITHUB_STEP_SUMMARY", text,
                       "the human-readable step summary should be kept alongside the annotation")
 

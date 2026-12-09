@@ -177,6 +177,20 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
     if privacy_status not in ("private", "unlisted", "public"):
         raise PublishRefused("invalid privacy_status")
 
+    # LAST moment before anything leaves this machine: refuse a render that is a
+    # still slideshow, a placeholder, or simply unmeasurable. The grade gate runs
+    # at produce time, but a file can still arrive here by other routes, and
+    # once a bad video is on the channel it cannot be un-seen. This check proves
+    # itself with no credentials and no network.
+    try:
+        from scripts import empire_premium_grade_gate as _premium
+    except Exception:  # pragma: no cover - import shape guard
+        _premium = None
+    if _premium is not None:
+        refusal = _premium.upload_refusal_reason(video_path)
+        if refusal:
+            raise PublishRefused(f"refusing to upload a low-quality render: {refusal}")
+
     gate_report, gate_failures = ch1_control_gate.evaluate()
     if gate_failures or not gate_report.get("readonly_control_ready"):
         raise PublishRefused("CH1 control gate is not green; identity/branding checks must pass first")

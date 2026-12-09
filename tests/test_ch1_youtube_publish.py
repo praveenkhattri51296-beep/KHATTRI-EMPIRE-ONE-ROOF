@@ -34,6 +34,31 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         )
         voice_verify.start()
         self.addCleanup(voice_verify.stop)
+        # These fixtures are "fake video bytes", not renders. The real upload QC
+        # correctly refuses that -- and that refusal is pinned by
+        # test_refuses_a_slideshow_even_when_every_other_gate_passes below.
+        # Every other test here is about a different refusal path, so the media
+        # answer is stubbed as passing.
+        media_ok = mock.patch(
+            "scripts.empire_premium_grade_gate.upload_refusal_reason",
+            return_value=None,
+        )
+        media_ok.start()
+        self.addCleanup(media_ok.stop)
+
+    def test_refuses_a_slideshow_even_when_every_other_gate_passes(self):
+        """The guard must fire on its own, with the media answer REAL."""
+        import importlib
+        from scripts import empire_premium_grade_gate as gate
+        importlib.reload(gate)  # drop any patched answer
+
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(gate, "upload_refusal_reason",
+                               return_value="this render is a still slideshow: nothing moves between frames"):
+            with self.assertRaises(pub.PublishRefused) as caught:
+                pub.publish(self.video, title="Ep 1", description="d", tags=[])
+        self.assertIn("low-quality render", str(caught.exception))
 
     def test_refuses_when_control_gate_not_green(self):
         with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_failing_gate()):

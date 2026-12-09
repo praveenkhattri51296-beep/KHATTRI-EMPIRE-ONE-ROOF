@@ -268,6 +268,10 @@ def produce(
                     "topic_id": slug,
                     "title": meta["title"],
                     "caption": meta["description"],
+                    # Narration is known before the render; the voice is not, and
+                    # is filled in on the second draft below once the render says
+                    # which take it actually used.
+                    "narration_text": script["narration_text"],
                     "shots": [{"shot_id": 1, "beat": kind, "caption": script["narration_text"][:240]}],
                 },
                 indent=2,
@@ -298,6 +302,8 @@ def produce(
                         "topic_id": slug,
                         "title": meta["title"],
                         "caption": meta["description"],
+                        "narration_text": script["narration_text"],
+                        "voice_id": actual_voice_id,
                         "shots": [
                             {
                                 "shot_id": i + 1,

@@ -191,6 +191,45 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
         if refusal:
             raise PublishRefused(f"refusing to upload a low-quality render: {refusal}")
 
+    # CH1 keeps its own voice bucket: the owner picked exactly three narrator
+    # variations (A, B, C). A render made with any other voice is not a CH1
+    # video, and the owner has already called such uploads unwatchable. The
+    # sidecar records which voice actually narrated this file.
+    try:
+        from scripts import ch1_voice_bucket as _bucket
+    except Exception:  # pragma: no cover - import shape guard
+        _bucket = None
+    if _bucket is not None:
+        narrated_with = ""
+        narrated_text = ""
+        for candidate in (video_path.with_suffix(".draft.json"), video_path.with_suffix(".json")):
+            try:
+                sidecar = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(sidecar, dict):
+                narrated_with = str(sidecar.get("voice_id") or sidecar.get("actual_voice_id") or "")
+                if sidecar.get("narration_text") or sidecar.get("narration"):
+                    narrated_text = str(sidecar.get("narration_text") or sidecar.get("narration"))
+                if narrated_with:
+                    break
+        if not _bucket.is_bucket_voice(narrated_with):
+            raise PublishRefused(
+                "refusing to upload: this render's voice "
+                f"{narrated_with or '(unrecorded)'} is not one of the owner's three "
+                "CH1 takes (A, B, C)"
+            )
+        # The owner's other hard rule: never publish the same video twice. A
+        # re-render of the same words is the same video to an audience, so it is
+        # refused here by narration identity, not by file hash.
+        earlier = _bucket.already_published(narrated_text)
+        if earlier is not None:
+            raise PublishRefused(
+                "refusing to upload: this narration was already published "
+                f"(video {earlier.get('video_id') or 'unknown'}, "
+                f"{earlier.get('published_at_utc') or 'time unrecorded'}); write a new one"
+            )
+
     gate_report, gate_failures = ch1_control_gate.evaluate()
     if gate_failures or not gate_report.get("readonly_control_ready"):
         raise PublishRefused("CH1 control gate is not green; identity/branding checks must pass first")
@@ -226,6 +265,10 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
         )
 
     approval_gate.mark_consumed(video_sha256)
+    # Remember what the audience has now seen, so the next cycle cannot repeat it.
+    if narrated_text:
+        _bucket.record_published(narrated_text, video_id=str(result.get("id") or ""),
+                                 title=title)
     return {"ok": True, "video_id": result.get("id"), "video_sha256": video_sha256, "privacy_status": privacy_status}
 
 

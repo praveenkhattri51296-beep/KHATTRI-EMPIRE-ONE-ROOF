@@ -150,5 +150,134 @@ class MainCliTests(unittest.TestCase):
             self.assertTrue(out_file.exists())
 
 
+class VoiceRosterDerivationTests(unittest.TestCase):
+    """The four CH1 voice layers are derived from the owner records, not a new file."""
+
+    def _root(self, tmp, *, prefs=None, selected=None):
+        root = Path(tmp)
+        (root / "config").mkdir(parents=True, exist_ok=True)
+        prefs_doc = {
+            "channels": {"CH1": {"voice": {"approval_state": "OWNER_APPROVED",
+                                           "owner_approved_voice_id": "kokoro_onnx:am_onyx"}}},
+            "rejected_voice_ids": ["voice-06", "voice-07", "voice-08",
+                                   "voice-09", "voice-10", "voice-11"],
+        }
+        selected_doc = {"assets": [
+            {"key": key, "drive_id": f"drive-{key}", "sha256": f"sha-{key}"}
+            for key in ("A_video", "A_voice", "B_video", "B_voice", "C_video", "C_voice")
+        ]}
+        if prefs is not None:
+            prefs_doc = prefs(prefs_doc)
+        if selected is not None:
+            selected_doc = selected(selected_doc)
+        (root / voiceover.VOICE_PREFS_REL).write_text(__import__("json").dumps(prefs_doc), encoding="utf-8")
+        (root / voiceover.SELECTED_ASSETS_REL).write_text(
+            __import__("json").dumps(selected_doc), encoding="utf-8")
+        return root
+
+    def test_real_repository_roster_derives_owner_voice(self):
+        roster = voiceover.load_voice_roster()
+        self.assertEqual(roster["schema"], "KHATTRI_CH1_VOICE_ROSTER_V1")
+        self.assertEqual(voiceover.roster_primary_voice_id(roster), "kokoro_onnx:am_onyx")
+        self.assertEqual(roster["master_lock"]["approval_state"], "OWNER_APPROVED")
+        keys = [layer["key"] for layer in roster["layers"]]
+        self.assertEqual(keys, ["voice_a_deep", "voice_b_dark", "voice_c_cinema", "heavy_bass_bed"])
+
+    def test_exactly_one_primary_narration_layer(self):
+        roster = voiceover.load_voice_roster()
+        primary = [l for l in roster["layers"] if l["role"] == voiceover.PRIMARY_NARRATION_ROLE]
+        self.assertEqual(len(primary), 1)
+        self.assertEqual(primary[0]["provider"], "kokoro_onnx")
+        self.assertEqual(primary[0]["provider_voice"], "am_onyx")
+
+    def test_heavy_bed_is_never_a_narration_voice(self):
+        roster = voiceover.load_voice_roster()
+        bed = [l for l in roster["layers"] if l["key"] == "heavy_bass_bed"][0]
+        self.assertEqual(bed["role"], voiceover.BED_ROLE)
+        self.assertIsNone(bed["approved_voice_id"])
+        self.assertEqual(bed["provider"], "ffmpeg_lavfi_sine_bed")
+
+    def test_reference_layers_are_not_synthesized(self):
+        roster = voiceover.load_voice_roster()
+        for layer in roster["layers"]:
+            if layer["role"] == voiceover.REFERENCE_ONLY_ROLE:
+                self.assertEqual(layer["provider"], "reference_only")
+                self.assertTrue(layer["approved_voice_id"].startswith("reference:"))
+
+    def test_missing_preferences_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(tmp)
+            (root / voiceover.VOICE_PREFS_REL).unlink()
+            with self.assertRaises(voiceover.VoiceoverError) as ctx:
+                voiceover.load_voice_roster(root)
+            self.assertIn("voice_roster_unavailable:preferences", str(ctx.exception))
+
+    def test_missing_selected_assets_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(tmp)
+            (root / voiceover.SELECTED_ASSETS_REL).unlink()
+            with self.assertRaises(voiceover.VoiceoverError) as ctx:
+                voiceover.load_voice_roster(root)
+            self.assertIn("voice_roster_unavailable:selected_assets", str(ctx.exception))
+
+    def test_not_owner_approved_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(tmp, prefs=lambda d: {
+                **d, "channels": {"CH1": {"voice": {"approval_state": "PENDING",
+                                                    "owner_approved_voice_id": "kokoro_onnx:am_onyx"}}}})
+            with self.assertRaises(voiceover.VoiceoverError) as ctx:
+                voiceover.load_voice_roster(root)
+            self.assertIn("not_owner_approved", str(ctx.exception))
+
+    def test_approved_voice_that_is_rejected_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(tmp, prefs=lambda d: {
+                **d, "channels": {"CH1": {"voice": {"approval_state": "OWNER_APPROVED",
+                                                    "owner_approved_voice_id": "voice-07"}}}})
+            with self.assertRaises(voiceover.VoiceoverError) as ctx:
+                voiceover.load_voice_roster(root)
+            self.assertIn("voice_roster_invalid", str(ctx.exception))
+
+    def test_lock_asset_missing_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(tmp, selected=lambda d: {"assets": [
+                a for a in d["assets"] if a["key"] != "B_voice"]})
+            with self.assertRaises(voiceover.VoiceoverError) as ctx:
+                voiceover.load_voice_roster(root)
+            self.assertIn("lock_asset_missing", str(ctx.exception))
+
+    def test_malformed_json_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root(tmp)
+            (root / voiceover.VOICE_PREFS_REL).write_text("{not json", encoding="utf-8")
+            with self.assertRaises(voiceover.VoiceoverError) as ctx:
+                voiceover.load_voice_roster(root)
+            self.assertIn("_unreadable", str(ctx.exception))
+
+    def test_roster_primary_requires_single_layer(self):
+        with self.assertRaises(voiceover.VoiceoverError):
+            voiceover.roster_primary_voice_id({"layers": []})
+        with self.assertRaises(voiceover.VoiceoverError):
+            voiceover.roster_primary_voice_id({"layers": [
+                {"role": voiceover.PRIMARY_NARRATION_ROLE, "enabled": True, "approved_voice_id": "a"},
+                {"role": voiceover.PRIMARY_NARRATION_ROLE, "enabled": True, "approved_voice_id": "b"},
+            ]})
+
+    def test_cli_blocks_when_roster_and_master_lock_disagree(self):
+        real_load = voiceover.load_voice_roster
+        with mock.patch.object(voiceover, "load_voice_roster",
+                               side_effect=lambda root=None: {**real_load(root),
+                                                              "layers": [
+                                                                  {**real_load(root)["layers"][0],
+                                                                   "approved_voice_id": "edge_tts:other"},
+                                                                  *real_load(root)["layers"][1:]]}), \
+             mock.patch("builtins.print") as printed, \
+             mock.patch("sys.stdout"):
+            rc = voiceover.main([])
+        self.assertEqual(rc, 1)
+        payload = printed.call_args[0][0]
+        self.assertIn("voice_roster_blocked:master_lock_disagrees", payload)
+
+
 if __name__ == "__main__":
     unittest.main()

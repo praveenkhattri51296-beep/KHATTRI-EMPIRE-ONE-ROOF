@@ -1,6 +1,5 @@
 {
   "used_topic_ids": [
-    "gaslighting",
     "love-bombing",
     "darvo",
     "foot-in-the-door",
@@ -28,6 +27,8 @@
     "framing-effect",
     "moving-the-goalposts",
     "false-dichotomy",
-    "trauma-bonding"
+    "trauma-bonding",
+    "ben-franklin-effect",
+    "gaslighting"
   ]
 }

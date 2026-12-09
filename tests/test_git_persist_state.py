@@ -220,11 +220,30 @@ class GitPersistStateTests(unittest.TestCase):
         Telegram's 64-byte cap), so no approval record was ever written and
         nothing could publish.
         """
+        import yaml
         repo_root = Path(__file__).resolve().parents[1]
-        text = (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
-        self.assertIn("vars.CH1_AUTOPILOT_AUTO_APPROVE", text,
-                      "the producer does not receive the owner's auto-approve switch; "
-                      "auto mode will silently behave as tap mode")
+        doc = yaml.safe_load(
+            (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
+        )
+        steps = doc["jobs"]["produce"]["steps"]
+        # Every step that can observe or act on an approval needs the switch:
+        # produce() decides the approval path, and BOTH publish steps call
+        # publish_approved(), which only records an auto-approval when
+        # auto_approve_enabled() is true. Missing it in any of them silently
+        # degrades that step back to tap mode.
+        required = [
+            "Produce today's 1 long",
+            "Publish videos approved during THIS run",
+            "Publish any already-approved videos",
+        ]
+        for prefix in required:
+            step = next((x for x in steps if (x.get("name") or "").startswith(prefix)), None)
+            self.assertIsNotNone(step, f"step not found: {prefix}")
+            self.assertIn(
+                "CH1_AUTOPILOT_AUTO_APPROVE", (step.get("env") or {}),
+                f"'{prefix}' does not receive vars.CH1_AUTOPILOT_AUTO_APPROVE; "
+                "auto mode will silently behave as tap mode in that step",
+            )
 
     def test_produce_retry_keeps_the_shell_non_fatal_inside_the_loop(self) -> None:
         """`set +e` must sit inside the retry loop, not once before it.

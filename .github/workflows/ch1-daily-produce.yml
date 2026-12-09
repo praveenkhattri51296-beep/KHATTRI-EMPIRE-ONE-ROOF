@@ -201,6 +201,12 @@ jobs:
           YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
           YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
           EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+          # The Owner's standing auto-approve switch must reach the PUBLISHER
+          # too, not just the producer. publish_approved() only calls
+          # record_auto_approval() when auto_approve_enabled() is true; without
+          # this the render is produced and recorded but the publisher still
+          # waits for a Telegram tap that cannot be delivered.
+          CH1_AUTOPILOT_AUTO_APPROVE: ${{ vars.CH1_AUTOPILOT_AUTO_APPROVE }}
         run: |
           set -uo pipefail
           # publish_approved() is the unchanged, approval-gated publisher.
@@ -230,8 +236,27 @@ jobs:
           YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
           YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
           EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+          # Same reason as the same-run step above: the publisher needs the
+          # Owner's auto-approve switch in its environment or publish_approved()
+          # never calls record_auto_approval().
+          CH1_AUTOPILOT_AUTO_APPROVE: ${{ vars.CH1_AUTOPILOT_AUTO_APPROVE }}
         run: |
-          python3 scripts/ch1_daily_autopilot.py --publish-approved
+          # This step used to print nothing at all, so its result was invisible
+          # in both the log and the summary. Echo the JSON like the same-run
+          # step does, and surface a non-zero exit as a readable annotation.
+          set -uo pipefail
+          OUT=$(python3 scripts/ch1_daily_autopilot.py --publish-approved 2>&1)
+          RC=$?
+          echo "$OUT"
+          echo "## Cross-run publish result (rc=$RC)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          echo "$OUT" | tail -60 >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RC" -ne 0 ]; then
+            REASON=$(printf '%s\n' "$OUT" | grep -viE '^\s*$|^\s+File "|^\s+[a-z_]+\(|^Traceback' | tail -1 | cut -c1-400)
+            echo "::error title=CH1 cross-run publish failed (rc=$RC)::${REASON:-no diagnostic line in output}"
+            exit "$RC"
+          fi
 
       - name: Notify owner immediately on CH1 pipeline error
         if: failure()

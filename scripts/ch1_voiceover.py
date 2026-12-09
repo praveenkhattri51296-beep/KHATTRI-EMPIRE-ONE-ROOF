@@ -195,13 +195,84 @@ def narration_fingerprint(text: str) -> str:
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
 
 
+APPROVALS_REL = Path("state") / "ch1-publish-approvals.json"
+RECEIPTS_DIR_REL = Path("state") / "youtube-publish-receipts"
+
+
+def _seed_entries(root: Path) -> list[dict[str, Any]]:
+    """Titles the channel already shipped, read from the channel's own record.
+
+    A fresh ledger would otherwise forget the 18 takes the channel already
+    published, and the first run would happily re-ship an old script. The
+    sources are already on disk and are the channel's own bookkeeping: every
+    approval it actually consumed, plus every publicly verified upload.
+    Only hashes and short opening runs are derived -- no script text is stored.
+    """
+    seeded: list[dict[str, Any]] = []
+    day = "2026-12-07T00:00:00Z"
+    try:
+        approvals = json.loads((root / APPROVALS_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        approvals = {}
+    requests = approvals.get("requests") if isinstance(approvals, dict) else None
+    if isinstance(requests, dict):
+        for row in requests.values():
+            if not isinstance(row, dict) or not row.get("consumed"):
+                continue
+            title = str(row.get("title") or "")
+            if title:
+                seeded.append({
+                    "narration_sha256": narration_fingerprint(title),
+                    "opening_words": _opening_words(title),
+                    "video_id": "",
+                    "title": title[:200],
+                    "published_at_utc": day,
+                    "seeded_from": str(APPROVALS_REL),
+                })
+    try:
+        receipt_files = sorted((root / RECEIPTS_DIR_REL).glob("*.json"))
+    except OSError:
+        receipt_files = []
+    for path in receipt_files:
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        videos = doc.get("videos") if isinstance(doc, dict) else None
+        if not isinstance(videos, list):
+            continue
+        for row in videos:
+            if not isinstance(row, dict):
+                continue
+            title = str(row.get("title") or "")
+            video_id = str(row.get("video_id") or "")
+            if not title and not video_id:
+                continue
+            seeded.append({
+                "narration_sha256": narration_fingerprint(title),
+                "opening_words": _opening_words(title),
+                "video_id": video_id,
+                "title": title[:200],
+                "published_at_utc": day,
+                "seeded_from": str(path.relative_to(root)),
+            })
+    return seeded
+
+
 def _published_log(root: Path) -> dict[str, Any]:
     try:
         doc = json.loads((root / PUBLISHED_LOG_REL).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         doc = {}
     if not isinstance(doc, dict) or not isinstance(doc.get("entries"), list):
-        return {"schema": "KHATTRI_CH1_PUBLISHED_TAKES_V1", "entries": []}
+        entries, seen = [], set()
+        for entry in _seed_entries(root):
+            digest = entry.get("narration_sha256")
+            if not digest or digest in seen:
+                continue
+            seen.add(digest)
+            entries.append(entry)
+        return {"schema": "KHATTRI_CH1_PUBLISHED_TAKES_V1", "entries": entries}
     return doc
 
 
@@ -228,18 +299,22 @@ def already_published_phrase(text: str, root: Path = ROOT,
     words = _opening_words(text)
     if len(words) < min_words:
         return None
+    short_floor = 6  # any entry with fewer stored words is too generic to match on
     for entry in _published_log(root).get("entries", []):
         if not isinstance(entry, dict):
             continue
         earlier = entry.get("opening_words")
-        if not isinstance(earlier, list):
+        if not isinstance(earlier, list) or len(earlier) < short_floor:
             continue
         run = 0
         for a, b in zip(words, [str(w) for w in earlier]):
             if a != b:
                 break
             run += 1
-        if run >= min_words:
+        # A full-length entry needs a full opening run; a short stored title only
+        # has to be used up, so a script that opens with that title is caught.
+        needed = min(min_words, len(earlier))
+        if run >= needed:
             return entry
     return None
 

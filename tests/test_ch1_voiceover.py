@@ -524,3 +524,46 @@ class RewordedNarrationTests(unittest.TestCase):
         raw = (self.root / "state" / "ch1-published-takes.json").read_text()
         self.assertNotIn("agreeing to one small request", raw)
         self.assertIn("opening_words", raw)
+
+
+class SeededLedgerTests(unittest.TestCase):
+    """A fresh checkout must still remember what the channel already shipped."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "state" / "youtube-publish-receipts").mkdir(parents=True)
+        (self.root / "state" / "ch1-publish-approvals.json").write_text(json.dumps({
+            "requests": {
+                "a" * 64: {"title": "The Foot-in-the-Door Technique: why a small yes leads to a big one", "consumed": True},
+                "b" * 64: {"title": "Never consumed, so never shipped", "consumed": False},
+            }
+        }), encoding="utf-8")
+        (self.root / "state" / "youtube-publish-receipts" / "ch1.json").write_text(json.dumps({
+            "videos": [{"video_id": "qMh-RtQNG7k", "title": "Anchoring Bias: the first number sets the range"}]
+        }), encoding="utf-8")
+
+    def test_a_missing_ledger_is_seeded_from_the_channels_own_record(self):
+        log = voiceover._published_log(self.root)
+        titles = " ".join(e["title"] for e in log["entries"]).lower()
+        self.assertIn("foot-in-the-door", titles)
+        self.assertIn("anchoring bias", titles)
+
+    def test_an_unconsumed_approval_was_never_shipped(self):
+        titles = " ".join(e["title"] for e in voiceover._published_log(self.root)["entries"])
+        self.assertNotIn("Never consumed", titles)
+
+    def test_a_seeded_shipment_is_refused_on_the_next_run(self):
+        # A seeded entry is a title, so the repeat it must catch is a script that
+        # opens with that same wording for at least the full run length.
+        earlier = voiceover.already_published_phrase(
+            "Anchoring Bias: the first number sets the range, and here is why it matters "
+            "for every decision you think you made freely.", root=self.root,
+        )
+        self.assertIsNotNone(earlier)
+
+    def test_the_seed_stores_no_script_text(self):
+        for entry in voiceover._published_log(self.root)["entries"]:
+            self.assertLessEqual(len(entry["opening_words"]), 40)
+            self.assertNotIn("narration_text", entry)

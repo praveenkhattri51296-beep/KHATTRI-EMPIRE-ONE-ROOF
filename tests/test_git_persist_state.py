@@ -171,6 +171,37 @@ class GitPersistStateTests(unittest.TestCase):
             text = (repo_root / ".github" / "workflows" / wf).read_text(encoding="utf-8")
             self.assertIn("state/voice-theme-heal-log.json", text, f"{wf} does not persist the voice heal log on every state path")
 
+    def test_producer_persists_the_approval_requests_it_creates(self) -> None:
+        """A producer run must commit state/ch1-publish-approvals.json.
+
+        ch1_daily_autopilot.produce() calls approval_gate.request_approval(),
+        which writes a pending record for each produced video's sha256 and
+        sends the Telegram buttons. Every run is a throwaway runner, so if that
+        file is not committed the record dies with the runner: a later poller
+        then sees no record at all for the hash, is_approved() correctly
+        refuses an unknown hash, and the Owner's tap matches nothing. The
+        publish poller already persists this file; the producer silently did
+        not, which meant nothing produced on a schedule could ever publish.
+        """
+        repo_root = Path(__file__).resolve().parents[1]
+        text = (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            "state/ch1-publish-approvals.json", text,
+            "ch1-daily-produce.yml no longer persists the approval requests it creates; "
+            "every scheduled produce run's Telegram approval request would be lost with the runner",
+        )
+
+    def test_every_approval_written_state_file_reaches_a_persister(self) -> None:
+        """Whatever the gate writes must be committed, or the write is pointless."""
+        repo_root = Path(__file__).resolve().parents[1]
+        produce = (repo_root / ".github" / "workflows" / "ch1-daily-produce.yml").read_text(encoding="utf-8")
+        publish = (repo_root / ".github" / "workflows" / "ch1-publish-approved.yml").read_text(encoding="utf-8")
+        # The approval ledger is the one file that must survive a producer run:
+        # it is the only durable proof that a video was ever offered to the Owner.
+        for name, text in (("ch1-daily-produce.yml", produce), ("ch1-publish-approved.yml", publish)):
+            self.assertIn("state/ch1-publish-approvals.json", text,
+                          f"{name} does not persist the CH1 approval ledger")
+
 
 if __name__ == "__main__":
     unittest.main()

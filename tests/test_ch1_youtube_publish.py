@@ -149,5 +149,65 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
                 pub.publish(self.video, title="Ep 1", description="d", tags=[])
 
 
+class DeadRefreshTokenTests(unittest.TestCase):
+    """A revoked CH1 refresh token must refuse with an actionable reason.
+
+    This is the real, observed state: empire-token-lifecycle reports
+    CH1 mode=HTTP_400 while CH2/CH3 refresh fine, so every CH1 publish would
+    otherwise fail as a bare unexpected_error:HTTPError with no clue why.
+    """
+
+    def _http_error(self, code, body):
+        import io
+        import urllib.error
+
+        return urllib.error.HTTPError(
+            pub.TOKEN_ENDPOINT, code, "err", {}, io.BytesIO(body.encode("utf-8")))
+
+    def test_invalid_grant_is_reported_by_name(self):
+        body = '{"error": "invalid_grant", "error_description": "Token has been expired or revoked."}'
+        with mock.patch.object(pub.urllib.request, "urlopen",
+                               side_effect=self._http_error(400, body)):
+            with self.assertRaises(pub.PublishRefused) as ctx:
+                pub._refresh_access_token("cid", "csecret", "rtok-SECRET-VALUE")
+        msg = str(ctx.exception)
+        self.assertIn("HTTP 400", msg)
+        self.assertIn("invalid_grant", msg)
+
+    def test_refusal_never_echoes_the_secret(self):
+        body = '{"error": "invalid_grant", "error_description": "Token has been expired or revoked."}'
+        with mock.patch.object(pub.urllib.request, "urlopen",
+                               side_effect=self._http_error(400, body)):
+            with self.assertRaises(pub.PublishRefused) as ctx:
+                pub._refresh_access_token("cid", "csecret-SECRET", "rtok-SECRET-VALUE")
+        msg = str(ctx.exception)
+        for secret in ("csecret-SECRET", "rtok-SECRET-VALUE"):
+            self.assertNotIn(secret, msg)
+
+    def test_network_failure_is_wrapped_not_raised_raw(self):
+        import urllib.error
+        with mock.patch.object(pub.urllib.request, "urlopen",
+                               side_effect=urllib.error.URLError("boom")):
+            with self.assertRaises(pub.PublishRefused) as ctx:
+                pub._refresh_access_token("cid", "csecret", "rtok")
+        self.assertIn("token refresh unavailable", str(ctx.exception))
+
+    def test_non_json_error_body_still_refuses_cleanly(self):
+        with mock.patch.object(pub.urllib.request, "urlopen",
+                               side_effect=self._http_error(401, "<html>nope</html>")):
+            with self.assertRaises(pub.PublishRefused) as ctx:
+                pub._refresh_access_token("cid", "csecret", "rtok")
+        self.assertIn("HTTP 401", str(ctx.exception))
+
+    def test_missing_access_token_still_refuses(self):
+        resp = mock.MagicMock()
+        resp.__enter__ = lambda self_: resp
+        resp.__exit__ = lambda *a: False
+        resp.read.return_value = b'{"scope": "x"}'
+        with mock.patch.object(pub.urllib.request, "urlopen", return_value=resp):
+            with self.assertRaises(pub.PublishRefused):
+                pub._refresh_access_token("cid", "csecret", "rtok")
+
+
 if __name__ == "__main__":
     unittest.main()

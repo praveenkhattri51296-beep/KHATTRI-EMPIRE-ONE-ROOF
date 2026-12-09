@@ -279,5 +279,62 @@ class VoiceRosterDerivationTests(unittest.TestCase):
         self.assertIn("voice_roster_blocked:master_lock_disagrees", payload)
 
 
+class Ch1LockedVoiceRecipeTests(unittest.TestCase):
+    """Pin CH1's owner-selected variation, transcribed from CH1-VOICE-A-LOCK.json.
+
+    The owner approved exactly one variation by ear (speed 0.9, pitch_ratio 0.98,
+    0.26 s gap, the per-sentence asetrate/atempo shift and the 45 Hz / 100 Hz
+    +2.8 dB / 3:1 mastering chain). The code previously ran a *different*
+    variation, so every CH1 render was a voice the owner never picked. These
+    assertions exist so a later edit cannot silently drift back.
+    """
+
+    def setUp(self):
+        from scripts import empire_studio_assets as studio
+
+        self.studio = studio
+        self.profile = studio.CHANNEL_KOKORO_PROFILES["ch1"]
+
+    def test_locked_voice_and_speed(self):
+        self.assertEqual(self.profile["voice"], "am_onyx")
+        self.assertEqual(self.profile["speed"], 0.9)
+        self.assertEqual(self.profile["lang"], "en-us")
+
+    def test_locked_pitch_and_sentence_gap(self):
+        self.assertEqual(self.profile["pitch_ratio"], 0.98)
+        self.assertEqual(self.profile["inter_sentence_gap_seconds"], 0.26)
+        self.assertEqual(
+            self.profile["pitch_processing"],
+            "asetrate=23520,aresample=24000,atempo=1.020408163",
+        )
+
+    def test_locked_mastering_chain_and_output_format(self):
+        chain = self.profile["mastering"]
+        self.assertIn("highpass=f=45", chain)
+        self.assertIn("f=100", chain)
+        self.assertIn("g=2.8", chain)
+        self.assertIn("ratio=3", chain)
+        self.assertEqual(self.profile["loudness_target_lufs"], -14)
+        self.assertEqual(self.profile["true_peak_db"], -2.0)
+        self.assertEqual(self.profile["sample_rate"], 44100)
+        self.assertEqual(self.profile["channels"], 2)
+
+    def test_other_channels_keep_the_generic_defaults(self):
+        ch3 = self.studio.CHANNEL_KOKORO_PROFILES["ch3"]
+        self.assertEqual(ch3, {"voice": "am_michael", "speed": 1.04, "lang": "en-us"})
+        for key in ("pitch_processing", "mastering", "inter_sentence_gap_seconds"):
+            self.assertNotIn(key, ch3)
+
+    def test_profile_mastering_overrides_the_generic_chain(self):
+        import inspect
+
+        source = inspect.getsource(self.studio._master_voice_file)
+        # The generic chain must remain available as the fallback, and the pinned
+        # profile chain must win when present.
+        self.assertIn('prof.get("mastering")', source)
+        self.assertIn('sample_rate = int(prof.get("sample_rate") or 48000)', source)
+        self.assertIn('channels = int(prof.get("channels") or 2)', source)
+
+
 if __name__ == "__main__":
     unittest.main()

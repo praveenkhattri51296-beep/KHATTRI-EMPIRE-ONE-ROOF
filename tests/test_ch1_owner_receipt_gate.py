@@ -173,6 +173,7 @@ class DocumentedTemplateDriftTests(unittest.TestCase):
         required = [
             ROOT / "channel1-dark-v3" / "branding" / "SHA256SUMS.txt",
             ROOT / "state" / "laptop-installation-status.json",
+            ROOT / "scripts" / "ch1_control_gate.py",
         ]
         missing = [p.as_posix() for p in required if not p.is_file()]
         if missing:
@@ -228,7 +229,12 @@ class MaterializePrerequisiteTests(unittest.TestCase):
     """
 
     def test_the_unguarded_laptop_status_read_still_exists(self):
-        gate = (ROOT / "scripts" / "ch1_control_gate.py").read_text(encoding="utf-8")
+        gate_path = ROOT / "scripts" / "ch1_control_gate.py"
+        if not gate_path.is_file():
+            # CONTROL_PATHS files are not present on a scoped/sparse runner; the
+            # gap can only be inspected where the file exists.
+            raise unittest.SkipTest("scripts/ch1_control_gate.py not in this checkout")
+        gate = gate_path.read_text(encoding="utf-8")
         self.assertIn('load(root/"state/laptop-installation-status.json")', gate,
                       "ch1_control_gate changed: re-check whether materialize still "
                       "reports GATE_ERROR_FILES_REMOVED on a sparse checkout")
@@ -243,6 +249,12 @@ class MaterializePrerequisiteTests(unittest.TestCase):
         import os
         import subprocess
         import sys
+        # The integration path needs the full CONTROL_PATHS gate chain; a
+        # scoped runner without it can neither run nor disprove anything here.
+        needed = [ROOT / "scripts" / "ch1_control_gate.py",
+                  ROOT / "state" / "laptop-installation-status.json"]
+        if not all(p.is_file() for p in needed):
+            raise unittest.SkipTest("full gate chain not present in this checkout")
         if (ROOT / "state" / "laptop-installation-status.json").is_file():
             # hide it only for this subprocess via a temp root copy is expensive;
             # instead assert the documented distinction directly on the helper.

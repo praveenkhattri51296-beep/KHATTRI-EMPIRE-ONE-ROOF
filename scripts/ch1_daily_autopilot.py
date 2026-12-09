@@ -184,6 +184,9 @@ def produce(
         jobs.append(("short", short_script, short_meta, video_assembler_module.SHORT_SIZE))
 
     dedup_state_path = ROOT / "state" / "telegram-render-dedup.json"
+    # A video that reached every gate but could not be offered to the Owner is a
+    # real failure, not a success: it exists nowhere the Owner can approve it.
+    approval_failures: list[dict[str, Any]] = []
     for i, (kind, script, meta, size) in enumerate(jobs):
         slug = f"{scripts_result['topic_id']}-{kind}-{i}"
         audio_path = AUDIO_DIR / f"{slug}.mp3"
@@ -310,12 +313,25 @@ def produce(
             }
 
         if not dry_run:
-            approval_gate.request_approval(
+            # The return value matters: request_approval() returns False when the
+            # Telegram send itself failed (blocked bot, bad chat_id, 4xx/5xx), and
+            # in that case it writes NO pending record at all. Ignoring that meant a
+            # video could pass every gate, be recorded as requested, and still have
+            # no approval row the Owner could ever tap -- a silent dead end. Record
+            # it as a visible per-video failure instead of dropping it on the floor.
+            asked = approval_gate.request_approval(
                 token, chat_id,
                 video_sha256=video_sha256,
                 title=meta["title"],
                 description_preview=meta["description"],
             )
+            if not asked:
+                approval_failures.append({
+                    "video_sha256": video_sha256,
+                    "kind": kind,
+                    "reason": "telegram_approval_request_failed",
+                })
+                continue
             # Stored relative to ROOT (not absolute) so the manifest stays valid
             # after being restored into a different checkout -- e.g. a later,
             # separate GitHub Actions run that pulls this run's video artifact
@@ -336,11 +352,12 @@ def produce(
     if not dry_run:
         _save_manifest(manifest)
     return {
-        "ok": True,
+        "ok": not approval_failures,
         "dry_run": dry_run,
         "topic_id": scripts_result["topic_id"],
         "requested": requested,
         "premium_blocked": premium_blocked,
+        "approval_failures": approval_failures,
         "stage1": stage1_result,
     }
 

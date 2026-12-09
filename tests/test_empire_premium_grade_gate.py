@@ -298,6 +298,9 @@ class PremiumGradeGateTests(unittest.TestCase):
                 "description": "D" * 50,
                 "tags": ["darkpsychology"],
                 "caption_chunks": 12,
+                # The render must carry THIS channel's own identity; a generic
+                # render with no mark is no longer a full 100.
+                "brand_marks": ["UNFORTUNATELY HUMAN"],
             }
             r = pg.evaluate("CH1", video_path=ROOT / "state", draft=draft, extra=extra)
             self.assertTrue(r["ok"], r["breakdown"])

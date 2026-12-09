@@ -91,7 +91,11 @@ def _criteria() -> dict[str, list[dict[str, Any]]]:
             {"name": "noir_theme_visual_metaphor", "weight": 20},
             {"name": "dark_psychology_script_structure", "weight": 15},
             {"name": "packaging_promise_complete", "weight": 10},
-            {"name": "word_timed_captions", "weight": 10},
+            {"name": "word_timed_captions", "weight": 5},
+            # Branding used to be checked only as configuration -- a contract
+            # saying a watermark is required -- never on the render itself, so a
+            # generic video with no identity could score 100/100 and ship.
+            {"name": "brand_signature_present", "weight": 5},
         ],
         "CH2": [
             {"name": "technical_render_qc", "weight": 30},
@@ -200,6 +204,49 @@ def _check_noir_theme(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bo
         return False
     joined = " ".join(str(p) for p in prompts).casefold()
     return all(token in joined for token in CH1_THEME_TOKENS)
+
+
+BRAND_CONTRACT_REL = Path("config/pillar-brand-signature-contract.json")
+
+
+def _brand_profile(channel: str) -> dict[str, Any] | None:
+    """Return the brand profile for a channel, or None if absent/malformed."""
+    try:
+        doc = json.loads((ROOT / BRAND_CONTRACT_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    profiles = doc.get("profiles") if isinstance(doc, dict) else None
+    if not isinstance(profiles, list):
+        return None
+    for row in profiles:
+        if isinstance(row, dict) and str(row.get("id") or "") == channel:
+            return row
+    return None
+
+
+def _check_brand_signature(draft: dict[str, Any] | None, extra: dict[str, Any],
+                           channel: str) -> bool:
+    """Is the channel's own identity actually on the video?
+
+    Fail-closed and evidence-only: the render must carry a brand mark (watermark
+    / end card / identity overlay) AND that mark must belong to THIS channel's
+    profile. A missing asset is a fail, never an invented one -- inventing a
+    brand asset is explicitly forbidden by the signature contract.
+    """
+    profile = _brand_profile(channel)
+    if not profile:
+        return False
+    marks = extra.get("brand_marks")
+    if not isinstance(marks, list) or not marks:
+        return False
+    labels = {str(profile.get("id") or "").casefold(),
+              str(profile.get("display_label") or "").casefold()}
+    labels.discard("")
+    for mark in marks:
+        text = str(mark or "").strip().casefold()
+        if text and any(label in text or text in label for label in labels):
+            return True
+    return False
 
 
 def _check_script_structure(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:
@@ -566,6 +613,8 @@ def _evaluate_criterion(name: str, *, channel: str, video_path: Path | None,
         return _check_packaging(draft, extra)
     if name == "word_timed_captions":
         return _check_word_timed_captions(draft, extra)
+    if name == "brand_signature_present":
+        return _check_brand_signature(draft, extra, channel)
     if name == "episode_cues_present":
         return _check_episode_cues(draft, extra, video_path)
     if name == "voice_cast_locked":

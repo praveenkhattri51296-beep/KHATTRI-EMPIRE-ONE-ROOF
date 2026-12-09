@@ -152,7 +152,16 @@ def _refresh_access_token(raw_credentials: str, raw_tokens: str) -> str:
     if isinstance(granted, str) and granted.strip():
         scopes = set(granted.split())
         if YOUTUBE_WRITE_SCOPE not in scopes or any("youtube.delete" in scope or "youtubepartner" in scope for scope in scopes):
-            raise UnlistRefused("youtube_scope_not_permitted")
+            # Report the granted scope NAMES only (never a token), so the
+            # lane doctor can say which authority is missing instead of a
+            # bare "not permitted" that nobody can act on. Google's own scope
+            # strings are public identifiers, not secrets.
+            public = sorted(
+                s for s in scopes
+                if s.startswith("https://www.googleapis.com/auth/")
+                or s.startswith("https://www.googleapis.com/auth/youtube")
+            )
+            raise UnlistRefused("youtube_scope_not_permitted:%s" % ",".join(public))
     return access_token
 
 

@@ -23,6 +23,7 @@ from scripts import ch1_daily_autopilot as autopilot
 from scripts import ch1_telegram_publish_gate as approval_gate
 from scripts import ch1_youtube_publish as publisher
 from scripts import owner_voice_theme_heal as voice_theme_heal
+from scripts import ch1_voiceover as voiceover
 
 
 SAMPLE_TOPIC = {
@@ -40,6 +41,19 @@ SAMPLE_TOPIC = {
 
 
 class FakeVoiceover:
+    # The real module is the bucket's home; the fake delegates the bucket parts
+    # so the autopilot's own fail-closed checks are still exercised.
+    VOICE_BUCKET_SLOTS = ("A", "B", "C")
+
+    def load_bucket(self, root=None):
+        return voiceover.load_bucket(root)
+
+    def voice_for(self, slot, root=None):
+        return voiceover.voice_for(slot, root)
+
+    def is_bucket_voice(self, voice_id, root=None):
+        return voiceover.is_bucket_voice(voice_id, root)
+
     def synthesize_to_file(self, text, out_path, voice=None, *, exact_voice_id=None):
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_bytes(b"FAKE-AUDIO")
@@ -337,7 +351,7 @@ class ProduceTests(unittest.TestCase):
             self.assertTrue((autopilot.ROOT / entry["voice_receipt_path"]).is_file())
 
     def test_locked_render_retries_only_with_exact_voice_and_logs_repair(self):
-        class FlakyVoice:
+        class FlakyVoice(FakeVoiceover):
             def __init__(self):
                 self.calls = 0
 
@@ -357,12 +371,15 @@ class ProduceTests(unittest.TestCase):
                 size=FakeVideoAssembler.SHORT_SIZE,
             )
         self.assertEqual(voice.calls, 2)
-        self.assertEqual(actual, "kokoro_onnx:am_onyx")
+        # The first take reported a voice the owner never picked; the retry used
+        # the next owner-picked take, and only that one received a receipt.
+        self.assertNotEqual(actual, "kokoro_onnx:am_michael")
+        self.assertTrue(voiceover.is_bucket_voice(actual))
         self.assertTrue(receipt.is_file())
         log = json.loads((self.root / voice_theme_heal.HEAL_LOG_REL).read_text(encoding="utf-8"))
         self.assertEqual(log["events"][0]["attempt"], 1)
-        self.assertEqual(log["events"][0]["outcome"], "EXACT_VOICE_RENDER_RETRY_VoiceThemeLockError")
-        self.assertEqual(log["events"][1]["outcome"], "HEALED_EXACT_OWNER_VOICE")
+        self.assertEqual(log["events"][0]["outcome"], "TAKE_UNAVAILABLE_VoiceThemeLockError")
+        self.assertEqual(log["events"][1]["outcome"], "HEALED_WITH_ANOTHER_OWNER_TAKE")
 
     def test_forced_topic_id_is_used(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
@@ -610,3 +627,71 @@ class MainCliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VoiceRotationTests(unittest.TestCase):
+    """One take per cycle, A -> B -> C, and never a voice the owner did not pick."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        lock_path = self.root / voice_theme_heal.PREFERENCES_REL
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / voice_theme_heal.PREFERENCES_REL, lock_path)
+
+    def test_rotation_walks_the_three_takes_and_wraps(self):
+        with mock.patch.object(autopilot, "ROOT", self.root):
+            seen = [autopilot._next_voice_slot(self.root) for _ in range(4)]
+        self.assertEqual(seen, ["A", "B", "C", "A"])
+
+    def test_rotation_memory_is_a_plain_slot_name(self):
+        autopilot._next_voice_slot(self.root)
+        state = json.loads((self.root / "state" / "ch1-voice-rotation.json").read_text())
+        self.assertEqual(state, {"last_slot": "A"})
+
+    def test_rotation_skips_a_slot_that_is_not_in_the_owner_bucket(self):
+        (self.root / "state").mkdir(parents=True, exist_ok=True)
+        (self.root / "state" / "ch1-voice-rotation.json").write_text('{"last_slot": "D"}')
+        with mock.patch.object(autopilot, "ROOT", self.root):
+            self.assertEqual(autopilot._next_voice_slot(self.root), "A")
+
+    def test_rotation_fails_closed_without_a_bucket(self):
+        (self.root / voice_theme_heal.PREFERENCES_REL).unlink()
+        with mock.patch.object(autopilot, "ROOT", self.root):
+            with self.assertRaises(voiceover.VoiceBucketError):
+                autopilot._next_voice_slot(self.root)
+
+
+class RendererTakeTests(unittest.TestCase):
+    """Every render either uses an owner take or refuses; there is no third path."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        lock_path = self.root / voice_theme_heal.PREFERENCES_REL
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / voice_theme_heal.PREFERENCES_REL, lock_path)
+
+    def test_all_three_takes_can_receive_a_receipt(self):
+        video = self.root / "renders" / "ok.mp4"
+        video.parent.mkdir(parents=True)
+        video.write_bytes(b"BLOCK")
+        for slot in ("A", "B", "C"):
+            voice_id = voiceover.voice_for(slot, root=self.root)
+            receipt = voice_theme_heal.write_voice_render_receipt(
+                "CH1", video, voice_id, root=self.root,
+            )
+            self.assertTrue(receipt.is_file())
+            voice_theme_heal.verify_voice_render("CH1", video, root=self.root)
+
+    def test_a_voice_outside_the_bucket_never_receives_a_receipt(self):
+        video = self.root / "renders" / "bad.mp4"
+        video.parent.mkdir(parents=True)
+        video.write_bytes(b"BLOCK")
+        for foreign in ("kokoro_onnx:am_michael", "edge_tts:en-US-GuyNeural", "voice-06"):
+            with self.assertRaises(voice_theme_heal.VoiceThemeLockError):
+                voice_theme_heal.write_voice_render_receipt(
+                    "CH1", video, foreign, root=self.root,
+                )

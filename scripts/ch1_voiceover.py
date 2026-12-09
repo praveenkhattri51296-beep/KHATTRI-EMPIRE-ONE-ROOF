@@ -424,25 +424,42 @@ def synthesize_to_file(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if exact_voice_id is not None:
-        match = re.fullmatch(r"kokoro_onnx:([A-Za-z0-9_-]{1,80})", exact_voice_id)
-        if match is None:
-            raise VoiceoverError("locked CH1 provider ID is unsupported")
+        # The owner picked three takes (A/B/C) for CH1. Each is exact -- the
+        # render either produced that provider ID or it failed; there is no
+        # silent substitution. Kokoro and Edge are both real neural providers,
+        # so the id says which one narrated, and only ids in the bucket count.
+        if not is_bucket_voice(exact_voice_id):
+            raise VoiceoverError(f"locked CH1 provider ID is not an owner take: {exact_voice_id}")
         out_path.unlink(missing_ok=True)
-        try:
-            provider = studio._kokoro_synthesize(
-                cleaned, out_path, channel="ch1", voice_override=match.group(1)
-            )
-        except Exception as exc:  # noqa: BLE001 - exact owner lock is fail-closed
-            out_path.unlink(missing_ok=True)
-            raise VoiceoverError(f"locked voice synthesis failed:{type(exc).__name__}") from exc
+        provider_name, _, engine_name = exact_voice_id.partition(":")
+        if provider_name == "kokoro_onnx":
+            match = re.fullmatch(r"[A-Za-z0-9_-]{1,80}", engine_name)
+            if match is None:
+                raise VoiceoverError("locked CH1 provider ID is unsupported")
+            try:
+                provider = studio._kokoro_synthesize(
+                    cleaned, out_path, channel="ch1", voice_override=engine_name
+                )
+            except Exception as exc:  # noqa: BLE001 - exact owner lock is fail-closed
+                out_path.unlink(missing_ok=True)
+                raise VoiceoverError(f"locked voice synthesis failed:{type(exc).__name__}") from exc
+        elif provider_name == "edge_tts":
+            try:
+                asyncio.run(_synthesize(cleaned, engine_name, out_path))
+            except Exception as exc:  # noqa: BLE001 - exact owner lock is fail-closed
+                out_path.unlink(missing_ok=True)
+                raise VoiceoverError(f"locked voice synthesis failed:{type(exc).__name__}") from exc
+            provider = exact_voice_id
+        else:  # pragma: no cover - bucket validation already refused this
+            raise VoiceoverError(f"locked CH1 provider is unsupported: {provider_name}")
         if provider != exact_voice_id or not out_path.is_file() or out_path.stat().st_size < 1024:
             out_path.unlink(missing_ok=True)
-            raise VoiceoverError("exact owner-approved CH1 voice was unavailable or mismatched")
+            raise VoiceoverError("exact owner-picked CH1 voice was unavailable or mismatched")
         return {
             "ok": True,
             "path": str(out_path),
             "bytes": out_path.stat().st_size,
-            "voice": match.group(1),
+            "voice": engine_name,
             "provider": provider,
             "actual_voice_id": provider,
         }

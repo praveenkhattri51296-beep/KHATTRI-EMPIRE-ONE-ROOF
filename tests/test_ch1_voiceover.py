@@ -1,6 +1,7 @@
 """Tests for scripts/ch1_voiceover.py -- the network call is always mocked."""
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -338,3 +339,153 @@ class Ch1LockedVoiceRecipeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Ch1VoiceBucketTests(unittest.TestCase):
+    """The CH1 voice bucket: A, B, C, and nothing else.
+
+    The owner picked three narrator takes by ear and said a CH1 render must never
+    use a voice outside that set. The bucket lives inside the owner's own
+    preferences file so it cannot drift from the recorded decision.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "config").mkdir()
+        self.prefs = self.root / "config" / "owner-voice-theme-preferences.json"
+
+    def _write(self, bucket=None, rejected=None):
+        doc = {"rejected_voice_ids": rejected or [], "channels": {}}
+        if bucket is not None:
+            doc["ch1_voice_bucket"] = bucket
+        self.prefs.write_text(json.dumps(doc), encoding="utf-8")
+
+    @staticmethod
+    def _bucket(voices=None, channel="CH1", scope="CH1_ONLY"):
+        return {
+            "channel": channel,
+            "scope": scope,
+            "voices": voices if voices is not None else {
+                "A": {"voice_id": "kokoro_onnx:am_onyx", "owner_picked": True},
+                "B": {"voice_id": "edge_tts:en-US-AndrewMultilingualNeural", "owner_picked": True},
+                "C": {"voice_id": "edge_tts:en-US-BrianMultilingualNeural", "owner_picked": True},
+            },
+        }
+
+    def test_real_repo_bucket_has_exactly_the_three_owner_takes(self):
+        real = voiceover.load_bucket()
+        self.assertEqual(sorted(real), ["A", "B", "C"])
+        self.assertEqual(real["A"]["voice_id"], "kokoro_onnx:am_onyx")
+        for row in real.values():
+            self.assertIs(row["owner_picked"], True)
+
+    def test_ch3_voice_is_not_a_ch1_voice(self):
+        self.assertTrue(voiceover.is_bucket_voice("kokoro_onnx:am_onyx"))
+        self.assertFalse(voiceover.is_bucket_voice("kokoro_onnx:am_michael"))
+
+    def test_missing_bucket_refuses(self):
+        self._write(bucket=None)
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_BUCKET_MISSING")
+
+    def test_bucket_scoped_to_another_channel_refuses(self):
+        self._write(bucket=self._bucket(channel="CH2"))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_BUCKET_WRONG_CHANNEL")
+
+    def test_bucket_not_marked_ch1_only_refuses(self):
+        self._write(bucket=self._bucket(scope="SHARED"))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_BUCKET_NOT_CH1_ONLY")
+
+    def test_incomplete_slate_refuses(self):
+        voices = {"A": {"voice_id": "kokoro_onnx:am_onyx", "owner_picked": True}}
+        self._write(bucket=self._bucket(voices=voices))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_BUCKET_INCOMPLETE")
+
+    def test_slot_the_owner_never_picked_refuses(self):
+        voices = self._bucket()["voices"]
+        voices["C"] = {"voice_id": "edge_tts:en-US-GuyNeural", "owner_picked": False}
+        self._write(bucket=self._bucket(voices=voices))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_NOT_OWNER_PICKED")
+
+    def test_empty_slot_refuses(self):
+        voices = self._bucket()["voices"]
+        voices["B"] = {"voice_id": "   ", "owner_picked": True}
+        self._write(bucket=self._bucket(voices=voices))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_SLOT_EMPTY")
+
+    def test_duplicate_voice_across_slots_refuses(self):
+        voices = self._bucket()["voices"]
+        voices["C"] = {"voice_id": "kokoro_onnx:am_onyx", "owner_picked": True}
+        self._write(bucket=self._bucket(voices=voices))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_SLOT_DUPLICATE")
+
+    def test_owner_rejected_voice_refuses(self):
+        voices = self._bucket()["voices"]
+        voices["C"] = {"voice_id": "voice-06", "owner_picked": True}
+        self._write(bucket=self._bucket(voices=voices), rejected=["voice-06"])
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_IS_OWNER_REJECTED")
+
+    def test_voice_for_unknown_slot_refuses(self):
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.voice_for("D")
+        self.assertEqual(caught.exception.code, "CH1_VOICE_SLOT_UNKNOWN")
+
+    def test_voice_for_is_case_insensitive(self):
+        self.assertEqual(voiceover.voice_for("a"), "kokoro_onnx:am_onyx")
+
+    def test_unknown_voice_is_not_a_bucket_voice(self):
+        self.assertFalse(voiceover.is_bucket_voice(""))
+        self.assertFalse(voiceover.is_bucket_voice("edge_tts:en-US-GuyNeural"))
+
+
+class PublishedTakesLedgerTests(unittest.TestCase):
+    """Never publish the same video twice -- identity is what it says, not the file."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_fingerprint_ignores_spacing_and_case(self):
+        self.assertEqual(
+            voiceover.narration_fingerprint("You  were never\nin control"),
+            voiceover.narration_fingerprint("you were never in control"),
+        )
+
+    def test_unpublished_text_is_free(self):
+        self.assertIsNone(voiceover.already_published("brand new words", root=self.root))
+
+    def test_recorded_take_is_recognised_afterwards(self):
+        voiceover.record_published(
+            "This was said once.", video_id="vid-1", title="t", root=self.root,
+        )
+        earlier = voiceover.already_published("this  was said once.", root=self.root)
+        self.assertIsNotNone(earlier)
+        self.assertEqual(earlier["video_id"], "vid-1")
+
+    def test_ledger_writes_only_hashes_never_the_script(self):
+        voiceover.record_published("secret words here", root=self.root)
+        raw = (self.root / "state" / "ch1-published-takes.json").read_text()
+        self.assertNotIn("secret words here", raw)
+
+    def test_ledger_is_stable_when_state_is_unreadable(self):
+        (self.root / "state").mkdir()
+        (self.root / "state" / "ch1-published-takes.json").write_text("{not json", encoding="utf-8")
+        self.assertIsNone(voiceover.already_published("anything at all", root=self.root))

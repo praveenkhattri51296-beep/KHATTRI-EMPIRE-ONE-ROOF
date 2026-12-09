@@ -40,7 +40,7 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         # Every other test here is about a different refusal path, so the media
         # answer is stubbed as passing.
         media_ok = mock.patch(
-            "scripts.empire_premium_grade_gate.upload_refusal_reason",
+            "scripts.ch1_youtube_publish.upload_refusal_reason",
             return_value=None,
         )
         media_ok.start()
@@ -49,7 +49,7 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         # bucket correctly refuses an unrecorded voice. That refusal is pinned
         # by test_refuses_a_voice_outside_the_owner_bucket below.
         bucket_ok = mock.patch(
-            "scripts.ch1_voice_bucket.is_bucket_voice",
+            "scripts.ch1_voiceover.is_bucket_voice",
             return_value=True,
         )
         bucket_ok.start()
@@ -63,7 +63,7 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
 
         with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
              mock.patch.object(approval_gate, "is_approved", return_value=True), \
-             mock.patch.object(gate, "upload_refusal_reason",
+             mock.patch.object(pub, "upload_refusal_reason",
                                return_value="this render is a still slideshow: nothing moves between frames"):
             with self.assertRaises(pub.PublishRefused) as caught:
                 pub.publish(self.video, title="Ep 1", description="d", tags=[])
@@ -73,7 +73,7 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         """A render narrated by a voice the owner never picked must not upload."""
         import importlib
         from scripts import empire_premium_grade_gate as gate
-        from scripts import ch1_voice_bucket as bucket
+        from scripts import ch1_voiceover as bucket
         importlib.reload(gate)   # drop the stubbed media answer
         importlib.reload(bucket)  # drop the stubbed bucket answer
 
@@ -81,7 +81,7 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         sidecar.write_text('{"actual_voice_id": "kokoro_onnx:am_michael"}', encoding="utf-8")
         with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
              mock.patch.object(approval_gate, "is_approved", return_value=True), \
-             mock.patch.object(gate, "upload_refusal_reason", return_value=None):
+             mock.patch.object(pub, "upload_refusal_reason", return_value=None):
             with self.assertRaises(pub.PublishRefused) as caught:
                 pub.publish(self.video, title="Ep 1", description="d", tags=[])
         self.assertIn("three", str(caught.exception))
@@ -90,7 +90,7 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         """A re-render of words the channel already shipped must not upload."""
         import importlib
         from scripts import empire_premium_grade_gate as gate
-        from scripts import ch1_voice_bucket as bucket
+        from scripts import ch1_voiceover as bucket
         importlib.reload(gate)
         importlib.reload(bucket)
 
@@ -100,7 +100,7 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         )
         with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
              mock.patch.object(approval_gate, "is_approved", return_value=True), \
-             mock.patch.object(gate, "upload_refusal_reason", return_value=None), \
+             mock.patch.object(pub, "upload_refusal_reason", return_value=None), \
              mock.patch.object(bucket, "is_bucket_voice", return_value=True), \
              mock.patch.object(bucket, "already_published",
                                return_value={"video_id": "abc123", "published_at_utc": "2026-12-01T00:00:00Z"}):

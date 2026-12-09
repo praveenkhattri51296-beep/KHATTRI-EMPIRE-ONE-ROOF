@@ -2,7 +2,16 @@ name: CH1 daily content producer (autonomous)
 
 on:
   schedule:
-    - cron: "0 */6 * * *" # every 6 hours
+    # Two offset crons, not one. GitHub silently drops scheduled events --
+    # observed gaps on this lane ran from 7.5h up to 19h against a declared
+    # 6h cadence -- and a dropped tick with a single cron means a missed cycle
+    # with nothing to fall back on. Two offset crons at three hours apart halve
+    # the exposure: even if one is dropped the other still lands inside the
+    # window, and a genuine double-fire is harmless because every step is
+    # idempotent (rotation advances once, approval records are sha-bound,
+    # publish quota is counted).
+    - cron: "0 */6 * * *"  # every 6 hours, on the hour
+    - cron: "30 3,9,15,21 * * *"  # offset backup, 3h off the primary
   workflow_dispatch:
     inputs:
       topic:

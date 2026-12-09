@@ -226,6 +226,57 @@ class ProduceTests(unittest.TestCase):
                            "test must be replaced with a positive assertion")
         self.assertGreater(len(reject.encode()), 64)
 
+    def test_auto_approve_records_its_own_decision_without_telegram(self):
+        """With CH1_AUTOPILOT_AUTO_APPROVE=true the tap is not the approval path.
+
+        Live state on 2026-12-09 was AUTOAPPROVE=true PRODUCE=true PUBLISH=true,
+        yet nothing had published since 2026-12-07. Cause: produce() still called
+        request_approval() first, whose button carries a 76-byte callback_data
+        against Telegram's 64-byte cap, so it was rejected with 400
+        BUTTON_DATA_INVALID, wrote no record, and the video was skipped -- so the
+        auto-approve path never even got a chance to run.
+
+        Auto mode must record its own decision directly and must not depend on
+        Telegram delivery at all.
+        """
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat",
+               "CH1_AUTOPILOT_AUTO_APPROVE": "true"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "request_approval") as req, \
+             mock.patch.object(approval_gate, "record_auto_approval",
+                               return_value=True) as rec:
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        self.assertEqual(req.call_count, 0, "auto mode must not send approval buttons")
+        self.assertEqual(rec.call_count, 3, "auto mode must record all three videos")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["approval_failures"], [])
+        self.assertEqual(len(result["requested"]), 3)
+
+    def test_auto_mode_keeps_a_render_when_the_notification_fails(self):
+        """A failed notification must not discard a fully approved render."""
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat",
+               "CH1_AUTOPILOT_AUTO_APPROVE": "true"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "record_auto_approval", return_value=False), \
+             mock.patch.object(autopilot, "_telegram_send_diagnosis", return_value="probe"):
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        # the failure is still reported for visibility ...
+        self.assertEqual(len(result["approval_failures"]), 3)
+        # ... but it is not fatal in auto mode, and the renders are recorded
+        self.assertTrue(result["ok"], "auto mode must not fail the cycle over a notification")
+        self.assertEqual(len(result["requested"]), 3)
+
+    def test_tap_mode_still_fails_when_the_approval_never_arrives(self):
+        """With the switch OFF the Telegram tap is the only path: stay fatal."""
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "auto_approve_enabled", return_value=False), \
+             mock.patch.object(approval_gate, "request_approval", return_value=False), \
+             mock.patch.object(autopilot, "_telegram_send_diagnosis", return_value="probe"):
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        self.assertFalse(result["ok"], "tap mode must stay fail-closed")
+        self.assertEqual(result["requested"], [])
+
     def test_stage1_autorun_result_is_included_and_never_blocks_production(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
         with mock.patch.dict("os.environ", env, clear=True), \

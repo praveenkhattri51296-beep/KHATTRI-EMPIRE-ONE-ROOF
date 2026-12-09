@@ -195,7 +195,12 @@ def _telegram_send_diagnosis(token: str, chat_id: str) -> str:
         return "telegram_response_not_json"
     if body.get("ok") is not True:
         return "telegram_ok_false"
-    return "telegram_send_ok"
+    # The plain-text probe succeeded, so token, chat_id and network are all
+    # fine. If request_approval() still failed, the rejection is specific to
+    # the approval payload -- i.e. the message that carries the inline
+    # keyboard. That is a different problem from "cannot reach Telegram" and
+    # must not be reported as one.
+    return "telegram_send_ok_payload_rejected"
 
 
 def produce(

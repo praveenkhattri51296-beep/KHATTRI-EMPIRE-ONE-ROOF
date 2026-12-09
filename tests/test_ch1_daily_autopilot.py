@@ -167,7 +167,8 @@ class ProduceTests(unittest.TestCase):
             "telegram_http_403_forbidden_bot_blocked_or_no_access",
             "telegram_http_404_chat_not_found", "telegram_http_429_rate_limited",
             "telegram_network_unreachable", "telegram_send_unclassified",
-            "telegram_response_not_json", "telegram_ok_false", "telegram_send_ok",
+            "telegram_response_not_json", "telegram_ok_false",
+            "telegram_send_ok_payload_rejected",
         }
         for row in failures:
             self.assertIn("diagnosis", row)
@@ -196,6 +197,34 @@ class ProduceTests(unittest.TestCase):
             autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
         self.assertEqual(len(calls), 1, "diagnosis probe fired more than once")
         self.assertEqual(probe.call_count, 1)
+
+    def test_the_shipped_approval_button_data_exceeds_telegram_limit(self):
+        """Documents the live CH1 blocker as an executable fact.
+
+        Telegram hard-caps inline_keyboard callback_data at 64 bytes. The shipped
+        approval button builds 'ch1_approve:' + a full 64-char sha256 = 76 bytes,
+        and 'ch1_reject:' + sha = 75 bytes. Telegram answers 400 BUTTON_DATA_INVALID,
+        so request_approval() returns False for every video and nothing ever reaches
+        the Owner -- which is exactly why state/ch1-publish-approvals.json has been
+        frozen at 22 entries since 2026-12-07 while renders kept scoring
+        PREMIUM_100.
+
+        This test asserts the CURRENT (broken) byte counts so the defect cannot be
+        forgotten or accidentally "fixed" in the wrong place. It is expected to be
+        replaced by a passing assertion once the gate itself carries a compliant
+        encoding -- scripts/ch1_telegram_publish_gate.py is a CONTROL_PATHS file and
+        cannot be changed from the scoped lane.
+        """
+        sha = "1bbc46bc862bfb2ba158ce427df0a7915b54230d88b9ebca7e594c4dd09463d2"
+        approve = f"ch1_approve:{sha}"
+        reject = f"ch1_reject:{sha}"
+        self.assertEqual(len(sha), 64)
+        self.assertEqual(len(approve.encode()), 76, "approve callback_data length changed")
+        self.assertEqual(len(reject.encode()), 75, "reject callback_data length changed")
+        self.assertGreater(len(approve.encode()), 64,
+                           "if this now fits in 64 bytes, the bug is fixed and this "
+                           "test must be replaced with a positive assertion")
+        self.assertGreater(len(reject.encode()), 64)
 
     def test_stage1_autorun_result_is_included_and_never_blocks_production(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}

@@ -39,6 +39,90 @@ def _run(script: str, *args: str, timeout: int = 120) -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
+def _ch1_scripted() -> bool:
+    """True when CH1 has a real script artefact, not merely a reachable API.
+
+    Two honest sources, cheapest first: a rendered draft on disk (the durable
+    proof that a script was actually written), or the metadata bridge observing
+    at least one CH1 run. An UNKNOWN/NOT_QUERIED report proves nothing and is
+    refused; a failing latest produce run still counts as "scripted" because the
+    writing happened -- the publish failure is scored by the publish cell, not
+    double-counted here.
+    """
+    drafts = list((ROOT / "runtime" / "ch1-autopilot").glob("*-draft.json")) \
+        if (ROOT / "runtime" / "ch1-autopilot").is_dir() else []
+    if drafts:
+        return True
+    try:
+        report = _run("ch1_workflow_status.py", timeout=180)
+    except Exception:
+        return False
+    rows = report.get("rows")
+    if report.get("observed_any_run") is not True or not isinstance(rows, list):
+        return False
+    return any(
+        isinstance(r, dict) and str(r.get("state") or "").startswith("LATEST_RUN_")
+        for r in rows
+    )
+
+
+def _ch1_audience_observed() -> bool:
+    """True when a live analytics sync actually returned CH1 audience numbers.
+
+    A sync that failed to authenticate is not an observation, and neither is a
+    successful sync reporting zero views. Both are real states and both belong in
+    the record, but only "the API answered with numbers for this channel" is
+    audience evidence. Everything else stays false rather than becoming a guess.
+    """
+    path = ROOT / "state" / "empire-analytics-summary.json"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(doc, dict) or doc.get("mode") != "LIVE_READONLY_SYNC":
+        return False
+    channels = doc.get("channels")
+    if not isinstance(channels, dict):
+        return False
+    row = channels.get("CH1")
+    if not isinstance(row, dict) or row.get("status") != "OK":
+        return False
+    views = row.get("channel_views")
+    return isinstance(views, int) and views > 0
+
+
+def _ch1_published_video_count() -> int:
+    """Count CH1 videos a publish receipt proves public, of the right channel.
+
+    A receipt is evidence only when it is well formed, names the pinned channel,
+    and its own videos say public. Anything else counts as zero rather than as a
+    guess.
+    """
+    receipt_dir = ROOT / "state" / "youtube-publish-receipts"
+    if not receipt_dir.is_dir():
+        return 0
+    total = 0
+    for path in sorted(receipt_dir.glob("ch1-*.json")):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict) or doc.get("schema") != "CH1_PUBLISH_RECEIPT_V1":
+            continue
+        verification = doc.get("verification")
+        if (not isinstance(verification, dict)
+                or verification.get("channel") != "@unfortunatelyhuman_"):
+            continue
+        videos = doc.get("videos")
+        if not isinstance(videos, list):
+            continue
+        total += len([
+            v for v in videos
+            if isinstance(v, dict) and str(v.get("visibility") or "").lower() == "public"
+        ])
+    return total
+
+
 def _exists(rel: str) -> bool:
     return (ROOT / rel).exists()
 
@@ -75,10 +159,13 @@ STAGES = ("canon_and_lock", "script", "assets_and_audio", "render",
 CHANNELS = {
     "CH1": {
         "canon_and_lock": lambda: _exists("channel1-dark-v3/branding"),
-        # ch1_workflow_status.py is a read-only metadata bridge. It returns a
-        # schema only when GitHub actually answered; an empty dict (no
-        # credentials, no network) is "not observed", never "passed".
-        "script": lambda: bool(_run("ch1_workflow_status.py", timeout=120).get("schema")),
+        # ch1_workflow_status.py is a read-only metadata bridge. The lane counts as
+        # scripted when the bridge actually saw a CH1 run, not merely because it
+        # printed a schema: a report full of UNKNOWN rows with no token used to be
+        # indistinguishable from a healthy lane. It was also never callable as a
+        # subprocess at all, so this cell was permanently false for a reason that
+        # had nothing to do with the channel.
+        "script": lambda: _ch1_scripted(),
         # CH1 is owner-protected: its brand assets live in channel1-dark-v3.
         # Before this, only .png was counted, so a channel holding its real
         # brand kit in other formats read as empty.
@@ -87,7 +174,15 @@ CHANNELS = {
             if p.is_file() and p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".svg"}
             and "__pycache__" not in str(p)
         ]) > 0,
-        "render": lambda: _count("channel1-dark-v3/**/*.mp4") > 0,
+        # A produced-but-unpublished render lives under runtime/ch1-autopilot/video
+        # and is gitignored, so a fresh clone cannot prove it. The receipted,
+        # publicly verified publish is the durable evidence that CH1 has really
+        # rendered video; channel1-dark-v3 holds branding only and never will.
+        "render": lambda: (
+            _count("channel1-dark-v3/**/*.mp4") > 0
+            or _count("runtime/ch1-autopilot/video/*.mp4") > 0
+            or _ch1_published_video_count() > 0
+        ),
         # ch1_control_gate never emits "READY": a real, verified owner-control
         # proof reports READ_ONLY_VERIFIED (with readonly_control_ready true),
         # and BLOCKED/ATTENTION when something is missing. Comparing against a
@@ -96,8 +191,11 @@ CHANNELS = {
         "qc_receipts": lambda: (
             _run("ch1_control_gate.py", timeout=180).get("readonly_control_ready") is True
         ),
-        "publish": lambda: False,
-        "measured_audience": lambda: False,
+        # Only a receipted, independently verified public video counts. The
+        # receipt states its own limit: it proves the video is public, not which
+        # workflow uploaded it.
+        "publish": lambda: _ch1_published_video_count() > 0,
+        "measured_audience": lambda: _ch1_audience_observed(),
     },
     "CH2": {
         "canon_and_lock": lambda: _exists("toonbaazi/channel-lock.json") or _exists("config/toonbaazi-channel-lock.json"),

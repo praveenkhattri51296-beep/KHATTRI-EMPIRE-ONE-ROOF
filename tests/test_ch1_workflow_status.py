@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from pathlib import Path
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, urlparse
 from unittest.mock import Mock
@@ -287,6 +288,47 @@ class Ch1WorkflowStatusTests(unittest.TestCase):
         self.assertTrue(all(row["reason"] == "unavailable" for row in rows))
         self.assertNotIn(marker, json.dumps(rows))
         self.assertEqual(MAX_API_RESPONSE_BYTES, 512_000)
+
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+MODULE_PATH = ROOT_DIR / "scripts" / "ch1_workflow_status.py"
+
+
+class CliEntryPointTests(unittest.TestCase):
+    """The score script runs this file as a subprocess, so it must print JSON.
+
+    Before this existed the module was library-only: the subprocess produced no
+    output, `overall_empire_score.py` found no `{`, and CH1's script stage was
+    scored false for a reason that had nothing to do with the channel.
+    """
+
+    def _run(self, env):
+        import os
+        import subprocess
+        import sys
+        base = {k: v for k, v in os.environ.items() if k not in {
+            "GH_TOKEN", "GITHUB_TOKEN", "GITHUB_REPOSITORY"}}
+        base.update(env)
+        return subprocess.run(
+            [sys.executable, "-B", str(MODULE_PATH)],
+            capture_output=True, text=True, timeout=120, env=base)
+
+    def test_no_token_prints_json_but_never_claims_an_observation(self):
+        done = self._run({"GITHUB_REPOSITORY": "owner/repo"})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("{", done.stdout)
+        payload = json.loads(done.stdout[done.stdout.find("{"):])
+        self.assertIs(payload["observed_any_run"], False)
+        self.assertNotIn("schema", payload)
+        self.assertEqual(len(payload["rows"]), len(CH1_WORKFLOW_FILES))
+        for row in payload["rows"]:
+            self.assertIn(row["state"], ("UNKNOWN", "NOT_QUERIED"))
+
+    def test_an_absent_repository_is_reported_as_unobserved(self):
+        done = self._run({})
+        payload = json.loads(done.stdout[done.stdout.find("{"):])
+        self.assertIs(payload["observed_any_run"], False)
+        self.assertEqual(payload["repository"], "")
 
 
 if __name__ == "__main__":

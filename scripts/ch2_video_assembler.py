@@ -126,6 +126,21 @@ def build_render_plan(
         if sid and rel and (ROOT / rel).is_file():
             keyframe_by_shot[sid] = rel
 
+    # Per-shot keyframes that already exist on disk are used even when no owner
+    # selection file names them. Every one of the 42 shots had a matching
+    # EP01_<SHOT>_KEYFRAME.png sitting unused, so the whole plan collapsed onto the
+    # single fallback still and the episode read as one frozen image with moving
+    # audio. Only a file that really exists and really matches the shot id is
+    # used: absence still falls back, and nothing is invented.
+    concepts_dir = ep_dir / "generated-concepts"
+    if concepts_dir.is_dir():
+        for sid in (str(shot.get("id") or "") for shot in (plan_doc.get("shots") or [])):
+            if not sid or sid in keyframe_by_shot:
+                continue
+            candidate = concepts_dir / f"EP01_{sid.replace('-', '_')}_KEYFRAME.png"
+            if candidate.is_file() and candidate.stat().st_size > 0:
+                keyframe_by_shot[sid] = _rel_str(candidate)
+
     title_card_rel = ((selection.get("selected_branding") or {}).get("ep01_title_card") or {}).get("path")
     samples_dir = ep_dir / "table-read-samples"
     sample_audio_files = sorted(samples_dir.glob("*.mp3")) if samples_dir.is_dir() else []

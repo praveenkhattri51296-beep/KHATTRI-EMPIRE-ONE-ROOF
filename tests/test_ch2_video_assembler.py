@@ -361,6 +361,37 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
             self.assertTrue(is_reh)
             self.assertEqual(kind, "rehearsal_tts_gtts_fallback")
 
+    def test_every_shot_uses_its_own_existing_keyframe(self):
+        """A shot must not collapse onto one fallback still.
+
+        All 42 shots had a matching EP01_<SHOT>_KEYFRAME.png on disk, but the plan
+        only read keyframes named by an owner selection file, so every shot fell
+        back to the single trio still. The episode then looked like one frozen
+        image with moving audio -- which is exactly the "ghatiya" output the owner
+        rejected. Each real file must be picked up; a missing one must still fall
+        back rather than invent a path.
+        """
+        plan = assembler.build_render_plan(EP01_DIR)
+        shots = [e for e in plan["shots"] if e["shot_id"] != "TITLE-CARD"]
+        images = {e["image"] for e in shots}
+        self.assertEqual(len(images), len(shots), "two shots share one image")
+        for entry in shots:
+            self.assertTrue((ROOT / entry["image"]).is_file(), entry["image"])
+            self.assertIn(entry["shot_id"].replace("-", "_"), entry["image"])
+
+    def test_a_shot_without_a_keyframe_still_falls_back(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            ep = Path(td)
+            (ep / "generated-concepts").mkdir()
+            (ep / "active-animatic-plan.json").write_text(json.dumps({
+                "episode": "fixture", "shots": [{"id": "S99-Z", "start": 0, "end": 4}],
+            }))
+            plan = assembler.build_render_plan(ep)
+            self.assertTrue(plan["shots"])
+            self.assertTrue(plan["shots"][0]["image"].endswith("CHAR_TRIO_V4_OWNER_PICK.png"))
+
+
 
 if __name__ == "__main__":
     unittest.main()

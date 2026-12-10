@@ -799,6 +799,17 @@ class ScopedMetadataTests(unittest.TestCase):
             # PR #505: the owner-facing display rename of the brain proof workflow.
             '.github/workflows/empire-ai-brain-proof.yml',
         }
+        expected_changes |= {
+            # PR #506: CH1 script-stage evidence needs a real CLI entry point and
+            # the test that pins it; both are named scoped sources, not catalog.
+            'scripts/ch1_workflow_status.py',
+            'tests/test_ch1_workflow_status.py',
+        }
+        expected_changes |= {
+            # PR #506: CH2 could not use the keyframes that already existed.
+            'scripts/ch2_video_assembler.py',
+            'tests/test_ch2_video_assembler.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

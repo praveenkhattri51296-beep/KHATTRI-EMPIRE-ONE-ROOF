@@ -10,6 +10,7 @@ channel readiness, owner approval, a valid upload, or a live 24/7 runtime.
 from __future__ import annotations
 
 import json
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -353,3 +354,44 @@ def fetch_ch1_workflow_statuses(
             continue
         results.append(select_latest_workflow_run(payload, workflow_file, now=now))
     return sanitize_ch1_workflow_statuses(results, now=now)
+
+
+def run_cli() -> int:
+    """Print this bridge's own report so a subprocess caller can read it.
+
+    Until now the module was library-only: it parsed to definitions and printed
+    nothing, so `overall_empire_score.py` shelled out, found no `{`, and scored
+    CH1's script stage false no matter how healthy the lane was. That is a
+    measurement bug, not evidence about the channel.
+
+    It stays honest in the only way that matters: with no token, or with a
+    non-main branch, the rows come back UNKNOWN/NOT_QUERIED and the report says
+    so. Nothing here invents an observation, and no source text is fetched --
+    only allowlisted run metadata.
+    """
+    repository = os.environ.get("GITHUB_REPOSITORY", "")
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+    rows = fetch_ch1_workflow_statuses(repository, "main", token)
+    observed = [
+        row for row in rows
+        if isinstance(row, dict) and row.get("state") not in (None, "UNKNOWN", "NOT_QUERIED")
+    ]
+    report = {
+        "schema": "CH1_WORKFLOW_STATUS_V1",
+        "observed_at_utc": _utc_text(datetime.now(timezone.utc)),
+        "repository": repository if REPOSITORY_RE.fullmatch(repository or "") else "",
+        # A schema alone would let the caller treat "I could not look" as "all
+        # good". These two fields carry the difference.
+        "observed_any_run": bool(observed),
+        "rows": rows,
+        "truth": ("Run metadata only. UNKNOWN means the API did not answer; "
+                  "NOT_QUERIED means this branch is not main. Neither is a pass."),
+    }
+    if not observed and not token:
+        report.pop("schema", None)
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(run_cli())

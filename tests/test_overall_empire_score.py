@@ -1,6 +1,7 @@
 """The score must be computed from evidence and must never round up."""
 from __future__ import annotations
 
+import importlib
 import json
 import subprocess
 import sys
@@ -65,7 +66,10 @@ class EmpireScoreTests(unittest.TestCase):
         """
         allowed_always_false = {
             # Owner GO pending: nothing may publish or claim audience without it.
-            ("CH1", "publish"), ("CH2", "publish"), ("CH3", "publish"),
+            # CH1 is deliberately absent from this list: it is the one channel with
+            # receipted, independently re-verified public videos, so its publish cell
+            # now reads that evidence instead of being hard-coded false.
+            ("CH2", "publish"), ("CH3", "publish"),
             ("Instagram", "publish"), ("Facebook", "publish"), ("Trading", "publish"),
             ("CH1", "measured_audience"), ("CH2", "measured_audience"),
             ("CH3", "measured_audience"), ("Instagram", "measured_audience"),
@@ -129,6 +133,53 @@ class EmpireScoreTests(unittest.TestCase):
         spec.loader.exec_module(module)
         return module._render_media_exists(rel)
 
+
+
+class Ch1EvidenceCellTests(unittest.TestCase):
+    """CH1's cells must read real evidence, not a hard-coded False.
+
+    On 2026-12-10 CH1 scored 42.9 with publish/render false while three publicly
+    verified videos sat receipted in state/. The cells were not measuring the
+    channel, they were measuring nothing at all.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        module = importlib.import_module("scripts.overall_empire_score")
+        cls.module = module
+
+    def test_a_receipted_public_video_counts_and_a_bad_receipt_does_not(self):
+        import tempfile
+        from pathlib import Path as _Path
+        from unittest.mock import patch
+
+        good = {
+            "schema": "CH1_PUBLISH_RECEIPT_V1",
+            "verification": {"channel": "@unfortunatelyhuman_"},
+            "videos": [{"video_id": "a", "visibility": "public"},
+                       {"video_id": "b", "visibility": "public"}],
+        }
+        wrong_channel = dict(good, verification={"channel": "@someone_else"})
+        private_only = dict(good, videos=[{"video_id": "c", "visibility": "private"}])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _Path(tmp) / "state" / "youtube-publish-receipts"
+            root.mkdir(parents=True)
+            (root / "ch1-good.json").write_text(json.dumps(good))
+            (root / "ch1-wrong.json").write_text(json.dumps(wrong_channel))
+            (root / "ch1-private.json").write_text(json.dumps(private_only))
+            with patch.object(self.module, "ROOT", _Path(tmp)):
+                self.assertEqual(self.module._ch1_published_video_count(), 2)
+
+    def test_an_unobserved_bridge_is_not_a_script(self):
+        from unittest.mock import patch
+        with patch.object(self.module, "_run",
+                          return_value={"observed_any_run": False, "rows": []}):
+            with patch.object(self.module, "ROOT", self.module.ROOT):
+                import tempfile
+                from pathlib import Path as _Path
+                with tempfile.TemporaryDirectory() as tmp:
+                    with patch.object(self.module, "ROOT", _Path(tmp)):
+                        self.assertIs(self.module._ch1_scripted(), False)
 
 
 if __name__ == "__main__":

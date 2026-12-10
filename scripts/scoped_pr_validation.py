@@ -167,6 +167,8 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'tests/test_ci_checkout_scope.py',
     '.github/workflows/ch1-daily-produce.yml',
     '.github/workflows/empire-ai-brain-proof.yml',
+    'scripts/ch1_workflow_status.py',
+    'tests/test_ch1_workflow_status.py',
     '.github/workflows/control-plane.yml',
     '.github/workflows/empire-ai-brain-proof.yml',
     'channel-kits/ch2/kit.json',
@@ -221,6 +223,8 @@ SCOPED_PATHS = frozenset({
     # brain-proof workflow is only renamed here, so it is a display change and not
     # a new control.
     '.github/workflows/empire-ai-brain-proof.yml',
+    'scripts/ch1_workflow_status.py',
+    'tests/test_ch1_workflow_status.py',
     'channel-kits/ch2/kit.json',
     'kit-source-v11.23/app/config/operator-command-contract.json',
     'tests/test_free_tool_fallback_chains.py',

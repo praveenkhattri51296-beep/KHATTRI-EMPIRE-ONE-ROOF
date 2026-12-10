@@ -32,11 +32,14 @@ class Controller:
             return self._memory
 
     def assert_safe_cycle(self) -> dict[str, Any]:
-        """Check STOP, configuration and the unconditional write-cycle hold.
+        """Check STOP, configuration and the write-cycle hold.
 
-        This currently always blocks. Configuration checks and the local lock
-        are not a transactional defense against later changes or an interrupt
-        for a cycle already in progress.
+        A cycle does not block here today: hold_cycle_writes() is a no-op that
+        exists to be the single place a future hold would live. Configuration
+        checks and the local lock are not a transactional defense against later
+        changes or an interrupt for a cycle already in progress, so this method
+        must never be read as one. Saying a cycle is "blocked" when nothing
+        blocks would hide every problem behind a safety claim that is not there.
         """
         ensure_not_stopped(self.root)
         try:

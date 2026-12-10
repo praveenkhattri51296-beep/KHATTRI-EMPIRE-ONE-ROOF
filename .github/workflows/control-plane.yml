@@ -1019,6 +1019,36 @@ jobs:
               raise ScopeError('invalid JSON value')
 
 
+          def _marker_payload(body: str) -> str | None:
+              """Return the authorized JSON body, or None when the marker is absent.
+
+              The marker line is a line terminator question, not a content question.
+              GitHub's web and mobile editors submit a comment line break as CR LF, so an
+              owner typing the authorization on a phone produces ``MARKER CR LF {json}``
+              no matter how carefully they type it. Requiring a bare LF there rejected
+              every phone-posted authorization while the security-relevant content -- the
+              JSON object, its exact keys, and the denial flags -- was correct.
+
+              Exactly one line ending is consumed: either LF or CR LF. Everything after it
+              is handed over untouched, so the payload is still parsed byte-for-byte, and
+              a doubled blank line or any other trailing text still fails the exact
+              document comparison. This deliberately does not normalise line endings
+              anywhere inside the payload.
+              """
+              for terminator in ('\n', '\r\n'):
+                  prefix = MARKER + terminator
+                  if body.startswith(prefix):
+                      payload = body[len(prefix):]
+                      # A second line break or a leading space means the owner wrote
+                      # something other than exactly two lines; refuse it. A stray CR
+                      # inside the JSON is refused too, because JSON parsing treats it as
+                      # insignificant whitespace and would otherwise hide an edit.
+                      if not payload.startswith('{') or '\r' in payload:
+                          return None
+                      return payload
+              return None
+
+
           def parse_json(data: bytes):
               if not isinstance(data, bytes) or len(data) > MAX_RESPONSE:
                   raise ScopeError('response unavailable')
@@ -1221,8 +1251,9 @@ jobs:
                       except UnicodeError:
                           raise ScopeError('comment metadata invalid') from None
                       digests.append((comment['databaseId'], login, hashlib.sha256(body_bytes).hexdigest()))
-                      if login == OWNER and body.startswith(MARKER + '\n'):
-                          marked.append(body[len(MARKER) + 1:])
+                      payload = _marker_payload(body) if login == OWNER else None
+                      if payload is not None:
+                          marked.append(payload)
                       if len(digests) > expected_total:
                           raise ScopeError('comment metadata incomplete')
                   if not has_next:

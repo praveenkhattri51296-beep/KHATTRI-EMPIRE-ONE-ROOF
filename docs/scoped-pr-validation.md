@@ -245,6 +245,33 @@ OWNER_SCOPED_PR_VALIDATION_V1
 {"schema":"OWNER_SCOPED_PR_VALIDATION_V1","owner":"praveenkhattri51296-beep","repository":"praveenkhattri51296-beep/youtube-uploader","pull_request":<number>,"branch":"<head-ref>","base_sha":"<base-sha>","head_sha":"<head-sha>","checkout":"shallow-sparse-current-tree","protected_reads_authorized":false,"history_blob_reads_authorized":false,"youtube_publish_authorized":false,"independent_review_claimed":false}
 ```
 
+### The marker line may end in LF or CR LF
+
+The marker line's terminator is a line-ending question, not a content question.
+GitHub's web and mobile editors submit a comment line break as CR LF, so an owner
+who types the authorization on a phone produces the marker followed by CR LF even
+when everything is typed correctly. Requiring a bare LF rejected every
+phone-posted authorization -- twice on 2026-12-09 -- with the same generic
+"authorization unavailable" message and no hint about the cause, which looks
+identical to having posted nothing at all.
+
+The verifier therefore consumes exactly one terminator, LF or CR LF. Nothing else
+is forgiven:
+
+- the payload must start with `{` immediately after that terminator, so a second
+  line break, a blank line, or a leading space still fails;
+- a bare CR anywhere inside the payload fails, so an edited document cannot hide
+  behind JSON's tolerance of insignificant whitespace;
+- the JSON is still compared field by field against the expected document, so a
+  changed denial flag, SHA, or branch still fails closed.
+
+Two marked owner comments are still ambiguous and refused. To check what the
+parser actually sees, read the body through the API instead of the rendered view:
+
+```text
+gh api repos/<owner>/<repo>/issues/comments/<id> --jq '.body' | cat -A | head -2
+```
+
 The pre-checkout verifier is embedded in the workflow, avoiding a source
 checkout before authorization. Regression tests require that copy to match the
 separate verifier. The clean-runner jobs fetch only that control file from the

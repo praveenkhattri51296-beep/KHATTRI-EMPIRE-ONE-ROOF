@@ -365,28 +365,38 @@ class ScopedMetadataTests(unittest.TestCase):
             for forbidden in ('patch', 'blob', 'commitmessage', 'text'):
                 self.assertNotIn(forbidden, lowered)
 
-    def test_a_crlf_marker_line_is_rejected_not_silently_normalised(self):
-        """The exact failure a Windows/CRLF paste produces, pinned.
+    def test_a_phone_posted_crlf_authorization_is_accepted(self):
+        """GitHub's mobile editor always writes CR LF for a comment line break.
 
-        An owner authorization reposted from a CRLF source arrives as
-        ``MARKER + \r\n``. The parser compares bytes, so it must reject that
-        rather than quietly accepting an altered document -- and the rejection
-        has to be the same one a missing comment produces.
+        An owner typing the authorization on a phone therefore produces
+        ``MARKER CR LF {json}``. That has to authorize, or the gate is
+        unusable on the only device the owner has.
         """
         identity = self.standard
-        body = scoped.MARKER + '\r\n' + json.dumps(scoped.expected_document(identity))
+        body = scoped.MARKER + '\r\n' + json.dumps(
+            scoped.expected_document(identity), sort_keys=True)
         page = comments_page(identity, [{
             'databaseId': 501, 'author': {'login': scoped.OWNER}, 'body': body,
         }])
-        with self.assertRaises(scoped.ScopeError):
-            scoped.collect_comments(identity, 'fixture', lambda *_a: copy.deepcopy(page))
-
-    def test_the_same_authorization_with_a_bare_lf_is_accepted(self):
-        """Control case: the identical document with LF only is valid."""
-        identity = self.standard
-        page = comments_page(identity, [owner_comment(identity)])
         marked = scoped.collect_comments(identity, 'fixture', lambda *_a: copy.deepcopy(page))
         self.assertEqual(len(marked), 1)
+
+    def test_the_line_ending_is_the_only_thing_forgiven(self):
+        """A second terminator, or CR LF inside the payload, still fails closed."""
+        identity = self.standard
+        document = json.dumps(scoped.expected_document(identity), sort_keys=True)
+        for body in (
+            scoped.MARKER + '\r\n\r\n' + document,
+            scoped.MARKER + '\n\n' + document,
+            scoped.MARKER + '\r\n' + document.replace('{', '{\r\n', 1),
+            scoped.MARKER + ' \r\n' + document,
+            scoped.MARKER + '\r' + document,
+        ):
+            page = comments_page(identity, [{
+                'databaseId': 502, 'author': {'login': scoped.OWNER}, 'body': body,
+            }])
+            with self.subTest(body=body[:40]), self.assertRaises(scoped.ScopeError):
+                scoped.collect_comments(identity, 'fixture', lambda *_a: copy.deepcopy(page))
 
     def test_owner_comment_must_be_unique_exact_and_unambiguous_across_pages(self):
         identity = self.standard

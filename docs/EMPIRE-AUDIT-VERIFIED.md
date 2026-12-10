@@ -217,6 +217,15 @@ appear anywhere in the repository (`grep` over `*.py`, `*.json`, `*.md`: no
 matches). No rotation was needed and none was performed: a share link is a
 permission, not a credential, and revoking it is the complete fix.
 
+**Owner-requested cleanup, 2026-12-10.** The owner asked for the songs folder to
+go. `/AI_YouTube_Songs_Studio` (13 files, two complete songs: mp3, instrumental,
+1080p, 9x16 Shorts, thumbnail and SEO prompts each) was moved to Dropbox trash,
+so it is recoverable for the retention window and then purged. A re-list of the
+account root confirms it is gone; four folders remain
+(`TRILL-IMMORTAL-ECOSYSTEM-BRAIN`, `OWNER-AUTO-HOME`, `CH3-DeepTrace`,
+`KHATTRI-EMPIRE-ONE-ROOF`). Nothing in the repository referenced these paths, so
+no code path broke.
+
 **Standing note.** `list_shared_folders` is empty and no folder carries a
 `shared_folder_id`, so there is no team sharing to audit. A future render that
 creates a new link must be checked again — this audit proves the state at one

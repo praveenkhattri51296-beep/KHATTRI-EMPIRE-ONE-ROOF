@@ -69,17 +69,22 @@ def _redact(text: str, *secrets: str) -> str:
     return out[:600]
 
 
-def _creds_parts() -> tuple[str, str]:
-    """Pull the client id/secret out of the already-configured secret."""
+def _creds_parts(creds_env: str = "YT_CREDENTIALS") -> tuple[str, str]:
+    """Pull the client id/secret out of the already-configured secret.
+
+    `creds_env` defaults to CH1's secret so every existing caller keeps working.
+    The other lanes pass their own name; nothing else about the parsing changes,
+    because all of them store the same installed-app JSON shape.
+    """
     import os
 
-    raw = os.environ.get("YT_CREDENTIALS", "").strip()
+    raw = os.environ.get(creds_env, "").strip()
     if not raw:
-        raise SystemExit("BLOCKED=YT_CREDENTIALS secret is empty")
+        raise SystemExit(f"BLOCKED={creds_env} secret is empty")
     try:
         doc = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise SystemExit(f"BLOCKED=YT_CREDENTIALS is not JSON: {exc}") from exc
+        raise SystemExit(f"BLOCKED={creds_env} is not JSON: {exc}") from exc
     if isinstance(doc, dict) and isinstance(doc.get("installed"), dict):
         doc = doc["installed"]
     elif isinstance(doc, dict) and isinstance(doc.get("web"), dict):
@@ -87,17 +92,38 @@ def _creds_parts() -> tuple[str, str]:
     cid = str((doc or {}).get("client_id") or "").strip()
     csec = str((doc or {}).get("client_secret") or "").strip()
     if not cid:
-        raise SystemExit("BLOCKED=YT_CREDENTIALS has no client_id")
+        raise SystemExit(f"BLOCKED={creds_env} has no client_id")
     return cid, csec
 
 
-def build_consent_url(client_id: str) -> str:
+def build_consent_url(client_id: str, scope: str = SCOPE, scopes=()) -> str:
+    """Build the consent URL.
+
+    `scope`/`scopes` exist so another lane can ask for one wider scope without
+    editing CH1's pair. Passing either is additive only: the requested set is the
+    union of CH1's narrow pair and whatever was asked for, never a replacement,
+    so a caller cannot silently drop `youtube.upload` from a token it then stores
+    back into a lane that needs it.
+    """
+    requested = list(SCOPES)
+    if scope:
+        requested.extend(part for part in str(scope).split() if part)
+    requested.extend(s for s in scopes if s)
+    # Refuse the one scope that can delete a channel's videos. Every other
+    # youtube.* scope is additive; bare `youtube` is not, and a typo that turned
+    # on destructive access must fail loudly here rather than at Google.
+    for candidate in requested:
+        if str(candidate).rstrip("/").casefold() == "https://www.googleapis.com/auth/youtube":
+            raise ValueError("the bare youtube scope grants delete access and is never allowed")
+        if not str(candidate).startswith("https://www.googleapis.com/auth/youtube"):
+            raise ValueError(f"refusing a non-YouTube scope: {candidate}")
+    ordered = list(dict.fromkeys(requested))
     return AUTH_ENDPOINT + "?" + urllib.parse.urlencode(
         {
             "client_id": client_id,
             "redirect_uri": REDIRECT_URI,
             "response_type": "code",
-            "scope": SCOPE,
+            "scope": " ".join(ordered),
             "access_type": "offline",
             # Force a fresh refresh token even if a stale grant still exists;
             # that is the whole point of a re-consent.
@@ -106,8 +132,8 @@ def build_consent_url(client_id: str) -> str:
     )
 
 
-def exchange_code(code: str) -> tuple[str | None, dict]:
-    cid, csec = _creds_parts()
+def exchange_code(code: str, creds_env: str = "YT_CREDENTIALS") -> tuple[str | None, dict]:
+    cid, csec = _creds_parts(creds_env)
     body = urllib.parse.urlencode(
         {
             "code": code,
@@ -143,7 +169,7 @@ def exchange_code(code: str) -> tuple[str | None, dict]:
     return str(token), {"mode": "OK"}
 
 
-def store_refresh_token(refresh_token: str) -> bool:
+def store_refresh_token(refresh_token: str, secret_name: str = SECRET_NAME) -> bool:
     """Write the token into Actions secrets using the existing sync PAT.
 
     Reuses `empire_token_lifecycle._sync_github_secret`, which already does the
@@ -158,7 +184,7 @@ def store_refresh_token(refresh_token: str) -> bool:
     repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
     if not pat or not repo:
         return False
-    return bool(lifecycle._sync_github_secret(repo, pat, SECRET_NAME, refresh_token))
+    return bool(lifecycle._sync_github_secret(repo, pat, secret_name, refresh_token))
 
 
 def main(argv: list[str] | None = None) -> int:

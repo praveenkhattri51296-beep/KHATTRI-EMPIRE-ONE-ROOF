@@ -46,14 +46,14 @@ CONTROL_PATHS = frozenset({
 # left fail-closed identity checks naming a repository that no longer exists, so the
 # scoped lane could never go green. Only this exact pull_request identity may update
 # scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 514
+BOOTSTRAP_PR = 515
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = '2ffefcb5177ee8159aec5ce1963d169032b953c2'
+BOOTSTRAP_BASE = '97df69b5f53eb7c87701caff9937dfd4958932ac'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '86452fe50e69d6c952bc678a6eeb386f144685c8'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '40b0e789dc10dbfa71eb42257ea692c557d67fda'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'ac1825d20484a7d1064f7374fac0ef05a44982e0'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'b9469b261258256f1245930ece5abc140a02db2b'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -188,6 +188,7 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     '.github/workflows/ch1-consent-handoff.yml',
     'scripts/ch1_owner_control_handoff.py',
     '.github/workflows/ch1-owner-control-handoff.yml',
+    '.github/workflows/ch2-scope-widen.yml',
     'scripts/empire_studio_assets.py',
     'scripts/owner_voice_theme_heal.py',
     'scripts/scoped_pr_validation.py',
@@ -437,6 +438,7 @@ SCOPED_PATHS = frozenset({
     '.github/workflows/ch1-consent-handoff.yml',
     'scripts/ch1_owner_control_handoff.py',
     '.github/workflows/ch1-owner-control-handoff.yml',
+    '.github/workflows/ch2-scope-widen.yml',
     'scripts/ch3_youtube_publish.py',
     'scripts/ci_artifact_secret_gate.py',
     'scripts/ci_digest_evidence.py',

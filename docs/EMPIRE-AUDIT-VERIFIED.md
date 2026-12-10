@@ -354,3 +354,66 @@ green while the channel could not publish.
 - `ch1-daily-produce.yml` run `48561594150` failed at 2026-12-10T13:54:52Z
   *after* several successes, so a second, still-unidentified failure mode exists
   behind this one. It has not been diagnosed and is not claimed fixed.
+
+## A vertical short judged by the landscape floor, 2026-12-10
+
+Run `48561594150` named the second defect behind the publish stop:
+
+```
+"refusing to upload a low-quality render: media QC refused this render:
+ resolution_below_minimum:1080x1920<1280x720"
+```
+
+Three times, for three real shorts. **1080x1920 is not below minimum.** It is
+1080 pixels wide and 1920 tall, which clears the vertical floor of 720x1280 with
+room to spare. It was being measured against 1280x720 — the landscape floor —
+because the producer's job label said `long`, not because the file said so.
+
+`evaluate_channel_media_qc` picks its floor from `orientation`, and correctly so:
+`landscape` → 1280x720, everything else → 720x1280. The defect was one step
+earlier. `_render_orientation` returns `None` when ffprobe cannot answer, and the
+caller then filled the gap with the label:
+
+```python
+detected = _render_orientation(render_qc, video_path) or (
+    "landscape" if kind == "long" else "vertical")
+```
+
+`1080x1920<1280x720` is the signature of that guess being wrong. The gate refused
+a correct file on a fabricated input — the same shape of failure as the missing
+sidecar above.
+
+**The floors were not lowered and the gate was not bypassed.** The repair is
+`_channel_media_qc`:
+
+- frame readable → judge it **once** against the floor its real shape deserves,
+  and the answer is final. No retry, no rescue.
+- frame unmeasurable → do **not** guess. Let the render satisfy **either** floor.
+  It still faces a real minimum; it is just no longer forced through a coin flip.
+- fails both floors → refused exactly as before.
+
+Four tests drive the real function, not a copy of its logic. All four fail on the
+pre-repair code and pass after:
+
+| test | pins |
+|---|---|
+| `test_unprobeable_vertical_render_passes_on_the_vertical_floor` | the actual bug |
+| `test_a_render_that_fails_both_floors_is_still_refused` | the fallback is not a hole |
+| `test_a_measurable_frame_is_judged_once_on_its_real_shape` | no guess when readable |
+| `test_a_measurable_landscape_render_gets_no_second_chance` | no rescue when readable |
+
+`scripts/ch2_render_technical_qc.py` is outside the scoped allowlist and was not
+touched. `ch1_youtube_publish.py` already carries its own `_orientation_from_probe`
+and needs no change.
+
+### Still pending
+
+- The measured-floors question for the **publisher** side is closed; the
+  **producer** side is now closed too. What remains unproven is whether a fresh
+  produce run goes fully green end to end — that has not been observed yet.
+- `state/ch1-publish-quota.json` still reads `date: 2026-12-07` (cosmetic; readers
+  treat a stale date as zero uploads).
+- The 25 approved-and-unconsumed videos from 2026-12-09 remain pending by design;
+  `mark_consumed` was not touched.
+- CH1 voice "unrecorded" no longer applies to *new* renders, but the bucket still
+  needs the owner to keep takes A/B/C as the only narrators.

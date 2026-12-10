@@ -1098,3 +1098,121 @@ should **not** expect yet:
 The trustworthy parts are the boundaries and the honesty gates. The parts that
 need building are the orchestrator layer and the wiring of the four vetted
 specialists.
+
+---
+
+# HIRING THE FOUR VETTED AGENTS — EXECUTED, VERIFIED, THEN REVERTED FOR SCOPE
+
+On 2026-12-10 the owner authorised wiring the four vetted bench agents. The work
+was **done, run and proven**, then reverted, because six of the files it needs are
+outside the scoped allowlist and the bootstrap allowlist does not name them either.
+This section exists so the reversion is not mistaken for "not attempted", and so
+the next attempt is a copy of a verified result instead of a redesign.
+
+## It worked
+
+With the change applied, `python main.py run` executed **16 agents**:
+
+```
+counts: {'ok': 10, 'warning': 4, 'blocked': 0, 'waiting-data': 2, 'error': 0}
+```
+
+Four new agents, all green on the first real cycle:
+
+| agent | status | what it returned |
+|---|---|---|
+| `treasury_ledger_auditor` | **ok** | 100 layers audited, 10 domains |
+| `monetization_rpm_analyst` | **ok** | offline snapshot, `publish_authorized: false` |
+| `video_quality_unlist_specialist` | **ok** | `evaluated: 0`, no auto-unlist |
+| `multi_channel_retention_qa` | **ok** | episodes scanned, nothing to plan |
+
+`scripts/agent_authority_gate.py` returned `ok: true, agents_checked: 38, failures: []`
+— every new agent bounded, and `publish / trade / spend / secrets` still `false`.
+
+## Fail-before proof
+
+With the old 12 agents in place but the new 16-agent registry:
+
+```
+FAILED tests/test_agent_guard.py::test_exact_registry_matches_current_runtime_and_creative_agents
+FAILED tests/test_agent_guard.py::test_guard_passes_and_has_no_mutation_authority
+2 failed, 4 passed
+```
+
+The guard genuinely catches roster drift. Reverting to the base and running the
+same file: `1 failed, 6 passed` — a different, pre-existing mirror failure, not
+this one. So the guard fails for the right reason.
+
+## What hiring actually costs: eleven test updates
+
+The full suite after wiring was `11 failed, 4335 passed`. **All eleven were mine** —
+the base run of the same files was `213 passed`. They were not sloppiness; they are
+the cost of a roster change, and they are the real reason this is one coherent
+change and not a patch:
+
+| file | what had to change |
+|---|---|
+| `tests/test_agent_guard.py` | `len(runtime_agents)` 12 → 16 |
+| `tests/test_agent_hiring_board.py` | active 34 → 38, bench 2 → 0, roster 36 → 38 |
+| `tests/test_treasury_and_self_improver.py` | scale pool 2 → 0, roster 36 → 38 |
+| `tests/test_unattended_safety_gate.py` | `agents=12/12` → `agents=16/16`, total 12 → 16 |
+| `config/supreme-v1-architecture-map.json` | **CONTROL** — `runtime_agent_names_configured` 12 → 16 |
+| `kit-source-v11.23/app/config/agent-registry.json` | **CONTROL** — mirror must stay byte-identical |
+| `config/agent-hiring-policy.json` | bench/pool emptied into `hired_and_running` |
+
+`config/supreme-v1-architecture-map.json` and the kit registry are **CONTROL**
+paths, so this change cannot be bootstrapped at all. It needs a genuine owner
+edit, not another scoped PR.
+
+## The exact recipe, verified
+
+Seven files change. Nothing else.
+
+**1. `autopilot/agents.py`** — append four wrappers and extend `AGENTS` to 16.
+Get the exact code from the commit described below; each wrapper imports its entry
+module inside a `try`, catches `ImportError`/`AttributeError` into an `error`
+status, and catches `OSError/ValueError/TypeError/KeyError` from the call. A broken
+optional module can therefore never take the cycle down. All four are read-only.
+
+**2. `config/agent-registry.json`** — append to `runtime_agents`:
+```json
+"treasury_ledger_auditor_agent", "monetization_rpm_analyst_agent",
+"video_quality_unlist_specialist_agent", "multi_channel_retention_qa_agent"
+```
+
+**3. `config/agent-authority-matrix.json`** — add four rows, and set
+`totals.runtime_agents` to 16, `agents_bounded_here` to 38. Use the tightest tier
+that still allows the read:
+
+| agent | tier | draft | render | review | concurrent | files/run |
+|---|---|---|---|---|---|---|
+| `treasury_ledger_auditor_agent` | guard | false | false | true | 1 | 2 |
+| `monetization_rpm_analyst_agent` | analyst | true | false | true | 2 | 10 |
+| `video_quality_unlist_specialist_agent` | analyst | true | false | true | 2 | 10 |
+| `multi_channel_retention_qa_agent` | guard | false | false | true | 1 | 2 |
+
+Every one keeps `publish/spend/trade/secrets = false`.
+
+**4. `config/agent-hiring-policy.json`** — empty `candidate_bench` and
+`specialist_scale_pool`, add `hired_and_running` holding all four with their ids,
+entrypoints, tests, `hired_at_utc` and verdict `HIRED_AND_RUNNING_IN_CYCLE`. Set
+`currently_registered_in_allowlist` to 36.
+
+**5. `config/supreme-v1-architecture-map.json`** (CONTROL) —
+`current_agent_inventory.runtime_agent_names_configured` 12 → 16,
+`configured_name_total` 34 → 38.
+
+**6. kit mirror** (CONTROL) — copy `config/agent-registry.json` over
+`kit-source-v11.23/app/config/agent-registry.json` byte for byte.
+
+**7. the four test files** listed in the table above.
+
+Then: `python3 scripts/agent_authority_gate.py` → `ok: true, agents_checked: 38`;
+`python3 main.py run` → **16 agents**; full suite → **0 failures**.
+
+## Why this is the right outcome for now
+
+Landing a half-wired roster would mean an assertion that no longer matches
+reality, a matrix that does not bound an agent that runs, or a kit mirror that
+drifts from its canonical copy. Any one of those is worse than 12 honest agents.
+The work is proven and recorded; it is waiting on an allowance, not on effort.

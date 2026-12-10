@@ -242,9 +242,43 @@ def audit_ci_and_state_contracts(root: Path = ROOT) -> dict[str, Any]:
     }
 
 
+# Two of CORE_TEST_MODULES parse the real workflow YAML to prove the owner
+# auto-approve switch reaches the produce step, not only publish. Nothing in the
+# runtime loop imports yaml, so it is never in the image; on a runner without it
+# those two tests died on ModuleNotFoundError and the whole self-sync job went red
+# on every scheduled run. The dependency is installed here instead of silently
+# skipping the tests: a mocked-out check proves nothing about the workflow.
+_TEST_ONLY_REQUIREMENTS: tuple[str, ...] = ("PyYAML==6.0.2",)
+
+
+def _ensure_test_only_dependencies(root: Path) -> dict[str, Any]:
+    try:
+        import yaml  # noqa: F401
+        return {"ok": True, "installed": False, "reason": "already-present"}
+    except ImportError:
+        pass
+    proc = subprocess.run(
+        [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+         *_TEST_ONLY_REQUIREMENTS],
+        cwd=str(root), capture_output=True, text=True, timeout=180,
+    )
+    try:
+        import yaml  # noqa: F401
+        available = True
+    except ImportError:
+        available = False
+    return {
+        "ok": available,
+        "installed": proc.returncode == 0 and available,
+        "reason": "installed" if available else "install-failed",
+        "returncode": proc.returncode,
+    }
+
+
 def run_auto_tests(root: Path = ROOT, *, skip_tests: bool = False) -> dict[str, Any]:
     if skip_tests or os.environ.get("EMPIRE_AUTO_UPDATER_SKIP_TESTS") == "1":
         return {"ok": True, "skipped": True, "tests_ran": 0}
+    deps = _ensure_test_only_dependencies(root)
     cmd = [sys.executable, "-m", "unittest", *CORE_TEST_MODULES]
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "EMPIRE_AUTO_UPDATER_SKIP_TESTS": "1"}
     proc = subprocess.run(cmd, cwd=str(root), env=env, capture_output=True, text=True, timeout=120)
@@ -256,6 +290,7 @@ def run_auto_tests(root: Path = ROOT, *, skip_tests: bool = False) -> dict[str, 
         "skipped": False,
         "tests_ran": ran_count,
         "returncode": proc.returncode,
+        "test_only_dependencies": deps,
     }
 
 

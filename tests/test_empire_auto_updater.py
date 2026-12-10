@@ -3,11 +3,15 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import sys
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from scripts import empire_auto_updater as updater
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class EmpireAutoUpdaterTests(unittest.TestCase):
@@ -94,6 +98,44 @@ class EmpireAutoUpdaterTests(unittest.TestCase):
         ]
         top = updater._diverse_top_signals(items, limit=3)
         self.assertEqual([t["source"] for t in top], ["NASA Breaking", "BBC Technology", "Hacker News"])
+
+    def test_auto_tests_install_the_test_only_yaml_dependency_instead_of_skipping(self) -> None:
+        """The self-sync job went red on every scheduled run for one missing wheel.
+
+        Two of CORE_TEST_MODULES parse the real workflow YAML, but nothing in the
+        runtime loop imports yaml, so it is never in the image. The honest fix is
+        to make the run able to execute those two tests, not to drop them from the
+        selection or turn a red test green by mocking it out.
+        """
+        self.assertIn("PyYAML==6.0.2", updater._TEST_ONLY_REQUIREMENTS)
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("EMPIRE_AUTO_UPDATER_SKIP_TESTS", None)
+            with mock.patch.object(updater.subprocess, "run") as run:
+                run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+                with mock.patch.dict(sys.modules, {"yaml": mock.Mock()}):
+                    result = updater._ensure_test_only_dependencies(ROOT)
+            self.assertTrue(result["ok"])
+            self.assertFalse(result["installed"], "an importable yaml must not trigger a pip install")
+        with mock.patch.object(updater.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+            with mock.patch.dict(sys.modules, {"yaml": None}):
+                result = updater._ensure_test_only_dependencies(ROOT)
+        self.assertFalse(result["ok"], "the switch must fail closed when yaml stays unavailable")
+        self.assertEqual(result["reason"], "install-failed")
+        command = run.call_args[0][0]
+        self.assertIn("pip", command)
+        self.assertIn("PyYAML==6.0.2", command)
+
+    def test_auto_tests_report_the_dependency_state_without_weakening_ok(self) -> None:
+        with mock.patch.object(updater, "_ensure_test_only_dependencies",
+                               return_value={"ok": True, "installed": True, "reason": "installed"}), \
+                mock.patch.object(updater.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=1, stdout="Ran 7 tests in 0.1s\nFAILED", stderr="")
+            result = updater.run_auto_tests(ROOT)
+        self.assertFalse(result["ok"], "a failing suite must stay failing")
+        self.assertEqual(result["tests_ran"], 7)
+        self.assertEqual(result["test_only_dependencies"]["reason"], "installed")
+
 
 
 if __name__ == "__main__":

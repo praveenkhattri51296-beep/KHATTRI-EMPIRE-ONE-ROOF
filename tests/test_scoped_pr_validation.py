@@ -764,6 +764,7 @@ class ScopedMetadataTests(unittest.TestCase):
         # PR #505 re-pin: the exact files this bootstrap edits, so the pin cannot
         # drift into "whatever the branch happens to touch".
         expected_changes |= {
+            '.github/workflows/envcheck.yml',
             '.github/workflows/ch1-daily-produce.yml',
             '.github/workflows/control-plane.yml',
             'channel-kits/ch2/kit.json',

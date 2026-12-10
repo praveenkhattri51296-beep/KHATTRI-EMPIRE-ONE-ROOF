@@ -16,6 +16,9 @@ jobs:
         env:
           YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
           YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+          CH2_YT_CREDENTIALS: ${{ secrets.CH2_YT_CREDENTIALS }}
+          CH2_YT_TOKENS_MAIN: ${{ secrets.CH2_YT_TOKENS_MAIN }}
+          GH_SECRETS_SYNC_TOKEN: ${{ secrets.GH_SECRETS_SYNC_TOKEN }}
           EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -23,6 +26,9 @@ jobs:
           s() { if [ -n "$1" ]; then printf SET; else printf MISSING; fi; }
           printf 'YT_CREDENTIALS=%s\n' "$(s "$YT_CREDENTIALS")"
           printf 'YT_TOKENS_MAIN=%s\n' "$(s "$YT_TOKENS_MAIN")"
+          printf 'CH2_YT_CREDENTIALS=%s\n' "$(s "$CH2_YT_CREDENTIALS")"
+          printf 'CH2_YT_TOKENS_MAIN=%s\n' "$(s "$CH2_YT_TOKENS_MAIN")"
+          printf 'GH_SECRETS_SYNC_TOKEN=%s\n' "$(s "$GH_SECRETS_SYNC_TOKEN")"
           printf 'EXPECTED_CHANNEL_ID=%s\n' "$(s "$EXPECTED_CHANNEL_ID")"
           printf 'TELEGRAM_BOT_TOKEN=%s\n' "$(s "$TELEGRAM_BOT_TOKEN")"
           printf 'TELEGRAM_CHAT_ID=%s\n' "$(s "$TELEGRAM_CHAT_ID")"

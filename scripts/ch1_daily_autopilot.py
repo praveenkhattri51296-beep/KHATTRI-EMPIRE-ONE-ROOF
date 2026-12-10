@@ -822,9 +822,11 @@ def publish_approved() -> dict[str, Any]:
     #   * had a manifest but nothing approved  -> ok, and says so plainly
     nothing_to_do = not (published or still_pending or quota_deferred
                          or already_published or failed)
+    probe: dict[str, Any] = {}
     if nothing_to_do:
         reason = "no_pending_videos_manifest"
         ok = False
+        probe = _artifact_disk_probe()
     elif quota_deferred and not published and not failed:
         # Every approved video was held back only by the daily quota. That is a
         # deferral, not a failure -- but it must be visible, never a silent pass.
@@ -837,12 +839,57 @@ def publish_approved() -> dict[str, Any]:
         "ok": ok,
         "reason": reason,
         "nothing_to_do": nothing_to_do,
+        "artifact_probe": probe,
         "published": published,
         "still_pending": still_pending,
         "quota_deferred": quota_deferred,
         "already_published": already_published,
         "failed": failed,
     }
+
+
+def _artifact_disk_probe() -> dict[str, Any]:
+    """What the restore actually put on disk, so a miss is never a mystery.
+
+    This lane's job log is not always reachable, and "found no manifest" says
+    nothing about whether the restore ran, succeeded, nested, or downloaded
+    nothing at all. The probe reports the manifest candidates it looked at, the
+    pending-videos.json files that exist anywhere under the search root, and a
+    bounded listing of runtime/ so the shape of the restored tree is visible
+    from an annotation alone.
+    """
+    probe: dict[str, Any] = {"manifest_path": str(MANIFEST_PATH), "candidates": []}
+    try:
+        probe["candidates"] = [
+            {"path": str(c), "exists": c.is_file()}
+            for c in _manifest_candidates()[:8]
+        ]
+    except OSError:
+        probe["candidates"] = []
+    root = ROOT / "runtime"
+    found: list[str] = []
+    listing: list[str] = []
+    try:
+        if root.is_dir():
+            for entry in sorted(root.rglob("*")):
+                if not entry.is_file():
+                    continue
+                try:
+                    rel = str(entry.relative_to(ROOT))
+                except ValueError:
+                    rel = str(entry)
+                if len(listing) < 40:
+                    listing.append(rel)
+                if entry.name == "pending-videos.json":
+                    found.append(rel)
+        else:
+            probe["runtime_dir_exists"] = False
+    except OSError:
+        pass
+    probe.setdefault("runtime_dir_exists", True)
+    probe["pending_manifests_on_disk"] = found
+    probe["runtime_files_sample"] = listing
+    return probe
 
 
 def _emit_verdict_annotation(result: dict[str, Any]) -> None:
@@ -868,6 +915,16 @@ def _emit_verdict_annotation(result: dict[str, Any]) -> None:
     failures = result.get("failed") or []
     if failures and isinstance(failures[0], dict):
         parts.append("first_failure=%s" % str(failures[0].get("reason", ""))[:180])
+    probe = result.get("artifact_probe") or {}
+    if isinstance(probe, dict) and probe:
+        found = probe.get("pending_manifests_on_disk") or []
+        parts.append("manifests_on_disk=%d" % len(found))
+        if found:
+            parts.append("disk=%s" % ",".join(found[:3])[:300])
+        else:
+            parts.append("runtime_dir=%s" % probe.get("runtime_dir_exists"))
+            sample = probe.get("runtime_files_sample") or []
+            parts.append("runtime_sample=%s" % ",".join(sample[:6])[:300])
     message = " ".join(parts).replace("\n", " ").replace("\r", " ")
     print("::%s title=CH1 PUBLISH %s::%s" % (level, reason, message))
 

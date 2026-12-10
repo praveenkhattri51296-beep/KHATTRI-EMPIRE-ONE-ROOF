@@ -276,6 +276,25 @@ def main(argv: list[str] | None = None) -> int:
 
     channel, diag = observe_channel(access)
     # Revoke before writing anything: a receipt must never outlive a token.
+    #
+    # The verifier also revokes, but only ever from a machine about to throw the
+    # token away. Here the same OAuth client also holds the channel's long-lived
+    # upload token in YT_TOKENS_MAIN, and Google's revoke endpoint takes a grant,
+    # not a token: revoking what this run minted has twice taken the upload grant
+    # with it, which is why CH1 dropped to HTTP_400 right after an owner-proof
+    # run. So the receipt is only ever minted once. If one is already stored the
+    # grant is already proven, and re-running would trade a live upload token for
+    # a proof the gate has already accepted.
+    if receipt_already_stored():
+        print(json.dumps({
+            "ok": True,
+            "mode": "ALREADY_PROVEN",
+            "detail": "an owner-control receipt is already stored; not re-running "
+                      "the revoke, because the same client also holds the upload token",
+        }, indent=2))
+        print("::notice title=CH1 owner proof already stored::nothing to do; "
+              "re-running would revoke the upload grant")
+        return 0
     revoked = False
     try:
         revoked = portable.revoke(access)
@@ -308,6 +327,39 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print("::notice title=CH1 owner proof stored::receipt and pin written to Actions secrets")
     return 0
+
+
+def receipt_already_stored(repo: str = "", pat: str = "") -> bool:
+    """True when both owner-control secrets are already present.
+
+    Presence, not contents: GitHub will not return a secret value, so the only
+    honest question that can be asked is whether one exists. Both are checked
+    because the gate needs both; one alone does not make it safe to skip the
+    revoke.
+    """
+    import os
+    import urllib.request
+
+    repo = repo or os.environ.get("GITHUB_REPOSITORY", "").strip()
+    pat = pat or os.environ.get("GH_SECRETS_SYNC_TOKEN", "").strip()
+    if not (repo and pat):
+        return False
+    headers = {
+        "Authorization": f"Bearer {pat}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "khattri-empire-ch1-owner-proof/1.0",
+    }
+    for name in (SECRET_RECEIPT, SECRET_PIN):
+        request = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/actions/secrets/{name}",
+            headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=15):
+                pass
+        except Exception:  # noqa: BLE001 - 404 and any error both mean "not proven"
+            return False
+    return True
 
 
 def _now_iso() -> str:

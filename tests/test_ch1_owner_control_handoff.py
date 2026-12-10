@@ -12,8 +12,11 @@ import base64
 import hashlib
 import io
 import json
+import os
 import sys
+import unittest
 import urllib.parse
+from unittest import mock
 from pathlib import Path
 
 import pytest
@@ -229,3 +232,73 @@ def test_exchange_refuses_when_the_token_endpoint_fails(monkeypatch):
     monkeypatch.setattr(handoff.urllib.request, "urlopen", boom)
     token, diag = handoff.exchange_code("code", "verifier")
     assert token is None and diag["mode"].startswith("TOKEN_EXCHANGE_")
+
+
+class NeverRevokeAnAlreadyProvenGrantTests(unittest.TestCase):
+    """Re-running the proof must not cost the channel its upload token.
+
+    Google's revoke endpoint takes a grant, not a token. The same OAuth client
+    holds CH1's long-lived upload token, so a second proof run has twice taken
+    the upload grant with it and dropped the lane to HTTP_400. The safe rule is
+    that a receipt is minted once: if one is already stored, the grant is
+    already proven and the revoke must not run at all.
+    """
+
+    def test_no_pat_means_not_proven(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(handoff.receipt_already_stored())
+
+    def _patched(self, present: set[str]):
+        calls = []
+
+        class _Resp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+        def fake_urlopen(request, timeout=0):
+            name = str(request.full_url).rsplit("/", 1)[-1]
+            calls.append(name)
+            if name in present:
+                return _Resp()
+            raise OSError("404")
+
+        return fake_urlopen, calls
+
+    def test_both_secrets_present_means_proven(self) -> None:
+        fake, calls = self._patched({handoff.SECRET_RECEIPT, handoff.SECRET_PIN})
+        with mock.patch.object(handoff.urllib.request, "urlopen", fake):
+            self.assertTrue(handoff.receipt_already_stored("o/r", "pat"))
+        self.assertEqual(set(calls), {handoff.SECRET_RECEIPT, handoff.SECRET_PIN})
+
+    def test_only_the_receipt_is_not_enough(self) -> None:
+        fake, _ = self._patched({handoff.SECRET_RECEIPT})
+        with mock.patch.object(handoff.urllib.request, "urlopen", fake):
+            self.assertFalse(handoff.receipt_already_stored("o/r", "pat"))
+
+    def test_an_error_is_treated_as_unproven_not_as_proven(self) -> None:
+        def boom(*_a, **_k):
+            raise OSError("network")
+
+        with mock.patch.object(handoff.urllib.request, "urlopen", boom):
+            self.assertFalse(handoff.receipt_already_stored("o/r", "pat"))
+
+    def test_exchange_returns_zero_without_revoking_when_already_proven(self) -> None:
+        revoked = []
+        with mock.patch.object(handoff, "exchange_code",
+                               lambda *a, **k: ("access", {"mode": "OK"})), \
+             mock.patch.object(handoff, "observe_channel",
+                               lambda *a, **k: ({"channel_id": CHANNEL_ID,
+                                                 "handle": portable.EXPECTED_HANDLE},
+                                                {"mode": "OK"})), \
+             mock.patch.object(handoff, "receipt_already_stored", lambda *a, **k: True), \
+             mock.patch.object(handoff.portable, "revoke",
+                               lambda *a, **k: revoked.append(1) or True):
+            import contextlib
+            import io as _io
+            with contextlib.redirect_stdout(_io.StringIO()):
+                code = handoff.main(["--exchange", "some-code"])
+        self.assertEqual(code, 0)
+        self.assertEqual(revoked, [], "a proven grant must not be revoked again")

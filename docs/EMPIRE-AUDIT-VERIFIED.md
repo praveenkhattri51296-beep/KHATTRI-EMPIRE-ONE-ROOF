@@ -299,3 +299,58 @@ were dropped from the branch rather than widening the allowlist. The job design,
 the six constructed fail cases (FB not wired, CH3 floor=0, Instagram missing, CH2
 row not an object, wired count 4/5, baseline) and the audit's real field names
 are all in this document so they can be applied without rediscovery.
+
+## The silent publish stop: a sidecar nobody could find, 2026-12-10
+
+The zero-manual question was asked as "what still needs the owner?" The answer
+was wrong everywhere except here: **CH1 was refusing every upload while the
+producer reported success on every run.**
+
+`CH1_AUTOPILOT_AUTO_APPROVE`, `..._PRODUCE_ENABLED` and `..._PUBLISH_ENABLED`
+were all `true` in repository variables, and `ch1-publish-approved.yml` was
+running green every ten minutes. Meanwhile 25 approved videos sat unconsumed
+from 2026-12-09 onward.
+
+Three defects, all on the same seam between producer and publisher:
+
+1. **Wrong directory.** `ch1_daily_autopilot.py` writes the draft sidecar to
+   `runtime/ch1-autopilot/<slug>-draft.json`, but the video goes to
+   `runtime/ch1-autopilot/video/<slug>.mp4`. The publisher looked for the
+   sidecar *beside* the video, one directory too deep, and found nothing.
+2. **Wrong name.** The publisher tried `<stem>.draft.json` (a dot) while the
+   producer writes `<stem>-draft.json` (a hyphen). Even in the same directory
+   the two never met.
+3. **Conditional voice write.** The producer only wrote `voice_id` into the
+   sidecar when the assembler returned a non-empty `scene_image_prompts`. A
+   render without scene prompts kept the first, voice-less draft.
+
+The publisher reads `voice_id` from that sidecar to enforce the owner's rule
+that only takes A, B and C may narrate CH1. Finding nothing, it printed
+`(unrecorded)` and refused. `refusing to upload: this render's voice
+(unrecorded) is not one of the owner's three CH1 takes (A, B, C)` is a correct
+gate firing on a correct input — the input was never delivered.
+
+**The gate was not touched, not weakened and not skipped.** The repair is on the
+delivery side: the publisher now looks in four places (up one directory with the
+hyphenated name first, matching what the producer actually ships), and the
+producer now always writes the take it used.
+
+Both new tests fail on the pre-repair code and pass after it:
+`test_finds_the_producers_sidecar_one_directory_up` asserts the refusal names
+`am_michael` rather than `(unrecorded)` — proving the sidecar was located and
+read — and `test_an_owner_picked_take_is_not_refused_as_unrecorded` asserts an
+owner-picked take reaches upload with no voice refusal at all. The old fixture
+wrote `<stem>.draft.json` beside the video, which is exactly why the suite was
+green while the channel could not publish.
+
+### Still pending after this repair
+
+- The 25 already-approved videos stay pending: their artifacts were produced by
+  failing runs and their sidecars predate this fix. `mark_consumed` is
+  deliberately untouched.
+- `state/ch1-publish-quota.json` still reads `date: 2026-12-07`. The reader
+  treats a stale date as zero uploads, so this is cosmetic, not blocking, and it
+  was left alone rather than hand-edited.
+- `ch1-daily-produce.yml` run `48561594150` failed at 2026-12-10T13:54:52Z
+  *after* several successes, so a second, still-unidentified failure mode exists
+  behind this one. It has not been diagnosed and is not claimed fixed.

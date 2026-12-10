@@ -86,6 +86,64 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
                 pub.publish(self.video, title="Ep 1", description="d", tags=[])
         self.assertIn("three", str(caught.exception))
 
+    def test_finds_the_producers_sidecar_one_directory_up(self):
+        """The producer writes <stem>-draft.json into runtime/ch1-autopilot/
+        while the video lands in runtime/ch1-autopilot/video/. The publish gate
+        must read the take from there, or every real render looks unrecorded and
+        the entire channel stops uploading while the producer keeps succeeding.
+        This is the layout that was actually shipping -- nothing here is
+        synthetic."""
+        import importlib
+        from scripts import empire_premium_grade_gate as gate
+        from scripts import ch1_voiceover as bucket
+        importlib.reload(gate)
+        importlib.reload(bucket)
+
+        video_dir = self.video.parent / "video"
+        video_dir.mkdir()
+        self.video = video_dir / "ep01.mp4"
+        self.video.write_bytes(b"fake video bytes")
+
+        sidecar = self.video.parent.parent / "ep01-draft.json"
+        sidecar.write_text(
+            '{"actual_voice_id": "kokoro_onnx:am_michael"}', encoding="utf-8"
+        )
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(pub, "upload_refusal_reason", return_value=None):
+            with self.assertRaises(pub.PublishRefused) as caught:
+                pub.publish(self.video, title="Ep 1", description="d", tags=[])
+        # am_michael is NOT owner-picked, so the refusal must name it -- proving
+        # the sidecar was found and read. Before the fix the message said
+        # "(unrecorded)" because no sidecar was ever located.
+        self.assertNotIn("(unrecorded)", str(caught.exception))
+        self.assertIn("am_michael", str(caught.exception))
+
+    def test_an_owner_picked_take_is_not_refused_as_unrecorded(self):
+        """A sidecar naming a real owner take must clear the voice gate."""
+        import importlib
+        from scripts import empire_premium_grade_gate as gate
+        from scripts import ch1_voiceover as bucket
+        importlib.reload(gate)
+        importlib.reload(bucket)
+
+        sidecar = self.video.with_name("ep01-draft.json")
+        sidecar.write_text(
+            '{"actual_voice_id": "kokoro_onnx:am_onyx", "narration_text": "a fresh line"}',
+            encoding="utf-8",
+        )
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(pub, "upload_refusal_reason", return_value=None), \
+             mock.patch.object(pub, "sha256_file", side_effect=RuntimeError("stop-here")), \
+             mock.patch.object(bucket, "already_published", return_value=None), \
+             mock.patch.object(bucket, "already_published_phrase", return_value=None):
+            with self.assertRaises(RuntimeError) as caught:
+                pub.publish(self.video, title="Ep 1", description="d", tags=[])
+        # Reaching sha256_file means the voice gate and the dedup gate both let
+        # an owner-picked take through. Any PublishRefused would have fired first.
+        self.assertIn("stop-here", str(caught.exception))
+
     def test_refuses_a_narration_already_published(self):
         """A re-render of words the channel already shipped must not upload."""
         import importlib

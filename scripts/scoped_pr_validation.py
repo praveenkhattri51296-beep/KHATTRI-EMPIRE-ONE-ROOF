@@ -46,7 +46,7 @@ CONTROL_PATHS = frozenset({
 # left fail-closed identity checks naming a repository that no longer exists, so the
 # scoped lane could never go green. Only this exact pull_request identity may update
 # scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 511
+BOOTSTRAP_PR = 512
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
 BOOTSTRAP_BASE = 'a8ab2e07fc03b6e2d99175c18e9407e3bcf91c3c'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {

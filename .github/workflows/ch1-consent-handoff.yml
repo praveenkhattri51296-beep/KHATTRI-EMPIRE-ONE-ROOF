@@ -107,8 +107,16 @@ jobs:
           token, diag = handoff.exchange_code(code)
           if not token:
               print(json.dumps({"ok": False, **diag}, indent=2))
+              # Surface the reason as an annotation too: the step summary needs a
+              # signed-in browser and job logs can be unreadable in this setup,
+              # so without this a failed exchange reports only "exit code 1".
+              reason = str(diag.get("detail") or diag.get("mode") or "unknown")[:400]
+              print(f"::error title=CH1 consent exchange failed::{reason}")
               raise SystemExit(1)
           stored = handoff.store_refresh_token(token)
+          if not stored:
+              print("::error title=CH1 secret write failed::token exchanged but "
+                    "GH_SECRETS_SYNC_TOKEN is missing or lacked repo-secret write access")
           # The token itself is never printed, only whether the write landed.
           print(json.dumps({
               "ok": stored,

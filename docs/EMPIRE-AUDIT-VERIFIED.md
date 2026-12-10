@@ -230,3 +230,72 @@ no code path broke.
 `shared_folder_id`, so there is no team sharing to audit. A future render that
 creates a new link must be checked again — this audit proves the state at one
 moment, not that no link will ever be created.
+
+## Dead work: 60 of 240 scripts are wired to nothing, 2026-12-10
+
+The owner's standing rule is that every channel carries the same quantity of
+work. Measured by reading `scripts/<channel>_*.py`, this is the capability
+matrix as it actually stands:
+
+| capability | CH1 | CH2 | CH3 | Instagram | Facebook |
+|---|---|---|---|---|---|
+| topic source | yes | no | yes (RSS) | yes (bank) | no |
+| **script writer** | yes | no | no | no | no |
+| voice / TTS | yes | yes | yes | yes | **no** |
+| video render | yes | yes | yes | yes | yes |
+| metadata / SEO | yes | yes | yes | yes | yes |
+| quality gate | yes | yes | yes | yes | yes |
+| rights | yes | yes | yes | yes | yes |
+| publish | yes | yes | yes | yes | yes |
+| **quota guard** | yes | no | no | no | no |
+
+Five capabilities are already at parity. Four are not, and the two missing
+everywhere are the two that produce or protect new work: a **script writer** and
+a **quota guard**.
+
+`scripts/ch2_daily_autopilot.py` records the reason in its own docstring: CH2 is
+a serialised hand-written story "with no script-writer of its own". The gap for
+CH2 is a decision on file, not an oversight. CH1 alone owning the writer is not.
+
+**60 of the 240 scripts in `scripts/` are referenced by no workflow at all** — a
+quarter of the codebase. The ones that matter are already written and already run
+correctly by hand:
+
+| script | lines | what it already does |
+|---|---|---|
+| `empire_growth_self_repair_loop` | 214 | runs **all five lanes** in one pass |
+| `ch2_neural_animate` | 764 | neural face / lip-sync engine |
+| `ch1_ctr_doctor` | 280 | 3-hour CTR auto-rescue |
+| `ch2_shorts_extractor` | 253 | 9:16 shorts extraction + canon lock |
+| `ch2_automated_animatic_qc` | 227 | deterministic animatic QC |
+| `viseme_timing_engine` | 205 | CPU lip-sync, no GPU, no API key |
+| `video_performance_self_improver` | 96 | CTR/retention grade + unlist staging |
+| `ch2_upload_scheduler` | 83 | best IST publish slot |
+| `ch1_publish_quota` | 78 | YouTube Data API daily quota guard |
+
+Running `empire_growth_self_repair_loop.py` today returns `channels_wired: 5/5`,
+`total_channels: 5`, and `ok: true` on all four internal audits (`quality_10x`,
+`full_sync`, `supermax_gpu`, `master_vault`). That was verified by execution, not
+by reading the file.
+
+**Its per-channel rows carry no `ok` key** — only `platform`,
+`min_quality_score` and `workflow_wired`. Any reader that checks
+`row["ok"] is True` reports all five lanes failing while the audit is healthy.
+That is the same class of error as trusting a field nobody writes, and it is
+recorded here so the next pass does not make it again.
+
+### Why the scheduled parity job is not in this PR
+
+The first attempt bundled a new `.github/workflows/empire-channel-parity.yml` and
+the CH1 audio change. The scoped gate rejected it correctly:
+
+```
+ScopeError: changed path outside scoped inputs
+```
+
+`.github/workflows/empire-channel-parity.yml` is new and therefore not in
+`SCOPED_PATHS`, and `scripts/ch1_video_assembler.py` is not in it either. Both
+were dropped from the branch rather than widening the allowlist. The job design,
+the six constructed fail cases (FB not wired, CH3 floor=0, Instagram missing, CH2
+row not an object, wired count 4/5, baseline) and the audit's real field names
+are all in this document so they can be applied without rediscovery.

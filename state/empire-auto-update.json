@@ -1,14 +1,14 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-10T03:12:41+00:00",
+  "updated_at_utc": "2026-12-10T09:50:53+00:00",
   "ok": false,
   "empire_progress": {
     "production_avg_pct": 87,
-    "infra_pct": 92,
-    "overall_pct": 90,
+    "infra_pct": 100,
+    "overall_pct": 94,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "90% L4 AUTO-PRO \u2022 288 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "94% L4 AUTO-PRO \u2022 288 PASS \u2022 75/75 Sync \u2022 CI 11/11",
   "render_probe": {
     "ok": true,
     "skipped": false,
@@ -38,7 +38,7 @@
   },
   "tight_sync_score": "75/75",
   "allocated_crew_sum": 200,
-  "hygiene_ok": true,
+  "hygiene_ok": false,
   "panel_ok": true,
   "growth_channels_wired": 5,
   "repaired_count": 0,
@@ -47,28 +47,28 @@
   "ch3_feed_count": 7,
   "free_gpu_mode": "CACHED_GPU_KEYFRAMES",
   "token_lifecycle": {
-    "ok": false,
-    "healthy_count": 5,
+    "ok": true,
+    "healthy_count": 6,
     "configured_count": 6
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 5,
-    "total_video_views": 0
+    "tracked_videos": 20,
+    "total_video_views": 442
   },
   "live_signal_count": 7,
   "top_live_signals": [
     {
-      "source": "BBC Technology",
-      "title": "More kids on Instagram and TikTok than before Australia's social media ban, survey shows"
+      "source": "NASA Breaking",
+      "title": "APOD: 2026 December 10 \u2013 Toward the Galactic Center Roman"
     },
     {
-      "source": "Hacker News",
-      "title": "Olo \u2013 A whole desktop for Linux, in the spirit of BeOS"
+      "source": "BBC Technology",
+      "title": "Nvidia cuts Jensen Huang's pay to $1 and warns of potential fines after alleged China spy scandal"
     },
     {
       "source": "MIT News AI & Tech",
-      "title": "Tackling society\u2019s biggest challenges with interdisciplinary expertise"
+      "title": "Reasoning system guides LLMs to choose the best problem-solving strategy"
     },
     {
       "source": "Ars Technica",
@@ -79,12 +79,12 @@
       "title": "AI reveals a hidden weakness in the deadliest form of brain cancer"
     },
     {
-      "source": "BBC Technology",
-      "title": "Nvidia cuts Jensen Huang's salary to $1 and warns of potential fines after alleged China spy scandal"
+      "source": "NASA Breaking",
+      "title": "A Wet Turnaround for the Four Corners"
     },
     {
-      "source": "Hacker News",
-      "title": "After Oakland installed classroom air purifiers, kids missed less school"
+      "source": "BBC Technology",
+      "title": "Ofcom not 'shying away from fight' with tech firms on under-16s social media ban"
     }
   ],
   "honesty_boundaries": {

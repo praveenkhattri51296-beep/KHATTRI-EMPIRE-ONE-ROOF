@@ -50,6 +50,20 @@ YT_LANES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
 
 
 def _refresh_access_token(cid: str, csec: str, rtok: str, *, timeout: float = 15.0) -> str | None:
+    """Token-only view of the detailed refresher, for existing callers/tests."""
+    return _refresh_access_token_detailed(cid, csec, rtok, timeout=timeout)[0]
+
+
+def _refresh_access_token_detailed(
+    cid: str, csec: str, rtok: str, *, timeout: float = 15.0
+) -> tuple[str | None, dict[str, Any]]:
+    """Refresh the access token and keep the provider's reason on failure.
+
+    Returns (token, diagnostic). The diagnostic never contains a secret: the
+    provider body is redacted against the three credential parts before it is
+    stored, so a failure can be diagnosed from the committed summary alone.
+    """
+    secrets = [cid, csec, rtok]
     form = {"client_id": cid, "refresh_token": rtok, "grant_type": "refresh_token"}
     if csec:
         form["client_secret"] = csec
@@ -63,10 +77,25 @@ def _refresh_access_token(cid: str, csec: str, rtok: str, *, timeout: float = 15
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
-        tok = payload.get("access_token")
-        return str(tok) if tok else None
-    except Exception:  # noqa: BLE001
-        return None
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", errors="replace")
+        return None, {"mode": f"TOKEN_REFRESH_HTTP_{exc.code}", "detail": _redact(raw, secrets)}
+    except Exception as exc:  # noqa: BLE001
+        return None, {"mode": "TOKEN_REFRESH_NETWORK_ERROR", "detail": _redact(str(exc), secrets)}
+    tok = payload.get("access_token")
+    if not tok:
+        return None, {"mode": "TOKEN_REFRESH_NO_ACCESS_TOKEN",
+                      "detail": _redact(json.dumps(payload), secrets)}
+    return str(tok), {"mode": "OK"}
+
+
+def _redact(text: str, secrets: list[str]) -> str:
+    """Strip any credential fragment out of provider text before it is stored."""
+    out = str(text or "")
+    for secret in secrets:
+        if secret and len(secret) >= 8:
+            out = out.replace(secret, "[REDACTED]")
+    return out[:800]
 
 
 def _yt_get_json(endpoint: str, params: dict[str, Any], access_token: str, *, timeout: float = 15.0) -> tuple[int, dict[str, Any] | None]:
@@ -130,9 +159,25 @@ def fetch_youtube_lane_metrics(
         return {"lane": lane, "status": f"PARSE_ERROR:{diag}", "videos": [], "channel_views": 0, "subscribers": 0}
 
     cid, csec, rtok = parsed
+    # Call through the module-level name so existing callers/tests that patch
+    # _refresh_access_token keep working; the detailed refresher is what fills
+    # the diagnostic when the plain call returns nothing.
     access_tok = _refresh_access_token(cid, csec, rtok)
+    refresh_diag: dict[str, Any] = {"mode": "TOKEN_REFRESH_FAILED"}
     if not access_tok:
-        return {"lane": lane, "status": "TOKEN_REFRESH_FAILED", "videos": [], "channel_views": 0, "subscribers": 0}
+        _, refresh_diag = _refresh_access_token_detailed(cid, csec, rtok)
+    if not access_tok:
+        # The status now carries *why* the refresh failed (HTTP code and a
+        # secret-redacted provider message). Before this, a revoked token, a
+        # wrong client, and a dead network all collapsed into one opaque
+        # TOKEN_REFRESH_FAILED string, so the only way to find out was to sit
+        # next to the runner and guess.
+        out = {"lane": lane, "status": refresh_diag.get("mode") or "TOKEN_REFRESH_FAILED",
+               "videos": [], "channel_views": 0, "subscribers": 0}
+        detail = refresh_diag.get("detail")
+        if detail:
+            out["detail"] = str(detail)[:400]
+        return out
 
     ch_code, ch_doc = _yt_get_json("channels", {"part": "contentDetails,statistics", "mine": "true"}, access_tok)
     if ch_code != 200 or not ch_doc:

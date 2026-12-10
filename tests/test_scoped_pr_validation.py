@@ -818,6 +818,17 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/cinematic_scene_engine.py',
             'tests/test_ch3_cinematic_motion.py',
         }
+        expected_changes |= {
+            # PR #509: CH1's live blocker was a revoked refresh token, but every
+            # failure collapsed into one opaque string and the committed state
+            # file dropped the provider's reason entirely. Both now carry a
+            # secret-redacted diagnostic, so the next failure is one line to read
+            # instead of a runner to sit at.
+            'scripts/empire_token_lifecycle.py',
+            'scripts/empire_analytics_sync.py',
+            'tests/test_empire_token_lifecycle.py',
+            'tests/test_empire_analytics_sync.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

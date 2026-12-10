@@ -140,6 +140,63 @@ class EmpireTokenLifecycleTests(unittest.TestCase):
             self.assertEqual(saved["healthy_count"], 2)
             self.assertTrue(saved["ok"])
 
+    def test_failure_detail_is_kept_but_every_secret_is_stripped(self) -> None:
+        """A bare HTTP_400 could be a revoked token, a wrong client, or a bad clock.
+
+        The provider's own message is what tells them apart, so the redacted
+        state must keep it -- and must never keep the credentials that caused it.
+        """
+        import tempfile
+        from pathlib import Path
+
+        detail = (
+            '{"error":"invalid_grant","error_description":"Token has been expired or revoked.",'
+            '"echoed_client_id":"cid_secret_123","echoed_secret":"rtok_secret_789"}'
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            st_path = Path(tmp) / "token-lifecycle-status.json"
+            sample = {
+                "checked_at_utc": "2026-12-10T02:00:00+00:00",
+                "ok": False,
+                "configured_count": 2,
+                "failed_count": 1,
+                "expiring_count": 0,
+                "lanes": [
+                    {"lane": "CH1", "ok": False, "configured": True, "mode": "HTTP_400",
+                     "detail": detail},
+                    {"lane": "CH2", "ok": True, "configured": True, "mode": "ACTIVE_REFRESHED"},
+                ],
+            }
+            lifecycle._write_redacted_state(st_path, sample)
+            saved = json.loads(st_path.read_text(encoding="utf-8"))
+
+        ch1 = saved["lanes"]["CH1"]
+        self.assertEqual(ch1["mode"], "HTTP_400")
+        self.assertIn("invalid_grant", ch1["detail"])
+        self.assertIn("revoked", ch1["detail"])
+        self.assertNotIn("detail", saved["lanes"]["CH2"])
+
+    def test_a_revoked_token_surfaces_its_own_mode_not_a_generic_failure(self) -> None:
+        import urllib.error
+
+        creds = json.dumps({"installed": {"client_id": "cid_x", "client_secret": "csec_y"}})
+        body = json.dumps({"error": "invalid_grant",
+                           "error_description": "Token has been expired or revoked."}).encode()
+        err = urllib.error.HTTPError(
+            "https://oauth2.googleapis.com/token", 400, "Bad Request", {}, None
+        )
+        err.read = lambda: body
+
+        with patch.dict(os.environ, {"YT_CREDENTIALS": creds, "YT_TOKENS_MAIN": "rtok_z"}, clear=True), \
+             patch("urllib.request.urlopen", side_effect=err):
+            res = lifecycle.check_youtube_lane("CH1", "YT_CREDENTIALS", "YT_TOKENS_MAIN")
+
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["mode"], "HTTP_400")
+        self.assertIn("invalid_grant", res["detail"])
+        for secret in ("cid_x", "csec_y", "rtok_z"):
+            self.assertNotIn(secret, json.dumps(res))
+
 
 if __name__ == "__main__":
     unittest.main()

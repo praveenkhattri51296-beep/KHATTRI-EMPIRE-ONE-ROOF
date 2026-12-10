@@ -802,6 +802,16 @@ class ScopedMetadataTests(unittest.TestCase):
             '.github/workflows/empire-ai-brain-proof.yml',
         }
         expected_changes |= {
+            # PR #521: the roof audit compares the CH1 Actions allowlist against
+            # every ch1-*.yml actually present, so the two handoff workflows must
+            # be registered, their pinned tests updated, and the data-only test
+            # support catalog kept in step with the file it materializes.
+            'config/channel-kit-registry.json',
+            'config/scoped-pr-test-support.json',
+            'tests/test_pillar_control_plane_report.py',
+            'config/channel-kit-registry.json',
+        }
+        expected_changes |= {
             # PR #506: CH1 script-stage evidence needs a real CLI entry point and
             # the test that pins it; both are named scoped sources, not catalog.
             'scripts/ch1_workflow_status.py',

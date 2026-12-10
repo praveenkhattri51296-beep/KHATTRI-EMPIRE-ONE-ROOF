@@ -57,6 +57,8 @@ BOOTSTRAP_BASE_CONTROL_BLOBS = {
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
+    'config/channel-kit-registry.json',
+    'tests/test_pillar_control_plane_report.py',
     '.github/workflows/envcheck.yml',
     'docs/EMPIRE-AUDIT-VERIFIED.md',
     'tests/test_free_tool_fallback_chains.py',
@@ -244,6 +246,8 @@ SCOPED_PATHS = frozenset({
     'scripts/ch2_video_assembler.py',
     'tests/test_ch2_video_assembler.py',
     'tests/test_ch1_workflow_status.py',
+    'tests/test_pillar_control_plane_report.py',
+    'config/channel-kit-registry.json',
     'channel-kits/ch2/kit.json',
     'kit-source-v11.23/app/config/operator-command-contract.json',
     'tests/test_free_tool_fallback_chains.py',

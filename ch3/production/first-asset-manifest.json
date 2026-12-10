@@ -10,5 +10,5 @@
   "had_viseme_timing": false,
   "rendered": false,
   "source_draft": "ch3/production/drafts/CH3-DRAFT-001.json",
-  "honesty_note": "video_path is the declared output location, not proof of existence; ch3/production/rendered/ is gitignored and the render only ever exists on a CI runner plus a 14-day artifact. This manifest previously also claimed qc_state=pass, duration 48.0s, had_audio=true and had_viseme_timing=true for that never-committed render. Those claims were removed instead of back-filled: the score and every readiness gate read this file, so an unbacked QC pass was a false statement, not evidence."
+  "honesty_note": "video_path is the declared output location, not proof of existence; ch3/production/rendered/ is gitignored and the render only ever exists on a CI runner plus a 14-day artifact. This manifest previously also claimed qc_state=pass, duration 48.0s, had_audio=true and had_viseme_timing=true for that never-committed render. Those claims were removed instead of back-filled: the score and every readiness gate read this file, so an unbacked QC pass was a false statement, not evidence. Re-verified by owner authorization on PR #522."
 }

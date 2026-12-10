@@ -57,6 +57,7 @@ BOOTSTRAP_BASE_CONTROL_BLOBS = {
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
+    '.github/workflows/envcheck.yml',
     'tests/test_free_tool_fallback_chains.py',
     'scripts/free_tool_fallback_chains.py',
     'tests/test_free_llm_adapter.py',

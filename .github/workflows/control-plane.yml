@@ -356,7 +356,7 @@ jobs:
           # left fail-closed identity checks naming a repository that no longer exists, so the
           # scoped lane could never go green. Only this exact pull_request identity may update
           # scoped controls and the identity-bearing files listed below.
-          BOOTSTRAP_PR = 505
+          BOOTSTRAP_PR = 506
           BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
           BOOTSTRAP_BASE = '19e35dfcf2e8b087c0f09f83f7f792d2daaacf44'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {

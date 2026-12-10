@@ -25,7 +25,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 9 | `ch1_exif_scrubber.py` | EXIF / Owner-leak scrubber + False-Strike SHA-256 counter-proof — Stage 1. | **LIVE** | imported and called by `ch1_stage1_autorun.py` |
 | 10 | `ch1_igfb_prep.py` | IG / FB God-Tier Pre-GO Prep — Stage 1 prep, report-only. | **LIVE** | imported and called by `ch1_stage1_autorun.py` |
 | 11 | `ch1_launch_schedule_gate.py` | Fail-closed validator for CH1 live YouTube setup, unlist & schedule config. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 12 | `ch1_materialize_owner_state.py` | Materialize the CH1 owner-control state files from GitHub Actions secrets. | **LIVE** | workflow runs it: `ch1-daily-produce.yml`, `ch1-publish-approved.yml` |
+| 12 | `ch1_materialize_owner_state.py` | Materialize the CH1 owner-control state files from GitHub Actions secrets. | **LIVE** | workflow runs it: `ch1-publish-approved.yml` |
 | 13 | `ch1_metadata_builder.py` | CH1 metadata builder -- topic + script -> YouTube title/description/tags. | **LIVE** | imported and called by `ch1_daily_autopilot.py` |
 | 14 | `ch1_owner_receipt_gate.py` | Validate privacy-minimal CH1 read-only owner-control evidence without OAuth access. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 15 | `ch1_pillar_package.py` | 3-Word Idea -> 10x Pillar Package generator — Stage 1 prep, report-only. | **LIVE** | imported and called by `ch1_stage1_autorun.py` |
@@ -40,7 +40,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 24 | `ch1_telegram_unlist_gate.py` | Telegram 1-Tap Unlist Approval Gate for Underperforming Videos. | **BUILT-IDLE** | unit-tested in `test_ch1_telegram_unlist_gate.py`, nothing executes it |
 | 25 | `ch1_v10_package_gate.py` | Verify portable CH1 V10 package safety and deterministic preflight. | **LIVE** | workflow runs it: `control-plane.yml` |
 | 26 | `ch1_video_assembler.py` | CH1 video assembler -- studio voice audio + dark-psychology script -> cinematic MP4. | **LIVE** | imported and called by `ch1_daily_autopilot.py`, `empire_premium_grade_gate.py` |
-| 27 | `ch1_voiceover.py` | CH1 voiceover synthesis -- narration_text -> studio-mastered mp3. | **LIVE** | imported and called by `ch1_daily_autopilot.py`, `ch1_youtube_publish.py` |
+| 27 | `ch1_voiceover.py` | CH1 voiceover synthesis -- narration_text -> studio-mastered mp3. | **LIVE** | imported and called by `ch1_daily_autopilot.py` |
 | 28 | `ch1_workflow_status.py` | Read allowlisted CH1 GitHub Actions run metadata without touching CH1 data. | **BUILT-IDLE** | unit-tested in `test_ch1_workflow_status.py`, nothing executes it |
 | 29 | `ch1_youtube_oauth_consent.py` | One-time, owner-run helper to get a YouTube upload refresh token -- | **BUILT-IDLE** | unit-tested in `test_ch1_youtube_oauth_consent.py`, nothing executes it |
 | 30 | `ch1_youtube_publish.py` | The ONLY script in this repository that may call YouTube's upload endpoint. | **LIVE** | imported and called by `ch1_daily_autopilot.py` |
@@ -273,7 +273,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 | 94 | `test_guardian_fixtures.py` | Run a fixed safety regression selection in a disposable source fixture. | **BUILT-IDLE** | unit-tested in `test_fixture_runners.py`, nothing executes it |
 | 95 | `test_personal_vault_fixtures.py` | Run selected personal-vault tests on explicit disposable synthetic inputs. | **BUILT-IDLE** | unit-tested in `test_fixture_runners.py`, nothing executes it |
 | 96 | `unattended_safety_gate.py` | Fail closed if scheduled automation gains unattended mutation capability. | **LIVE** | workflow runs it: `control-plane.yml` |
-| 97 | `v1_delete_audit.py` | V1 Master §17: classify supplied metadata; never open, move or delete an item. | **BUILT-IDLE** | unit-tested in `test_scoped_pr_validation.py`, nothing executes it |
+| 97 | `v1_delete_audit.py` | V1 Master §17: classify supplied metadata; never open, move or delete an item. | **BUILT-IDLE** | unit-tested in `test_v1_delete_audit.py`, nothing executes it |
 | 98 | `v1_release_evidence.py` | Eight release-evidence checkpoints; not a publisher, runner or health probe. | **BUILT-IDLE** | unit-tested in `test_dashboard_ch1_quickstart.py`, nothing executes it |
 | 99 | `v1_vision_prep.py` | Read-only bounded V1 vision projection, never a runtime or approval gate. | **BUILT-IDLE** | unit-tested in `test_v1_release_evidence.py`, nothing executes it |
 | 100 | `validate_project.py` | Bounded validation definitions with a fail-closed checkout guard. | **BUILT-IDLE** | unit-tested in `test_ci_checkout_scope.py`, nothing executes it |
@@ -288,7 +288,7 @@ Generated from the repository by `scripts/full_inventory.py`. Read-only: no publ
 |---|---|---|
 | `brain-chain-proof.yml` | `43 5 * * *` | `brain_chain_proof.py`, `qwen_local_brain.py` |
 | `ch1-channel-id-lookup.yml` | owner click only | no python module (pure shell/gate) |
-| `ch1-daily-produce.yml` | `0 */6 * * *` | `ch1_daily_autopilot.py`, `ch1_materialize_owner_state.py`, `empire_event_notifier.py`, `git_persist_state.py` |
+| `ch1-daily-produce.yml` | `0 */6 * * *` | `ch1_daily_autopilot.py`, `empire_event_notifier.py`, `git_persist_state.py` |
 | `ch1-produce-artifact-inspect.yml` | owner click only | no python module (pure shell/gate) |
 | `ch1-produce-diag.yml` | owner click only | `ch1_daily_autopilot.py`, `git_persist_state.py` |
 | `ch1-publish-approved.yml` | `*/10 * * * *` | `ch1_daily_autopilot.py`, `ch1_materialize_owner_state.py`, `git_persist_state.py` |

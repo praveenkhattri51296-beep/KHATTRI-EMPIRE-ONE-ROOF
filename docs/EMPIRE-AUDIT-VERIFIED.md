@@ -898,3 +898,116 @@ document authorises an order, and the scoreboard's own 0/100 on money gates is w
 | Reviewed OOS evidence (1,000 closes / 3 folds) | **0** |
 | Broker keys | **none connected** |
 | Real-money GO | **held by owner, explicitly** |
+
+---
+
+# WORKFORCE AND 24/7 — MEASURED, NOT CLAIMED
+
+Measured 2026-12-10T19:07Z. The owner's ask was *"200+ real agents, tight
+boundaries, solid layers, extreme security"*. This section answers that with
+numbers from scripts that ran, and says plainly what is real and what is a
+design.
+
+## The 200-agent design already exists — as a design
+
+`config/agent-hiring-policy.json` and `config/agent-authority-matrix.json` already
+define the whole architecture:
+
+| tier | count | real? |
+|---|---|---|
+| core sovereign allowlist | 36 | declared |
+| vetted elastic subworkers | 164 | **designed, empty** |
+| **total empire workforce** | **200** | **ceiling, not a workforce** |
+
+Five divisions are named: content and creative (60), research and trend (40),
+tight QC and self-repair (40), unlist and retention quorum (30), treasury and
+cloud auto-heal (30).
+
+**Nothing here was invented by me. It was already written down and already
+bounded.** The boundaries the owner asked for are real and enforced:
+
+- `scripts/agent_authority_gate.py` refuses to pass if any agent holds
+  **publish, trade, spend or secrets**.
+- Five tiers (lead, guard, operator, maker, analyst) each carry hard caps on
+  concurrent tasks and files written per run.
+- `forbidden_for_every_agent` sets publish, trade, spend and secrets to `false`
+  for every agent, without exception.
+- Trading and finance execution is kept outside every workflow that can check out
+  code, read a secret or write to the repository.
+- `lifetime_free` records that no paid dependency and no card is ever required.
+
+That is the "tight boundaries" part, and it is genuinely built.
+
+## What is actually running
+
+| | count | evidence |
+|---|---|---|
+| Agents executed per cycle | **12** | `autopilot/agents.py` `AGENTS` tuple |
+| Agents named and bounded | **34** | `config/agent-registry.json` (12 runtime + 22 creative) |
+| Agents that pass hard vetting, ready to hire | **4** | `scripts/agent_hiring_board.py`, this session |
+| Elastic slots filled | **0** of 164 | hiring board |
+| Effective ready roster | **36** | 34 + 2 bench |
+
+The four vetted and ready, each with a real entrypoint and real tests:
+
+| agent | entrypoint | verified |
+|---|---|---|
+| `monetization_rpm_analyst` | `scripts/empire_24x7_watchdog.py` | **46 tests pass** |
+| `multi_channel_retention_qa` | `scripts/ch2_video_assembler.py` | same run |
+| `video_quality_unlist_specialist` | `scripts/video_performance_self_improver.py` | same run |
+| `treasury_ledger_auditor` | `scripts/sovereign_treasury_ledger.py` | same run |
+
+**The honest sentence: 12 agents run, 34 are bounded, 4 are ready and unwired,
+164 slots are empty.** A workforce of 200 is a ceiling that has been designed
+and vetted, not a workforce that exists. Calling it 200 would be the exact
+"fake green" the standing direction forbids.
+
+## The engineering blocker, stated exactly
+
+`tests/test_agent_guard.py` asserts:
+
+```python
+self.assertEqual({agent.__name__ for agent in AGENTS}, set(registry["runtime_agents"]))
+self.assertEqual(len(registry["runtime_agents"]), 12)
+```
+
+So hiring one vetted agent **must** raise that assertion in the same change, or
+the suite fails. That is a correct guard doing its job — the roster cannot drift
+silently. The fix order is therefore:
+
+1. wire the four vetted agents into the cycle in `autopilot/agents.py`,
+2. raise the `12` in the guard to the new exact count, with the hiring-board
+   evidence in the same commit,
+3. re-run the hiring board and the suite.
+
+**Not done in this session.** Adding four agents to the eleven-agent cycle is a
+runtime behaviour change on the thing that already runs daily; it needs its own
+change with its own fail-before proof, not a rushed append at the end of a
+documentation pass.
+
+## Two real defects found in the control plane
+
+Both measured with `gh run list`, not read from YAML:
+
+**1. `pull_request_target` has never worked.** 40 runs, **40 startup_failure** —
+a 100% failure rate. `pull_request` runs fine (82 runs, 63 pass), `push` runs
+fine (34 runs, **0 failures**).
+
+**2. Scheduled runs are almost absent.** In the whole visible history the
+control plane has exactly **one** scheduled run (`48463424758`, 2026-12-10T03:19Z,
+success). `brain-chain-proof.yml` — the daily brain added in #538 — ran on
+schedule twice: **2026-12-08T17:10Z** and **2026-12-09T19:26Z**, both success.
+
+## 24/7, honestly
+
+The cron exists. It fires. **But the schedule drift is large**: a once-daily
+`43 5 * * *` job last observed at 19:26Z, ~14 hours late, and no third run
+within the day observed. GitHub Actions schedules on a free public repository are
+best-effort and are dropped under load — the repository already documents this in
+`ch1-daily-produce.yml` and works around it with two offset crons.
+
+**Therefore: the Empire is not 24/7, and this document does not claim it is.**
+What is true is narrower and more useful — the brain runs on a clock most days,
+every agent cycle is recorded, and a dropped tick is visible rather than silent.
+Proving real 24/7 would need someone to check the gap distribution over weeks,
+which has not been done.

@@ -836,6 +836,9 @@ class ScopedMetadataTests(unittest.TestCase):
             # the same existing secret writer, plus tests that pin both.
             'scripts/ch1_youtube_consent_handoff.py',
             'tests/test_ch1_consent_handoff.py',
+            'scripts/ch1_owner_control_handoff.py',
+            'tests/test_ch1_owner_control_handoff.py',
+            '.github/workflows/ch1-owner-control-handoff.yml',
             '.github/workflows/ch1-consent-handoff.yml',
         }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)

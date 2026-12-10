@@ -778,8 +778,123 @@ above is the honest consequence.
 | item | state |
 |---|---|
 | A dedicated **shared task ledger** for Arena agent + Empire | **pending** — files that could hold it are outside the scoped allowlist |
-| **Trading roadmap + test harness** | **pending** — nothing exists; needs owner direction on scope before any code |
+| **Trading roadmap + test harness** | **RESOLVED — it was never missing; it lives in Drive, not this repo.** See the section below |
 | **`test_build_ultimate_workboard` rewrites production files** | **pending** — fix built and verified, cannot land through the scoped gate |
 | **Scheduled CH1 produce success** | **pending** — every success so far is `workflow_dispatch`; the publish poller therefore has no manifest to act on |
 | **Publish GO** | **held by owner, explicitly** |
 | **Real-money trading GO** | **held by owner, explicitly** |
+
+---
+
+# TRADING — WHERE IT ACTUALLY LIVES, AND WHAT IS REALLY THERE
+
+Found on 2026-12-10 by searching Drive and Dropbox, because a repository search
+found nothing. **The trading system was never missing. It was never in this
+repository.** It lives in Google Drive, complete.
+
+## The correction that matters most
+
+The standing direction says "the Trading roadmap and its 170 layers". **Those two
+are not the same thing.**
+
+- **170 layers = the treasury/vault pillars**, defined in `docs/ONE-ROOF-TRUTH.md`
+  as six pillars summing to 170 (100 treasury + 12 IP + 26 channels + 10 cloud
+  sync + 10 AI army + 12 infra). Those are Empire-wide machinery, not trading.
+- **The trading roadmap is a separate, real document** — `ULTIMATE_ROADMAP.md`,
+  with 7 mastery levels (data → backtesting → alpha → execution → portfolio and
+  hedging → adaptive shadow competition → controlled live readiness).
+
+Both exist. They were being described as one thing. They are two.
+
+## Where it is
+
+**Google Drive — `trading_bot`** (folder `12ozG0rtnYwlvmZXlXwgyRjMlFz17IXAO`):
+
+| part | count | examples |
+|---|---|---|
+| Python modules | **73** | `engine.py`, `risk.py`, `guard.py`, `walkforward.py`, `montecarlo.py`, `deadman.py`, `freeze.py`, `network_security.py`, `security_scan.py`, `status_export.py` |
+| Docs | **64** | `INDEX.md` (self-maintaining), `ULTIMATE_ROADMAP.md`, `WHAT_WE_ACTUALLY_HAVE.md`, `SCOREBOARD.md`, `STANDING_RULES.md`, `AGENT_BRIEF.md`, `TEAM.md`, `FREEZE.md`, `STAGE1.md` |
+| Live status snapshot | 1 | `trading-status.json` (2.3 KB, machine-written) |
+| Full repo tree | — | `src/`, `tests/`, `scripts/`, `reports/`, `deploy/`, `.github/`, `Dockerfile`, `compose.yaml`, `pyproject.toml`, `sbom.cdx.json`, `requirements-dev.lock`, `paper-baseline.json` |
+
+**Dropbox** carries the owner's order folder
+`TRILL-IMMORTAL-ECOSYSTEM-BRAIN/01-master-order/06-TRADING-ZERO-LOSS-4-TO-8-LAKH-POWER-LOCK-…`
+and nothing else with a trading name. **The code is in Drive, not Dropbox.**
+
+A third copy sits in a Drive folder the owner marked
+**"🚫 DO NOT TOUCH — MONEY TRADING BOT"** containing
+`Master Status (ULTIMATE EXTREME GOD-TIER)`. That name is the owner's own name
+for the *standard*, not a claim; the document itself says so.
+
+## Planned / built / running — the three columns, for trading
+
+| | trading |
+|---|---|
+| **Planned** | `ULTIMATE_ROADMAP.md` 7 levels; `PLAN_1000.md`, `PLAN_1000_HORIZONS.md`, `COMPOUNDING_SCENARIOS.md`, `TEN_X_REALITY.md` |
+| **Built** | 73 modules, a full test suite, Dockerfile, SBOM, deploy scripts, safety controls: bounded timeouts, JSONL rotation, stale detection, supervisor crash recovery, paper-first with live disabled by default, **two-key live gate** |
+| **Running** | **NOTHING.** No worker is running. No live orders have ever been placed. |
+
+The machine-written `trading-status.json` says it plainly:
+
+```json
+"readiness_pct": 0,
+"live_orders": 0,
+"monitor_state": "PAPER_HELD",
+"paper_cycle_result": "DISABLED",
+"paper_entries_enabled": false,
+"active_regime": "CASH",
+"tests_passed": null
+```
+
+And its own definition of readiness: *"Without the independently reviewed
+survival bundle, matching pin and retained matching raw artifacts, the score is
+**0%**. Even 100% measures evidence targets only, not current feed health or
+authority to start orders."*
+
+## The honest trading numbers
+
+From `WHAT_WE_ACTUALLY_HAVE.md`, which says "every number below is produced by a
+command, not a feeling":
+
+| thing | count |
+|---|---|
+| Strategies proven to make money | **0** |
+| Live orders ever placed | **0** |
+| Project tests | 408 |
+| Deliberate breaks caught by tests | 10 of 10 |
+| Chaos drill scenarios passing | 5 of 5 |
+| Manual steps left | 1 (`install`, needs root) + passphrase |
+
+From `SCOREBOARD.md`:
+
+| | score |
+|---|---|
+| PAISA (money evidence gates) | **0 / 100** |
+| KAAM (machine quality) | **60.2 / 100** |
+| Edge gate | 0 — best filter ₹-188.36, no candidate |
+| Out-of-sample gate | 0 — both declared filters fail on the second tape |
+| Fee clearance gate | 0 — break-even ₹26.63 vs real ₹40.60 |
+| Four deadlines (1/3/2/10 days) | 0 — 4/4 IMPOSSIBLE · Plan 1 needs a 132.4% win rate |
+
+**This is the single most important number in the trading system: the owner's own
+scoring says the edge is zero and the fee structure alone kills the plan.** The
+engineering is genuinely good — safety, tests, mutation checks, drills, SBOM — and
+it was built to prove that *before* it ever promises money. That is the right
+order to build in, and it is already done.
+
+## What this means for the standing direction
+
+"Prepare and test Trading" is **built and tested**, not something to start. What is
+genuinely left is: run it somewhere that stays awake, produce reviewed out-of-sample
+evidence, and only then ask the owner's separate real-money GO. Nothing in this
+document authorises an order, and the scoreboard's own 0/100 on money gates is why.
+
+**Pending, honestly stated:**
+
+| item | state |
+|---|---|
+| Trading code in this repository | **still absent** — it lives in Drive; linking or mirroring it is an owner decision |
+| A running worker | **none** — needs a host that is awake (the repo has no 24/7 host) |
+| Reviewed OOS evidence (1,000 closes / 3 folds) | **0** |
+| Broker keys | **none connected** |
+| Real-money GO | **held by owner, explicitly** |

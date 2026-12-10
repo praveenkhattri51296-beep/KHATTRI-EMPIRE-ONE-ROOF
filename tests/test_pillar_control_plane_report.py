@@ -301,7 +301,7 @@ class PillarControlPlaneReportTests(unittest.TestCase):
         self.assertFalse(ch1["workflow_logs_or_artifacts_read"])
         self.assertFalse(ch1["workflow_execution_or_dispatch_attempted"])
         self.assertFalse(ch1["readiness_attested"])
-        self.assertEqual(len(ch1["workflows"]), 6)
+        self.assertEqual(len(ch1["workflows"]), len(CH1_WORKFLOW_FILES))
         self.assertEqual(ch1["workflows"][0]["state"], "LATEST_RUN_SUCCESS")
         self.assertEqual(ch1["workflows"][0]["last_run"]["run_id"], "12345")
         self.assertEqual(ch1["workflows"][1]["state"], "UNKNOWN")

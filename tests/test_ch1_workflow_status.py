@@ -154,7 +154,7 @@ class Ch1WorkflowStatusTests(unittest.TestCase):
         self.assertTrue(all(row["state"] == "UNKNOWN" for row in invalid_repo))
         opener.assert_not_called()
 
-    def test_fetch_uses_only_five_allowlisted_get_metadata_endpoints(self):
+    def test_fetch_uses_only_the_allowlisted_get_metadata_endpoints(self):
         class FakeResponse:
             status = 200
 
@@ -191,10 +191,11 @@ class Ch1WorkflowStatusTests(unittest.TestCase):
         rows = fetch_ch1_workflow_statuses(
             "owner/repo", "main", "fixture-token-not-a-secret", now=NOW, opener=opener,
         )
-        self.assertEqual(len(rows), 6)
+        expected = len(CH1_WORKFLOW_FILES)
+        self.assertEqual(len(rows), expected)
         self.assertTrue(all(row["state"] == "LATEST_RUN_SUCCESS" for row in rows))
-        self.assertEqual(len(opener.requests), 6)
-        self.assertEqual(opener.timeouts, [10] * 6)
+        self.assertEqual(len(opener.requests), expected)
+        self.assertEqual(opener.timeouts, [10] * expected)
         for request, workflow_file in zip(opener.requests, CH1_WORKFLOW_FILES, strict=True):
             parsed = urlparse(request.full_url)
             self.assertEqual(parsed.scheme, "https")

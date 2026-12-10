@@ -24,6 +24,11 @@ CH1_WORKFLOW_FILES = (
     "ch1-produce-diag.yml",
     "ch1-publish-approved.yml",
     "ch1-telegram-diagnostic.yml",
+    # Added 2026-12-10 as part of finishing CH1: the phone consent handoff that
+    # replaced the desktop-only consent script, and the owner-control proof that
+    # produces the receipt ch1_youtube_publish refuses to upload without.
+    "ch1-consent-handoff.yml",
+    "ch1-owner-control-handoff.yml",
 )
 CH1_STATUS_SCHEMA = "KHATTRI_CH1_WORKFLOW_METADATA_STATUS_V1"
 MAX_API_RESPONSE_BYTES = 512_000

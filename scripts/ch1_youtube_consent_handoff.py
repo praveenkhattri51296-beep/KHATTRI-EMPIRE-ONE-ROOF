@@ -81,18 +81,42 @@ def _creds_parts(creds_env: str = "YT_CREDENTIALS") -> tuple[str, str]:
     raw = os.environ.get(creds_env, "").strip()
     if not raw:
         raise SystemExit(f"BLOCKED={creds_env} secret is empty")
+
+    cid = csec = ""
     try:
         doc = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise SystemExit(f"BLOCKED={creds_env} is not JSON: {exc}") from exc
-    if isinstance(doc, dict) and isinstance(doc.get("installed"), dict):
-        doc = doc["installed"]
-    elif isinstance(doc, dict) and isinstance(doc.get("web"), dict):
-        doc = doc["web"]
-    cid = str((doc or {}).get("client_id") or "").strip()
-    csec = str((doc or {}).get("client_secret") or "").strip()
-    if not cid:
-        raise SystemExit(f"BLOCKED={creds_env} has no client_id")
+    except json.JSONDecodeError:
+        # Not every lane stores this as clean JSON. CH2's and CH3's secrets were
+        # pasted from a phone, so they can arrive wrapped in backticks, with
+        # smart quotes, or with stray invisible characters -- and
+        # empire_token_lifecycle already tolerates all of that because those
+        # lanes have been running on it. Falling straight to "is not JSON" here
+        # rejected a secret the rest of the empire reads happily.
+        doc = None
+    if isinstance(doc, dict):
+        if isinstance(doc.get("installed"), dict):
+            doc = doc["installed"]
+        elif isinstance(doc.get("web"), dict):
+            doc = doc["web"]
+        cid = str((doc or {}).get("client_id") or "").strip()
+        csec = str((doc or {}).get("client_secret") or "").strip()
+        # Even parseable JSON can carry an invisible character inside a value,
+        # and a client id with one in it is silently rejected by Google as a
+        # different client. Only these five are stripped, and only from the
+        # two fields that go into the URL.
+        for _zw in ("\ufeff", "\u200b", "\u200c", "\u200d", "\u2060"):
+            cid = cid.replace(_zw, "")
+            csec = csec.replace(_zw, "")
+    if not cid or not csec:
+        from scripts import empire_token_lifecycle as lifecycle
+
+        cleaned = lifecycle._clean_pasted_text(raw)
+        if not cid:
+            cid = (lifecycle._extract_field_regex(cleaned, "client_id") or "").strip()
+        if not csec:
+            csec = (lifecycle._extract_field_regex(cleaned, "client_secret") or "").strip()
+        if not cid:
+            raise SystemExit(f"BLOCKED={creds_env} has no client_id")
     return cid, csec
 
 

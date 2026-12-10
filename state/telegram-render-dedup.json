@@ -343,6 +343,32 @@
       "script_sha256": "1503b2435c170fc17b1d810ebbb9b6ac8c3ab86a1f425285390b852fb1a17462",
       "video_sha256": "f28139ae03e0b86e5f876190d45c64df7529f6863105b947334a6c7d378ad553",
       "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 5,
+      "base_assets_fingerprint": "f6feef8fe758840df469ce01b61a424e6f8b8c0e54b3cb98ec21d54b43d356d8",
+      "channel": "ch1",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "ce865765a702d3c854c2253f29a71390f388650a59799859089669508bb5b6c8",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-10T21:47:18.699000+00:00",
+      "script_id": "dopamine-debt-short-2:7ed55a3122e3",
+      "script_sha256": "7ed55a3122e3474ff64695e7bbe65632e7840791d88b96a9a656c76e7d9e00f0",
+      "video_sha256": "909b9a2b9da45c4e6e3dbc489214211dd31cf5fea1b4d9c4f2c7b88f8b2a9869",
+      "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 7,
+      "base_assets_fingerprint": "94548c5d8214cd331044969006a832611964f294382f2d05e3ace826d1a8eb27",
+      "channel": "ch1",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "ce865765a702d3c854c2253f29a71390f388650a59799859089669508bb5b6c8",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-10T21:47:25.969092+00:00",
+      "script_id": "dopamine-debt-long-0:542977eb0fa8",
+      "script_sha256": "542977eb0fa8790f846921a9e0ad69f747c5191376e9096147c6ad4bed07c14e",
+      "video_sha256": "96dae3c77b50c92a42774e3145c2250f8e52e12e4eaef895a7463c76bd2b7da0",
+      "voice_cues_count": 0
     }
   ],
   "version": 1

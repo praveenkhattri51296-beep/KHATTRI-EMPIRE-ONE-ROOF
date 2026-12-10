@@ -39,6 +39,7 @@ import urllib.request
 from typing import Any, Callable
 
 TIMEOUT_SECONDS = 20.0
+USER_AGENT = "KhattriEmpireBrain/1.0 (+https://github.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF)"
 MAX_TOKENS = 700
 
 # Ordered fallback chain. `env` is the credential each hop needs; the first
@@ -49,7 +50,17 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "id": "gemini",
         "label": "Google AI Studio (Gemini free tier)",
         "env": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-        "model": os.environ.get("FREE_LLM_GEMINI_MODEL", "gemini-2.0-flash"),
+        # gemini-2.0-flash was shut down on 2026-06-01; a call to that ID now
+        # returns 404 regardless of tier. The candidates below are the current
+        # free-tier Flash line, newest first, so the hop survives the next rename.
+        "model": os.environ.get("FREE_LLM_GEMINI_MODEL", ""),
+        "model_candidates": (
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash",
+        ),
+        "use_candidates": True,
         "url": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         "credit_url": "https://aistudio.google.com/apikey",
     },
@@ -57,7 +68,15 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "id": "groq",
         "label": "Groq (free tier)",
         "env": ("GROQ_API_KEY",),
-        "model": os.environ.get("FREE_LLM_GROQ_MODEL", "llama-3.3-70b-versatile"),
+        # llama-3.3-70b-versatile was shut down for free and developer tiers on
+        # 2026-08-16; Groq now names openai/gpt-oss-120b as its replacement.
+        "model": os.environ.get("FREE_LLM_GROQ_MODEL", ""),
+        "model_candidates": (
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3.8-27b",
+        ),
+        "use_candidates": True,
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "credit_url": "https://console.groq.com/keys",
     },
@@ -75,14 +94,20 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "id": "huggingface",
         "label": "Hugging Face Inference Providers (free tier)",
         "env": ("HF_TOKEN", "HUGGINGFACE_TOKEN"),
+        # Order matters and is now free-first. A token with no pre-paid credits
+        # gets 402 ("Purchase pre-paid credits") on the gated Llama/Qwen repos,
+        # and a 402 must not end the hop while a free model is still standing.
+        # Small open weights on public inference are served without credits, so
+        # they run ahead of the gated ones. This is the "keep going, take it
+        # where it is free" rule applied to the fallback list itself.
         "model": os.environ.get("FREE_LLM_HF_MODEL", ""),
         "model_candidates": (
-            "meta-llama/Llama-3.1-8B-Instruct",
-            "Qwen/Qwen2.5-7B-Instruct",
-            "mistralai/Mistral-7B-Instruct-v0.3",
             "HuggingFaceTB/SmolLM3-3B",
             "google/gemma-2-2b-it",
             "microsoft/Phi-3.5-mini-instruct",
+            "Qwen/Qwen2.5-7B-Instruct",
+            "mistralai/Mistral-7B-Instruct-v0.3",
+            "meta-llama/Llama-3.1-8B-Instruct",
         ),
         "url": "https://router.huggingface.co/v1/chat/completions",
         "credit_url": "https://huggingface.co/settings/tokens",
@@ -135,8 +160,14 @@ def provider_states() -> list[dict[str, Any]]:
 
 def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
     body = json.dumps(payload).encode("utf-8")
+    # Groq sits behind Cloudflare, which answers Error 1010 ("Access denied")
+    # to urllib's default Python-urllib/3.x signature before the request ever
+    # reaches the API. That is a browser check, not a key check: the same key
+    # works from a normal client. A plain product User-Agent is what the edge
+    # expects. It identifies no secret and changes no permission.
     request = urllib.request.Request(url, data=body, method="POST", headers={
-        "Content-Type": "application/json", "Accept": "application/json", **headers})
+        "Content-Type": "application/json", "Accept": "application/json",
+        "User-Agent": USER_AGENT, **headers})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
             raw = response.read().decode("utf-8", "replace")
@@ -169,13 +200,28 @@ def _extract_openai(data: dict[str, Any]) -> str:
 
 
 def _call_gemini(provider: dict[str, Any], key: str, prompt: str, system: str) -> str:
-    url = provider["url"].format(model=provider["model"]) + "?key=" + key
-    payload = {
-        "systemInstruction": {"parts": [{"text": system}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.7, "maxOutputTokens": MAX_TOKENS},
-    }
-    return _extract_gemini(_post_json(url, payload, {}))
+    models = ([provider["model"]] if provider.get("model")
+              else list(provider.get("model_candidates") or ()))
+    if not models:
+        raise ValueError("no_model_configured")
+    attempts: list[str] = []
+    for name in models:
+        url = provider["url"].format(model=name) + "?key=" + key
+        payload = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.7, "maxOutputTokens": MAX_TOKENS},
+        }
+        try:
+            text = _extract_gemini(_post_json(url, payload, {}))
+        except (OSError, ValueError) as exc:
+            attempts.append(f"{name}: {exc}")
+            continue
+        if text.strip():
+            provider["model"] = name
+            return text
+        attempts.append(f"{name}: empty_response")
+    raise ValueError("no_candidate_model_answered: " + " | ".join(attempts)[:400])
 
 
 def _call_openai_style(provider: dict[str, Any], key: str, prompt: str, system: str) -> str:
@@ -198,7 +244,11 @@ def _call_openai_style(provider: dict[str, Any], key: str, prompt: str, system: 
             text = _extract_openai(
                 _post_json(provider["url"], payload, {"Authorization": "Bearer " + key}))
         except (OSError, ValueError) as exc:
-            attempts.append(f"{name}: {exc}")
+            detail = str(exc)
+            if "http_402" in detail or "pre-paid credits" in detail:
+                # Billing wall, not a dead model: say so, then keep walking.
+                detail = "billing_wall_402 (free tier exhausted, model skipped): " + detail[:160]
+            attempts.append(f"{name}: {detail}")
             last = attempts[-1]
             continue
         if text.strip():

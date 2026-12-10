@@ -46,14 +46,14 @@ CONTROL_PATHS = frozenset({
 # left fail-closed identity checks naming a repository that no longer exists, so the
 # scoped lane could never go green. Only this exact pull_request identity may update
 # scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 510
+BOOTSTRAP_PR = 511
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = '08c238a1e93e6a5ec455f139d68f01ffbeec9a1d'
+BOOTSTRAP_BASE = 'a8ab2e07fc03b6e2d99175c18e9407e3bcf91c3c'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', 'f3b4425cbc7982b81cab52d45ad9e5afe181e7e8'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', 'd0d6502ce1efb9c68068b0047040c0ccfe3cc2b1'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '98b8661696328b25e9e973819fa10940cd6b4397'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '4983ed81d53410d88aa7a2aa62e3f7b66ced4bcb'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({

@@ -63,6 +63,7 @@ jobs:
 
       - name: Step 1 - print the Google consent link
         if: ${{ inputs.mode == 'print-url' }}
+        continue-on-error: true
         env:
           YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
         run: |
@@ -81,6 +82,10 @@ jobs:
           print()
           print("Allow dabao. Phir run again with **mode = exchange**.")
           print("Code address bar se: `code=XXXX` ka value copy karo (`&` se pehle tak).")
+          # The annotation carries the same public URL. The URL holds only the
+          # public client id -- no credential -- so it is safe here, and it gives
+          # a channel that survives this environment's unreadable job logs.
+          print(f"::notice title=CH1 consent URL::{url}")
           PY
 
       - name: Step 2 - exchange the code and store the refresh token

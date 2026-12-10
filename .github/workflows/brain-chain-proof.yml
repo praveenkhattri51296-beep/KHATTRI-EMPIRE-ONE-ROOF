@@ -68,6 +68,62 @@ jobs:
               s.write(f"\n**{d['available']}/{d['total']} available** · paid: **{d['paid_service_used']}**\n")
           PY
 
+      # The Empire's own eleven-agent cycle, until now never scheduled.
+      #
+      # It only ever ran in control-plane.yml, behind
+      # `github.event.pull_request.number == 64`. PR #64 merged on 2026-11-14, so
+      # from that day no event could satisfy the condition and the brain has not
+      # run once in 26 days. Its output was piped to /dev/null as well, so even a
+      # total failure produced no signal.
+      #
+      # This lane is the right home: it already runs on a schedule, is read-only,
+      # has the pinned action SHAs and a timeout. Nothing new is built here -- an
+      # existing command is finally given a clock.
+      #
+      # continue-on-error is deliberate and is NOT a bypass. `main.py run` exits
+      # 1 whenever any agent reports `warning` or `waiting-data`, which is the
+      # normal honest state of a channel still missing evidence -- today: 6 ok,
+      # 4 warning, 2 waiting-data, 0 error. Painting this lane red every run for
+      # that would train everyone to ignore it. The full per-agent table still
+      # lands in the job summary, so a real `error` stays visible.
+      - name: Run the Empire agent cycle (eleven agents, one pass)
+        continue-on-error: true
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -uo pipefail
+          rc=0
+          python3 -B main.py run > "$RUNNER_TEMP/cycle.json" 2>"$RUNNER_TEMP/cycle.err" || rc=$?
+          echo "agent_cycle_exit=$rc"
+          python3 -B - "$RUNNER_TEMP/cycle.json" <<'PY'
+          import json, os, sys
+          path = sys.argv[1]
+          try:
+              doc = json.load(open(path, encoding="utf-8"))
+          except Exception as exc:
+              print("::warning title=AGENT CYCLE::no readable report %s" % type(exc).__name__)
+              raise SystemExit(0)
+          counts = doc.get("counts") or {}
+          run_id = doc.get("run_id")
+          status = doc.get("status")
+          line = "::notice title=AGENT CYCLE::run=%s status=%s ok=%s warning=%s waiting=%s error=%s" % (
+              run_id, status, counts.get("ok"), counts.get("warning"),
+              counts.get("waiting-data"), counts.get("error"))
+          print(line)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+              s.write("### Empire agent cycle\n\n")
+              s.write("run `%s` - status **%s**\n\n" % (run_id, status))
+              s.write("| result | agents |\n|---|---|\n")
+              for key in ("ok", "warning", "blocked", "waiting-data", "error"):
+                  s.write("| %s | %s |\n" % (key, counts.get(key, 0)))
+              s.write("\n| agent | status |\n|---|---|\n")
+              for row in doc.get("agents") or []:
+                  s.write("| `%s` | %s |\n" % (row.get("name"), row.get("status")))
+              s.write("\n")
+          if counts.get("error"):
+              print("::warning title=AGENT CYCLE::%s agent(s) returned error" % counts["error"])
+          PY
+
       - name: Print the verdict summary
         if: always()
         run: |

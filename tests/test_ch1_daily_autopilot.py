@@ -947,3 +947,60 @@ class ProduceVerdictIsVisibleTests(unittest.TestCase):
     def test_an_empty_cycle_without_a_premium_list_still_warns(self):
         output = self._capture({"dry_run": True, "requested": [], "premium_blocked": []})
         self.assertIn("::warning title=CH1 PRODUCE wrote no pending video::", output)
+
+
+class ArtifactDiskProbeTests(unittest.TestCase):
+    """When the manifest is missing, say what IS on disk.
+
+    "found no manifest" alone cannot distinguish a restore that never ran from
+    one that nested into an unexpected shape, and this lane's log is not always
+    reachable. The probe puts the answer in the annotation.
+    """
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self._root = Path(self._td.name)
+        self._rt = self._root / "runtime" / "ch1-autopilot"
+        self._saved = (autopilot.ROOT, autopilot.RUNTIME_DIR, autopilot.MANIFEST_PATH)
+        autopilot.ROOT = self._root
+        autopilot.RUNTIME_DIR = self._rt
+        autopilot.MANIFEST_PATH = self._rt / "pending-videos.json"
+
+    def tearDown(self):
+        autopilot.ROOT, autopilot.RUNTIME_DIR, autopilot.MANIFEST_PATH = self._saved
+        self._td.cleanup()
+
+    def test_a_missing_runtime_dir_is_reported_not_raised(self):
+        probe = autopilot._artifact_disk_probe()
+        self.assertFalse(probe["runtime_dir_exists"])
+        self.assertEqual(probe["pending_manifests_on_disk"], [])
+
+    def test_a_nested_manifest_is_named_by_its_real_path(self):
+        nested = self._rt / "runtime" / "ch1-autopilot"
+        nested.mkdir(parents=True)
+        (nested / "pending-videos.json").write_text('{"pending": {}}', encoding="utf-8")
+        probe = autopilot._artifact_disk_probe()
+        self.assertEqual(len(probe["pending_manifests_on_disk"]), 1)
+        self.assertIn("pending-videos.json", probe["pending_manifests_on_disk"][0])
+
+    def test_the_sample_listing_is_bounded(self):
+        self._rt.mkdir(parents=True)
+        for index in range(60):
+            (self._rt / ("f%02d.mp4" % index)).write_bytes(b"x")
+        probe = autopilot._artifact_disk_probe()
+        self.assertLessEqual(len(probe["runtime_files_sample"]), 40)
+
+    def test_the_probe_reaches_the_annotation(self):
+        import io
+        from contextlib import redirect_stdout
+        probe = {"runtime_dir_exists": False, "pending_manifests_on_disk": [],
+                 "runtime_files_sample": [], "candidates": []}
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            autopilot._emit_verdict_annotation({
+                "ok": False, "reason": "no_pending_videos_manifest",
+                "published": [], "still_pending": [], "quota_deferred": [],
+                "already_published": [], "failed": [], "artifact_probe": probe,
+            })
+        self.assertIn("manifests_on_disk=0", buffer.getvalue())
+        self.assertIn("runtime_dir=False", buffer.getvalue())

@@ -138,3 +138,49 @@ rewrites it from the actual render result.
 Each owner authorization here names the commit the owner actually signed. A later
 commit on the same branch is only accepted when every signed commit is an ancestor
 of it, proven from that branch's own paginated history — never from another branch.
+
+## Red scheduled jobs: root causes, 2026-12-10
+
+Four scheduled workflows fail. Each was reproduced locally; none is a flaky
+runner. Do not "fix" these by loosening them.
+
+**`empire-auto-update.yml` — missing test-only wheel.** Two of the 31
+`CORE_TEST_MODULES` parse real workflow YAML (`tests/test_git_persist_state.py`
+lines 223, 266) but the runner installs nothing, so `import yaml` dies:
+`ModuleNotFoundError: No module named 'yaml'`, 2 errors, 288 tests otherwise
+green. The fix belongs in `scripts/empire_auto_updater.py` (install the pinned
+wheel, fail closed on `install-failed`, never drop the tests) — but that file is
+not in `SCOPED_PATHS` at all, so it can only move through an owner-authorized
+bootstrap. PR #525 was closed for exactly that reason rather than widening scope.
+
+**`empire-ai-brain-proof.yml` — genuine "no provider answered".** Not a bug in
+the script. `empire_ai_brain_proof.py` reports honestly:
+
+```
+gemini        WIRED_NO_KEY
+groq          WIRED_NO_KEY
+huggingface   WIRED_NO_KEY
+qwen_local    WIRED_NO_KEY
+github_models FAILED  no_candidate_model_answered (TLS/SSL EOF)
+reason: no_provider_answered
+```
+
+Four of five providers have no key. The fifth fails at TLS from this network.
+Adding a key is an owner action; the job is telling the truth until then.
+
+**`one-roof-live-snapshot.yml` — the Render worker is down.**
+`one_roof_live_snapshot.py --url https://youtube-uploader-qbs4.onrender.com`
+prints `BLOCKED=worker unreachable (URLError)`. The snapshot cannot succeed while
+the service it snapshots is not up.
+
+**`unlist-lane-doctor.yml` — diagnostics-only, no lane impact.** It prints
+`HAS_YT_CREDENTIALS` / `HAS_EXPECTED_CHANNEL_ID` and stops; a red here says
+"report the absence", not "the lane is broken".
+
+### What this means
+
+Three of the four reds are **environment**, not code: a missing wheel, four
+missing API keys, and a dead Render service. Only the wheel is fixable from
+inside a scoped PR, and only via bootstrap. **Do not report these green until the
+underlying cause is actually removed** — a mocked yaml or a hardcoded
+`answered: true` would be the paper evidence this document exists to refute.

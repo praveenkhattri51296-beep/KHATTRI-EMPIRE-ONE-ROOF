@@ -850,3 +850,58 @@ class RestoredArtifactNestingTests(unittest.TestCase):
 
     def test_no_manifest_anywhere_still_yields_an_empty_pending(self):
         self.assertEqual(autopilot._load_manifest(), {"pending": {}})
+
+
+class PublishVerdictIsVisibleTests(unittest.TestCase):
+    """The verdict must be readable without the job log.
+
+    Step 7 failing with a bare "exit code 1" is not enough to fix anything: the
+    log is served from a blob host that is not always reachable. The verdict is
+    now printed as an Actions workflow command too, which the runner turns into
+    an annotation.
+    """
+
+    def _capture(self, result):
+        import io
+        from contextlib import redirect_stdout
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            autopilot._emit_verdict_annotation(result)
+        return buffer.getvalue()
+
+    def test_a_failed_verdict_is_an_error_annotation_with_its_reason(self):
+        output = self._capture({
+            "ok": False, "reason": "no_pending_videos_manifest",
+            "published": [], "still_pending": [], "quota_deferred": [],
+            "already_published": [], "failed": [],
+        })
+        self.assertIn("::error title=CH1 PUBLISH no_pending_videos_manifest::", output)
+        self.assertIn("reason=no_pending_videos_manifest", output)
+
+    def test_a_successful_verdict_is_a_notice_not_an_error(self):
+        output = self._capture({
+            "ok": True, "reason": "ok", "published": [{"video_sha256": "a" * 64}],
+            "still_pending": [], "quota_deferred": [], "already_published": [], "failed": [],
+        })
+        self.assertIn("::notice title=CH1 PUBLISH ok::", output)
+        self.assertIn("published=1", output)
+
+    def test_the_counts_and_first_failure_are_included(self):
+        output = self._capture({
+            "ok": False, "reason": "some_videos_failed", "published": [],
+            "still_pending": ["a" * 64],
+            "failed": [{"reason": "voice_lock:NO_VOICE"}],
+            "quota_deferred": [], "already_published": [],
+        })
+        self.assertIn("still_pending=1", output)
+        self.assertIn("failed=1", output)
+        self.assertIn("first_failure=voice_lock:NO_VOICE", output)
+
+    def test_a_newline_in_a_reason_cannot_break_the_annotation(self):
+        output = self._capture({
+            "ok": False, "reason": "weird\nreason", "published": [],
+            "still_pending": [], "quota_deferred": [], "already_published": [],
+            "failed": [],
+        })
+        body = output.strip().splitlines()[-1]
+        self.assertNotIn("\n", body)

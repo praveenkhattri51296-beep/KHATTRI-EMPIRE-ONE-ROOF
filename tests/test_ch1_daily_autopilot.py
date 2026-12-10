@@ -905,3 +905,45 @@ class PublishVerdictIsVisibleTests(unittest.TestCase):
         })
         body = output.strip().splitlines()[-1]
         self.assertNotIn("\n", body)
+
+
+class ProduceVerdictIsVisibleTests(unittest.TestCase):
+    """A green produce cycle that wrote no manifest entry must say so.
+
+    A video that renders but fails the premium grade gate is appended to
+    premium_blocked and skipped BEFORE its manifest entry is written. The render
+    still reaches the artifact (~15 MB, so the artifact looks healthy), the run is
+    green, and the publish job later finds an empty manifest. That combination is
+    why this lane looked successful while publishing nothing.
+    """
+
+    def _capture(self, result):
+        import io
+        from contextlib import redirect_stdout
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            autopilot._emit_produce_annotation(result)
+        return buffer.getvalue()
+
+    def test_a_premium_blocked_cycle_is_a_warning_naming_the_criteria(self):
+        output = self._capture({
+            "dry_run": False, "requested": [],
+            "premium_blocked": [{"slug": "ep-1", "score": 0.61,
+                                 "failed": ["voice_dynamics", "chapter_markers"]}],
+            "approval_failures": [],
+        })
+        self.assertIn("::warning title=CH1 PRODUCE nothing became publishable::", output)
+        self.assertIn("requested=0", output)
+        self.assertIn("premium_blocked=1", output)
+        self.assertIn("failed_criteria=voice_dynamics,chapter_markers", output)
+
+    def test_a_healthy_cycle_is_a_notice_with_its_count(self):
+        output = self._capture({
+            "dry_run": False, "requested": [{"kind": "long"}],
+            "premium_blocked": [], "approval_failures": [],
+        })
+        self.assertIn("::notice title=CH1 PRODUCE 1 pending::", output)
+
+    def test_an_empty_cycle_without_a_premium_list_still_warns(self):
+        output = self._capture({"dry_run": True, "requested": [], "premium_blocked": []})
+        self.assertIn("::warning title=CH1 PRODUCE wrote no pending video::", output)

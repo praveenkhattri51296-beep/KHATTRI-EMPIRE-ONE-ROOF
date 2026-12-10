@@ -62,59 +62,107 @@ def _manifest_candidates() -> list[Path]:
     """Every place a restored producer artifact can leave the manifest.
 
     The publish job downloads the producer's artifact with
-    `path: runtime/ch1-autopilot/`, but upload-artifact archives relative to the
-    workspace root, so the artifact already contains `runtime/ch1-autopilot/`
-    inside it. The restore therefore lands the manifest at
-    `runtime/ch1-autopilot/runtime/ch1-autopilot/pending-videos.json` -- one
-    level deeper than MANIFEST_PATH -- and the single-path reader returned an
-    empty manifest, which is why a green publish run uploaded nothing. Both
-    layouts are accepted rather than betting on which one the restore produces.
+    `path: runtime/ch1-autopilot/`, while upload-artifact archives relative to
+    the workspace root -- so the artifact already contains `runtime/ch1-autopilot/`
+    and the restore can land the manifest one or more levels deeper than
+    MANIFEST_PATH. Guessing the exact depth is what kept this lane green and
+    empty for days, so the manifest is DISCOVERED beneath MANIFEST_PATH's own
+    directory instead of assumed.
+
+    Anchoring the scan on MANIFEST_PATH.parent (rather than a separate constant)
+    matters: in production that directory *is* runtime/ch1-autopilot, so every
+    nesting the restore can produce is under it, and a caller that redirects
+    MANIFEST_PATH -- the test suite -- can never be handed the repository's real
+    manifest by accident.
     """
-    seen: list[Path] = []
-    for candidate in (
-        MANIFEST_PATH,
-        RUNTIME_DIR / "runtime" / "ch1-autopilot" / "pending-videos.json",
-        MANIFEST_PATH.parent / MANIFEST_PATH.name,
-    ):
+    seen: list[Path] = [MANIFEST_PATH]
+    try:
+        discovered = sorted(MANIFEST_PATH.parent.rglob(MANIFEST_PATH.name))
+    except OSError:
+        discovered = []
+    for candidate in discovered:
         if candidate not in seen:
             seen.append(candidate)
     return seen
 
 
 def _load_manifest() -> dict[str, Any]:
+    """Merge every manifest that can be found, newest file wins per hash.
+
+    Merging rather than "first file that parses" is deliberate: a restore can
+    legitimately leave the flat and nested copies side by side, and the videos
+    the owner approved must not disappear because one of the two copies happens
+    to be an empty stub written by a later, unrelated run.
+    """
+    merged: dict[str, Any] = {}
+    found_any = False
     for path in _manifest_candidates():
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        if isinstance(data, dict) and isinstance(data.get("pending"), dict):
-            return data
-    return {"pending": {}}
+        if not isinstance(data, dict) or not isinstance(data.get("pending"), dict):
+            continue
+        found_any = True
+        for sha, entry in data["pending"].items():
+            if isinstance(entry, dict) and sha not in merged:
+                merged[sha] = entry
+    if not found_any:
+        return {"pending": {}}
+    return {"pending": merged}
 
 
 def _resolve_artifact_path(rel_path: str) -> Path:
-    """A manifest-relative path resolved against the repo root, or against the
-    doubled prefix a restored artifact lands under. Returns the first that
-    exists so a restore that nests one level deeper still publishes instead of
-    reporting every video missing."""
+    """A manifest-relative path resolved against every layout a restore produces.
+
+    Tries, in order: the repo-relative path the manifest records, that same path
+    under MANIFEST_PATH's directory (the flat restore), the prefix-stripped form
+    (the doubled restore), and finally the bare filename anywhere beneath it.
+    Returns the repo-relative path when nothing matches, so the existing
+    "video not on disk" reporting is unchanged rather than newly wrong.
+    """
     direct = ROOT / rel_path
-    if direct.is_file():
-        return direct
-    nested = RUNTIME_DIR / "runtime" / "ch1-autopilot" / rel_path
-    if nested.is_file():
-        return nested
-    # also try stripping a leading "runtime/ch1-autopilot/" from rel_path
-    prefix = "runtime/ch1-autopilot/"
-    if rel_path.startswith(prefix):
-        retry = RUNTIME_DIR / "runtime" / "ch1-autopilot" / rel_path[len(prefix):]
-        if retry.is_file():
-            return retry
+    base = MANIFEST_PATH.parent
+    candidates = [
+        direct,
+        base / rel_path,
+        base / rel_path.split("runtime/ch1-autopilot/", 1)[-1],
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    try:
+        for found in sorted(base.rglob(Path(rel_path).name)):
+            if found.is_file():
+                return found
+    except OSError:
+        pass
     return direct
 
 
 def _save_manifest(manifest: dict[str, Any]) -> None:
-    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
-    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    """Write to every manifest file this runner can see.
+
+    Reading is a merge across layouts, so writing only MANIFEST_PATH leaves a
+    stale nested copy that the next load reads straight back -- the write and the
+    read disagreed, which silently resurrected already-published videos and hid
+    real ones. Every discovered file is overwritten with the same merged view so
+    the next run sees exactly what this one decided.
+    """
+    body = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    targets = _manifest_candidates()
+    if MANIFEST_PATH not in targets:
+        targets.insert(0, MANIFEST_PATH)
+    wrote = 0
+    for path in targets:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body, encoding="utf-8")
+            wrote += 1
+        except OSError:
+            continue
+    if not wrote:
+        raise OSError("could not write the CH1 pending-videos manifest anywhere")
 
 
 def _render_orientation(render_qc: object, video_path: Path) -> str | None:

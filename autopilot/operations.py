@@ -92,11 +92,24 @@ def create_drafts(root: Path, count: int = 10) -> dict[str, Any]:
     invalid = [j.get("slug") for j in jobs if j.get("kind") != "long" or type(j.get("runtime_target_sec")) is not int or not 300 <= j["runtime_target_sec"] <= 600]
     if invalid:
         raise ValueError("non-long-form Toonbaazi jobs are blocked: " + ", ".join(str(item) for item in invalid))
+    # A bank job belongs in the development mirror when it is still a proposal,
+    # a candidate, or anything a candidate has been promoted to. Only
+    # ("proposal", "candidate") used to be accepted, so a job promoted to
+    # "selected_active_candidate" silently vanished from the mirror on the very
+    # next run -- EP01 was deleted and rewritten 11 times a day by the scheduled
+    # autopilot, taking its development note with it. The anchor is the suffix,
+    # not a fixed list: every state that still ends in "candidate" or is an
+    # explicit proposal stays mirrored, and anything the owner has retired
+    # ("rejected", "archived") still drops out.
+    def _is_development_job(job: dict) -> bool:
+        canon = str(job.get("canon") or "").strip().lower()
+        return canon == "proposal" or canon == "candidate" or canon.endswith("_candidate")
+
     proposals = [{"id": j["slug"], "episode": j.get("episode"), "kind": "long",
                   "runtime_target_sec": j.get("runtime_target_sec"), "title": j.get("title"),
                   "premise": j.get("premise"), "status": j.get("status"),
                   "approval": j.get("approval"), "note": "Long-form development proposal; not owner-approved canon or publish-ready."}
-                 for j in jobs if j.get("canon") in ("proposal", "candidate")]
+                 for j in jobs if _is_development_job(j)]
     data = {"version": 2, "scope": "toonbaazi-long-form-only", "drafts": proposals}
     ensure_not_stopped(root)
     atomic_json(root / "state/toonbaazi-development.json", data)

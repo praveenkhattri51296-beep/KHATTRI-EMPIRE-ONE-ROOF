@@ -254,6 +254,44 @@ class OperationTests(unittest.TestCase):
         self.assertEqual(drafts[0]["runtime_target_sec"],480)
         self.assertFalse((self.root/"state/content-drafts.json").exists())
 
+    def test_a_promoted_candidate_stays_in_the_development_mirror(self):
+        """A job promoted past "candidate" must not vanish from the mirror.
+
+        Only ("proposal", "candidate") used to be mirrored. EP01's canon is
+        "selected_active_candidate", so the scheduled autopilot deleted and
+        rewrote it on every run -- 11 times a day -- taking its development note
+        with it. The mirror must keep every job that is still a proposal or any
+        kind of candidate, and still drop a retired one.
+        """
+        atomic_json(self.root / "toonbaazi/episodes.json", {"jobs": [
+            {"slug": "kept-proposal", "title": "P1", "kind": "long",
+             "runtime_target_sec": 450, "canon": "proposal"},
+            {"slug": "kept-candidate", "title": "C1", "kind": "long",
+             "runtime_target_sec": 480, "canon": "candidate"},
+            {"slug": "kept-selected", "title": "S1", "kind": "long",
+             "runtime_target_sec": 480, "canon": "selected_active_candidate"},
+            {"slug": "dropped-retired", "title": "R1", "kind": "long",
+             "runtime_target_sec": 480, "canon": "archived"},
+        ]})
+        create_drafts(self.root)
+        ids = {d["id"] for d in json.loads(
+            (self.root / "state/toonbaazi-development.json").read_text())["drafts"]}
+        self.assertEqual(ids, {"kept-proposal", "kept-candidate", "kept-selected"})
+        self.assertNotIn("dropped-retired", ids)
+
+    def test_running_the_mirror_twice_does_not_lose_a_promoted_candidate(self):
+        """The count must be stable across runs, not shrink by one each time."""
+        atomic_json(self.root / "toonbaazi/episodes.json", {"jobs": [
+            {"slug": "e1", "title": "E1", "kind": "long",
+             "runtime_target_sec": 480, "canon": "selected_active_candidate"},
+            {"slug": "e2", "title": "E2", "kind": "long",
+             "runtime_target_sec": 450, "canon": "proposal"},
+        ]})
+        first = create_drafts(self.root)
+        second = create_drafts(self.root)
+        self.assertEqual(first["total"], 2)
+        self.assertEqual(second["total"], 2)
+
     def test_content_factory_blocks_non_long_form_drift(self):
         atomic_json(self.root/"toonbaazi/episodes.json",{"jobs":[{
             "slug":"bad-short","title":"Bad","kind":"short","runtime_target_sec":60,"canon":"proposal"

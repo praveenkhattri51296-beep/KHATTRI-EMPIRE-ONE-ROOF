@@ -1,19 +1,19 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-10T14:13:06+00:00",
+  "updated_at_utc": "2026-12-10T22:54:52+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 33,
-  "total_video_views": 2017,
-  "total_likes": 12,
+  "tracked_videos": 34,
+  "total_video_views": 1840,
+  "total_likes": 15,
   "channels": {
     "CH1": {
       "status": "OK",
       "tracked_videos": 15,
-      "channel_views": 4002,
+      "channel_views": 4007,
       "subscribers": 26,
-      "top_video_title": "The Foot-in-the-Door Technique #shorts",
-      "top_video_views": 102
+      "top_video_title": "The Dunning-Kruger Effect: Early, shallow exposure to a topic can produce… #shorts",
+      "top_video_views": 67
     },
     "CH2": {
       "status": "OK",
@@ -34,17 +34,17 @@
     },
     "Instagram": {
       "status": "OK",
-      "tracked_videos": 5,
+      "tracked_videos": 6,
       "channel_views": 0,
       "subscribers": 0,
-      "top_video_title": "How resilient 24/7 media pipelines prevent silent OAuth and Meta token failures before the",
+      "top_video_title": "How fail-closed QC gates and self-repair loops protect quality on 24/7 autonomous media pi",
       "top_video_views": 0
     }
   },
   "self_improve": {
-    "evaluated_count": 33,
+    "evaluated_count": 34,
     "masterpieces": 0,
-    "underperformer_unlist_candidates": 5,
+    "underperformer_unlist_candidates": 4,
     "measured_for_quorum": 0,
     "quorum_unlist_candidates": 0,
     "would_unlist_in_dry_run": 0,

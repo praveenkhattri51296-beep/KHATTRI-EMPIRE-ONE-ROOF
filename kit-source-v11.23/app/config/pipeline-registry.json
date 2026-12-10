@@ -14,9 +14,21 @@
       "external_publish": false,
       "destructive_actions": false
     },
+    "ch1-consent-handoff.yml": {
+      "purpose": "one-time owner-phone handoff that exchanges a Google consent code for CH1 upload authority; prints a URL, never reads a token",
+      "schedule": "manual only",
+      "external_publish": false,
+      "destructive_actions": false
+    },
     "ch1-daily-produce.yml": {
       "purpose": "CH1 autonomous daily producer and Telegram approval request (publish remains gated by Telegram approval and CH1_AUTOPILOT_PUBLISH_ENABLED)",
       "schedule": "0 */6 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "ch1-owner-control-handoff.yml": {
+      "purpose": "one-time owner phone proof that mints the CH1 owner receipt; refuses to re-run against a live lane",
+      "schedule": "manual only",
       "external_publish": false,
       "destructive_actions": false
     },
@@ -57,6 +69,12 @@
       "destructive_actions": false,
       "publish_path": "scripts/ch2_youtube_publish.py (refuses unless the owner lock flag is true)",
       "owner_lock_flag": "config/toonbaazi-channel-lock.json external_publish_authorized"
+    },
+    "ch2-scope-widen.yml": {
+      "purpose": "one-time owner phone handoff that widens CH2 YouTube scopes; prints a URL, never reads a token",
+      "schedule": "manual only",
+      "external_publish": false,
+      "destructive_actions": false
     },
     "ch3-daily-produce.yml": {
       "purpose": "CH3 DeepTrace Shorts fail-closed autopilot gated by CH3_AUTOPILOT_ENABLED and CH3_PUBLISH_AUTHORIZED",

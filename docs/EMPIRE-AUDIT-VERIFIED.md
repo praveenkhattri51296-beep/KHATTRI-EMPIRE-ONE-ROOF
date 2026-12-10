@@ -520,3 +520,91 @@ reported by the workflow, not independently confirmed.
   the reader treats a stale date as zero uploads — and deliberately not hand-edited.
 - **`state/ch1-publish-approvals.json` cannot date an upload.** No timestamp field
   exists for consumption; the ledger records decisions, not executions.
+
+## The packaged kit had drifted from what the repo actually says, 2026-12-10
+
+Five tests were failing before any change on this branch, and they all turned out
+to be the same defect seen from different angles: **the packaged kit under
+`kit-source-v11.23/` was stale.**
+
+### What was stale
+
+`config/pipeline-registry.json` lists **34** workflows. The kit copy listed
+**31**. Missing from the kit:
+
+| workflow | why it exists |
+|---|---|
+| `ch1-consent-handoff.yml` | CH1 owner control handoff |
+| `ch1-owner-control-handoff.yml` | CH1 owner control handoff |
+| `ch2-scope-widen.yml` | CH2 scope widening |
+
+Commit `5225754` ("register the three owner handoff workflows in the pipeline
+registry") added them to the master registry and **did not update the kit copy**.
+The test was right; the kit was wrong.
+
+`config/ultimate-master-workboard.json` had drifted the same way, and the numbers
+are the interesting part:
+
+| field | master | kit |
+|---|---|---|
+| Overall mission completion | 46 | 56 |
+| Backend integrity | 89 | **100** |
+| Backend evidence label | ⏳ EVIDENCE PENDING | ✅ EVIDENCE VERIFIED |
+
+The kit was claiming a **higher** score than the repository could support. Backend
+integrity at 100 with evidence verified is not something the live status file
+says; it says 89 and pending. Re-running `scripts/build_ultimate_workboard.py`
+against the real status input produces 46/89 — the master figures.
+
+The master is honest. The kit was flattering. This was fixed by bringing the kit
+**down to the master**, never by raising the master to the kit.
+
+### Why it looked like a test bug at first
+
+`tests/test_build_ultimate_workboard.py` regenerates the real board in its
+`setUpClass` — it runs `scripts/build_ultimate_workboard.py` against the live
+`reports/ultimate-status.json` and rewrites
+`config/ultimate-master-workboard.json` and `dashboard/ultimate-workboard.html`
+in the working tree. So the test mutates production files, then compares them to
+the kit, and the comparison fails **after** the mutation, not because of it.
+
+That is the same class of defect `ec0b2f4` fixed for the CH1 owner receipt: a test
+reaching into real `state/` and changing it. It is recorded here as an open
+problem, **not fixed** — the built artefact should go to a temp directory, and
+that change is not in this PR.
+
+### The three that remain, and what they actually say
+
+After the kit was re-synced, the suite went from 7 failing to **3 failing, 4341
+passed, 89 skipped, 3 xfailed**.
+
+| test | real finding |
+|---|---|
+| `test_historical_receipt_is_not_live_authority` | `archive_provenance_gate.SOURCE_COMMIT = d419535…` exists as an object but is **not an ancestor of HEAD**. A historical archive record points at a commit that is no longer in this branch's history. The gate correctly returns `BLOCKED`. |
+| `test_actual_committed_delta_is_counted…` | `recovery_delta_gate` returns `ok: false`, "protected receipt or committed recovery delta unavailable or invalid". |
+| `test_stale_backup_requests_only_owner_attention` | same gate, same failure. |
+
+**These three are not fixed and are not claimed fixed.** They are integrity gates
+reporting that a signed historical record no longer resolves against current
+history. Making them pass by editing the gate, the constant, or the test would be
+exactly the bypass this project forbids. They need the owner's decision: either
+re-point the archive record at a commit that *is* an ancestor, or accept that the
+history rewrite invalidated it and record that.
+
+### Skips: what is genuinely unavailable, and what is by design
+
+The suite reports **89 skipped**. Classified by the skip reason the tests
+themselves emit:
+
+| reason | count | is it a gap? |
+|---|---|---|
+| `OPEN RISK` — owner policy neutered the check | 83 | **No.** The test deliberately refuses to claim a guarantee the owner removed. It is honest, not idle. |
+| `OPEN RISK` — kit snapshot gap (`autopilot/safety.py`) | 4 | No. Owner decision required. |
+| Windows-only (native Job Objects) | 1 | No. Linux sandbox. |
+| `CycleStopped` no longer raised by main | 1 | No. Owner's no-stop policy superseded it. |
+
+Installing `Pillow`, `numpy`, `imageio-ffmpeg` and `detect-secrets` took the suite
+from **4250 passed / 104 skipped** to **4341 passed / 89 skipped**, and gave the
+sandbox a working `ffmpeg` 9.0.2. `ffprobe` is a separate binary and is **still
+absent**; anything that probes via `ffprobe` directly still cannot run here, and
+those tests are not counted as passing.

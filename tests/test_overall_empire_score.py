@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -132,3 +133,30 @@ class EmpireScoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Ch1QcReceiptCellTests(unittest.TestCase):
+    """The CH1 qc_receipts cell must read the answer the gate actually gives."""
+
+    def test_a_verified_channel_counts_as_verified(self):
+        from scripts import overall_empire_score as scoring
+
+        with mock.patch.object(scoring, "_run", return_value={
+            "overall": "READ_ONLY_VERIFIED", "readonly_control_ready": True,
+        }):
+            self.assertTrue(scoring.CHANNELS["CH1"]["qc_receipts"]())
+
+    def test_attention_or_blocked_does_not_count(self):
+        from scripts import overall_empire_score as scoring
+
+        for overall in ("ATTENTION", "BLOCKED"):
+            with mock.patch.object(scoring, "_run", return_value={
+                "overall": overall, "readonly_control_ready": False,
+            }):
+                self.assertFalse(scoring.CHANNELS["CH1"]["qc_receipts"]())
+
+    def test_an_unreadable_gate_is_not_a_pass(self):
+        from scripts import overall_empire_score as scoring
+
+        with mock.patch.object(scoring, "_run", return_value={}):
+            self.assertFalse(scoring.CHANNELS["CH1"]["qc_receipts"]())

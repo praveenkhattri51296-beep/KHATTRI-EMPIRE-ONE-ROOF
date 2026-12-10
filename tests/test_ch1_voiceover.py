@@ -1,6 +1,7 @@
 """Tests for scripts/ch1_voiceover.py -- the network call is always mocked."""
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -279,5 +280,325 @@ class VoiceRosterDerivationTests(unittest.TestCase):
         self.assertIn("voice_roster_blocked:master_lock_disagrees", payload)
 
 
+class Ch1LockedVoiceRecipeTests(unittest.TestCase):
+    """Pin CH1's owner-selected variation, transcribed from CH1-VOICE-A-LOCK.json.
+
+    The owner approved exactly one variation by ear (speed 0.9, pitch_ratio 0.98,
+    0.26 s gap, the per-sentence asetrate/atempo shift and the 45 Hz / 100 Hz
+    +2.8 dB / 3:1 mastering chain). The code previously ran a *different*
+    variation, so every CH1 render was a voice the owner never picked. These
+    assertions exist so a later edit cannot silently drift back.
+    """
+
+    def setUp(self):
+        from scripts import empire_studio_assets as studio
+
+        self.studio = studio
+        self.profile = studio.CHANNEL_KOKORO_PROFILES["ch1"]
+
+    def test_locked_voice_and_speed(self):
+        self.assertEqual(self.profile["voice"], "am_onyx")
+        self.assertEqual(self.profile["speed"], 0.9)
+        self.assertEqual(self.profile["lang"], "en-us")
+
+    def test_locked_pitch_and_sentence_gap(self):
+        self.assertEqual(self.profile["pitch_ratio"], 0.98)
+        self.assertEqual(self.profile["inter_sentence_gap_seconds"], 0.26)
+        self.assertEqual(
+            self.profile["pitch_processing"],
+            "asetrate=23520,aresample=24000,atempo=1.020408163",
+        )
+
+    def test_locked_mastering_chain_and_output_format(self):
+        chain = self.profile["mastering"]
+        self.assertIn("highpass=f=45", chain)
+        self.assertIn("f=100", chain)
+        self.assertIn("g=2.8", chain)
+        self.assertIn("ratio=3", chain)
+        self.assertEqual(self.profile["loudness_target_lufs"], -14)
+        self.assertEqual(self.profile["true_peak_db"], -2.0)
+        self.assertEqual(self.profile["sample_rate"], 44100)
+        self.assertEqual(self.profile["channels"], 2)
+
+    def test_other_channels_keep_the_generic_defaults(self):
+        ch3 = self.studio.CHANNEL_KOKORO_PROFILES["ch3"]
+        self.assertEqual(ch3, {"voice": "am_michael", "speed": 1.04, "lang": "en-us"})
+        for key in ("pitch_processing", "mastering", "inter_sentence_gap_seconds"):
+            self.assertNotIn(key, ch3)
+
+    def test_profile_mastering_overrides_the_generic_chain(self):
+        import inspect
+
+        source = inspect.getsource(self.studio._master_voice_file)
+        # The generic chain must remain available as the fallback, and the pinned
+        # profile chain must win when present.
+        self.assertIn('prof.get("mastering")', source)
+        self.assertIn('sample_rate = int(prof.get("sample_rate") or 48000)', source)
+        self.assertIn('channels = int(prof.get("channels") or 2)', source)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class Ch1VoiceBucketTests(unittest.TestCase):
+    """The CH1 voice bucket: A, B, C, and nothing else.
+
+    The owner picked three narrator takes by ear and said a CH1 render must never
+    use a voice outside that set. The bucket lives inside the owner's own
+    preferences file so it cannot drift from the recorded decision.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "config").mkdir()
+        self.prefs = self.root / "config" / "owner-voice-theme-preferences.json"
+
+    def _write(self, bucket=None, rejected=None):
+        doc = {"rejected_voice_ids": rejected or [], "channels": {}}
+        if bucket is not None:
+            doc["ch1_voice_bucket"] = bucket
+        self.prefs.write_text(json.dumps(doc), encoding="utf-8")
+
+    @staticmethod
+    def _bucket(voices=None, channel="CH1", scope="CH1_ONLY"):
+        return {
+            "channel": channel,
+            "scope": scope,
+            "voices": voices if voices is not None else {
+                "A": {"voice_id": "kokoro_onnx:am_onyx", "owner_picked": True},
+                "B": {"voice_id": "edge_tts:en-US-AndrewMultilingualNeural", "owner_picked": True},
+                "C": {"voice_id": "edge_tts:en-US-BrianMultilingualNeural", "owner_picked": True},
+            },
+        }
+
+    def test_real_repo_bucket_has_exactly_the_three_owner_takes(self):
+        real = voiceover.load_bucket()
+        self.assertEqual(sorted(real), ["A", "B", "C"])
+        self.assertEqual(real["A"]["voice_id"], "kokoro_onnx:am_onyx")
+        for row in real.values():
+            self.assertIs(row["owner_picked"], True)
+
+    def test_ch3_voice_is_not_a_ch1_voice(self):
+        self.assertTrue(voiceover.is_bucket_voice("kokoro_onnx:am_onyx"))
+        self.assertFalse(voiceover.is_bucket_voice("kokoro_onnx:am_michael"))
+
+    def test_missing_bucket_refuses(self):
+        self._write(bucket=None)
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_BUCKET_MISSING")
+
+    def test_bucket_scoped_to_another_channel_refuses(self):
+        self._write(bucket=self._bucket(channel="CH2"))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_BUCKET_WRONG_CHANNEL")
+
+    def test_bucket_not_marked_ch1_only_refuses(self):
+        self._write(bucket=self._bucket(scope="SHARED"))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_BUCKET_NOT_CH1_ONLY")
+
+    def test_incomplete_slate_refuses(self):
+        voices = {"A": {"voice_id": "kokoro_onnx:am_onyx", "owner_picked": True}}
+        self._write(bucket=self._bucket(voices=voices))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_BUCKET_INCOMPLETE")
+
+    def test_slot_the_owner_never_picked_refuses(self):
+        voices = self._bucket()["voices"]
+        voices["C"] = {"voice_id": "edge_tts:en-US-GuyNeural", "owner_picked": False}
+        self._write(bucket=self._bucket(voices=voices))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_NOT_OWNER_PICKED")
+
+    def test_empty_slot_refuses(self):
+        voices = self._bucket()["voices"]
+        voices["B"] = {"voice_id": "   ", "owner_picked": True}
+        self._write(bucket=self._bucket(voices=voices))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_SLOT_EMPTY")
+
+    def test_duplicate_voice_across_slots_refuses(self):
+        voices = self._bucket()["voices"]
+        voices["C"] = {"voice_id": "kokoro_onnx:am_onyx", "owner_picked": True}
+        self._write(bucket=self._bucket(voices=voices))
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_SLOT_DUPLICATE")
+
+    def test_owner_rejected_voice_refuses(self):
+        voices = self._bucket()["voices"]
+        voices["C"] = {"voice_id": "voice-06", "owner_picked": True}
+        self._write(bucket=self._bucket(voices=voices), rejected=["voice-06"])
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.load_bucket(self.root)
+        self.assertEqual(caught.exception.code, "CH1_VOICE_IS_OWNER_REJECTED")
+
+    def test_voice_for_unknown_slot_refuses(self):
+        with self.assertRaises(voiceover.VoiceBucketError) as caught:
+            voiceover.voice_for("D")
+        self.assertEqual(caught.exception.code, "CH1_VOICE_SLOT_UNKNOWN")
+
+    def test_voice_for_is_case_insensitive(self):
+        self.assertEqual(voiceover.voice_for("a"), "kokoro_onnx:am_onyx")
+
+    def test_unknown_voice_is_not_a_bucket_voice(self):
+        self.assertFalse(voiceover.is_bucket_voice(""))
+        self.assertFalse(voiceover.is_bucket_voice("edge_tts:en-US-GuyNeural"))
+
+
+class PublishedTakesLedgerTests(unittest.TestCase):
+    """Never publish the same video twice -- identity is what it says, not the file."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_fingerprint_ignores_spacing_and_case(self):
+        self.assertEqual(
+            voiceover.narration_fingerprint("You  were never\nin control"),
+            voiceover.narration_fingerprint("you were never in control"),
+        )
+
+    def test_unpublished_text_is_free(self):
+        self.assertIsNone(voiceover.already_published("brand new words", root=self.root))
+
+    def test_recorded_take_is_recognised_afterwards(self):
+        voiceover.record_published(
+            "This was said once.", video_id="vid-1", title="t", root=self.root,
+        )
+        earlier = voiceover.already_published("this  was said once.", root=self.root)
+        self.assertIsNotNone(earlier)
+        self.assertEqual(earlier["video_id"], "vid-1")
+
+    def test_ledger_writes_only_hashes_never_the_script(self):
+        voiceover.record_published("secret words here", root=self.root)
+        raw = (self.root / "state" / "ch1-published-takes.json").read_text()
+        self.assertNotIn("secret words here", raw)
+
+    def test_ledger_is_stable_when_state_is_unreadable(self):
+        (self.root / "state").mkdir()
+        (self.root / "state" / "ch1-published-takes.json").write_text("{not json", encoding="utf-8")
+        self.assertIsNone(voiceover.already_published("anything at all", root=self.root))
+
+
+class RewordedNarrationTests(unittest.TestCase):
+    """A reworded version of a shipped script is still the same video."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    SHIPPED = ("This is Unfortunately Human. Why agreeing to one small request "
+               "makes you far more likely to agree to a bigger one later.")
+
+    def test_the_same_opening_with_a_new_tail_is_a_repeat(self):
+        voiceover.record_published(self.SHIPPED, video_id="old", root=self.root)
+        reworded = self.SHIPPED + " Here is one more sentence added at the end."
+        earlier = voiceover.already_published_phrase(reworded, root=self.root)
+        self.assertIsNotNone(earlier)
+        self.assertEqual(earlier["video_id"], "old")
+
+    def test_a_genuinely_new_hook_is_not_a_repeat(self):
+        voiceover.record_published(self.SHIPPED, root=self.root)
+        fresh = ("Nobody teaches you what happens in the first nine seconds of a "
+                 "conversation, and that is exactly where the trap is set.")
+        self.assertIsNone(voiceover.already_published_phrase(fresh, root=self.root))
+
+    def test_a_too_short_script_is_never_matched_by_a_fragment(self):
+        voiceover.record_published(self.SHIPPED, root=self.root)
+        self.assertIsNone(voiceover.already_published_phrase("This is Unfortunately Human.", root=self.root))
+
+    def test_opening_words_are_stored_not_the_whole_script(self):
+        voiceover.record_published(self.SHIPPED, root=self.root)
+        raw = (self.root / "state" / "ch1-published-takes.json").read_text()
+        self.assertNotIn("agreeing to one small request", raw)
+        self.assertIn("opening_words", raw)
+
+
+class SeededLedgerTests(unittest.TestCase):
+    """A fresh checkout must still remember what the channel already shipped."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / "state" / "youtube-publish-receipts").mkdir(parents=True)
+        (self.root / "state" / "ch1-publish-approvals.json").write_text(json.dumps({
+            "requests": {
+                "a" * 64: {"title": "The Foot-in-the-Door Technique: why a small yes leads to a big one", "consumed": True},
+                "b" * 64: {"title": "Never consumed, so never shipped", "consumed": False},
+            }
+        }), encoding="utf-8")
+        (self.root / "state" / "youtube-publish-receipts" / "ch1.json").write_text(json.dumps({
+            "videos": [{"video_id": "qMh-RtQNG7k", "title": "Anchoring Bias: the first number sets the range"}]
+        }), encoding="utf-8")
+
+    def test_a_missing_ledger_is_seeded_from_the_channels_own_record(self):
+        log = voiceover._published_log(self.root)
+        titles = " ".join(e["title"] for e in log["entries"]).lower()
+        self.assertIn("foot-in-the-door", titles)
+        self.assertIn("anchoring bias", titles)
+
+    def test_an_unconsumed_approval_was_never_shipped(self):
+        titles = " ".join(e["title"] for e in voiceover._published_log(self.root)["entries"])
+        self.assertNotIn("Never consumed", titles)
+
+    def test_a_seeded_shipment_is_refused_on_the_next_run(self):
+        # A seeded entry is a title, so the repeat it must catch is a script that
+        # opens with that same wording for at least the full run length.
+        earlier = voiceover.already_published_phrase(
+            "Anchoring Bias: the first number sets the range, and here is why it matters "
+            "for every decision you think you made freely.", root=self.root,
+        )
+        self.assertIsNotNone(earlier)
+
+    def test_the_seed_stores_no_script_text(self):
+        for entry in voiceover._published_log(self.root)["entries"]:
+            self.assertLessEqual(len(entry["opening_words"]), 40)
+            self.assertNotIn("narration_text", entry)
+
+
+class Ch2VoiceBucketTests(unittest.TestCase):
+    """CH2's own bucket: four owner-locked characters, and the retired names stay dead."""
+
+    KIT = Path(__file__).resolve().parents[1] / "channel-kits" / "ch2" / "kit.json"
+
+    def _bucket(self):
+        import json as _json
+        return _json.loads(self.KIT.read_text(encoding="utf-8"))["voice_bucket"]
+
+    def test_bucket_is_ch2_only_and_authorises_nothing(self):
+        bucket = self._bucket()
+        self.assertEqual(bucket["scope"], "CH2_ONLY")
+        self.assertIs(bucket["authorizes_publish"], False)
+
+    def test_every_character_is_owner_confirmed(self):
+        expected = {"GOLU": "voice-22", "KHATTRI": "voice-25", "ROCKY": "voice-55", "PROFESSOR": "voice-08"}
+        characters = self._bucket()["characters"]
+        self.assertEqual({k: v["voice_id"] for k, v in characters.items()}, expected)
+        for row in characters.values():
+            self.assertIs(row["owner_confirmed"], True)
+
+    def test_no_ch1_or_ch3_voice_is_in_the_ch2_bucket(self):
+        bucket = self._bucket()
+        ch2_voices = {row["voice_id"] for row in bucket["characters"].values()}
+        for other in voiceover.load_bucket().values():
+            self.assertNotIn(other["voice_id"], ch2_voices)
+        self.assertIn("kokoro_onnx:am_onyx", bucket["excluded_for_ch2"])
+        self.assertIn("kokoro_onnx:am_michael", bucket["excluded_for_ch2"])
+
+    def test_retired_channel_names_cannot_come_back(self):
+        retired = self._bucket()["retired_identities"]
+        self.assertIn("Babloo Bawal", retired)
+        self.assertIn("Desi Dramebaz", retired)

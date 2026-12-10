@@ -88,7 +88,14 @@ CHANNELS = {
             and "__pycache__" not in str(p)
         ]) > 0,
         "render": lambda: _count("channel1-dark-v3/**/*.mp4") > 0,
-        "qc_receipts": lambda: (_run("ch1_control_gate.py", timeout=180).get("overall") == "READY"),
+        # ch1_control_gate never emits "READY": a real, verified owner-control
+        # proof reports READ_ONLY_VERIFIED (with readonly_control_ready true),
+        # and BLOCKED/ATTENTION when something is missing. Comparing against a
+        # value the gate cannot produce made this cell permanently false, so a
+        # verified channel scored as unverified.
+        "qc_receipts": lambda: (
+            _run("ch1_control_gate.py", timeout=180).get("readonly_control_ready") is True
+        ),
         "publish": lambda: False,
         "measured_audience": lambda: False,
     },

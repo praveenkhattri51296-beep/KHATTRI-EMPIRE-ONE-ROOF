@@ -267,10 +267,21 @@ class MaterializePrerequisiteTests(unittest.TestCase):
             # with prerequisites present it verifies; the state name must never
             # be the secrets-related one
             self.assertNotIn(out["state"], ("SECRETS_NOT_SET", "SECRETS_INVALID"))
+            # Never delete a real owner file to clean up after a test. On a live
+            # checkout those two paths hold the owner's verified receipt and pin;
+            # removing them silently drops a verified channel back to ATTENTION,
+            # which is exactly what happened before this guard existed.
             for path in (ROOT / "state" / "ch1-owner-control-receipt.json",
                          ROOT / "state" / "ch1-independent-channel-pin.json"):
                 if path.exists():
-                    path.unlink()
+                    try:
+                        written_by_this_test = path.read_bytes() in (
+                            json.dumps(self._receipt()).encode(), json.dumps(self._pin()).encode(),
+                        )
+                    except OSError:
+                        written_by_this_test = False
+                    if written_by_this_test:
+                        path.unlink()
         else:
             raise unittest.SkipTest("prerequisite already absent; covered by the skip case")
 

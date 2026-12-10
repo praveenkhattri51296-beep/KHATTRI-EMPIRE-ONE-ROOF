@@ -166,6 +166,59 @@ def _upload_bytes(session_url: str, video_path: Path) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+# ---------------------------------------------------------------------------
+# Upload-time refusal (asked at the last possible moment).
+#
+# The grade gate above scores a render during production. Nothing re-asks the
+# question at the moment of upload, so a file that never went through the gate
+# -- a stub, a single-photo slideshow, a hand-copied file -- could still be
+# sent to YouTube. This is the same measurement, asked once more at the last
+# possible moment, and it needs no credentials to answer.
+# ---------------------------------------------------------------------------
+
+SLIDESHOW_MIN_MOTION = 0.75
+SLIDESHOW_MIN_SCENE_DIVERSITY = 1.2
+SLIDESHOW_MIN_CONTRAST = 10.0
+
+
+def upload_refusal_reason(video_path: Path | None) -> str | None:
+    """Return a human reason to refuse uploading this file, or None if it passes.
+
+    Fail-closed: a file that cannot be measured is refused, never assumed good.
+    """
+    if video_path is None or not Path(video_path).is_file():
+        return "video file is missing, so nothing can be measured"
+    if Path(video_path).stat().st_size < 1024:
+        return "video file is a placeholder (under 1 KB), not a render"
+
+    try:
+        from scripts import ch2_render_technical_qc as media_qc
+    except Exception:  # pragma: no cover - import shape guard
+        return "media QC is unavailable, so quality cannot be proven"
+
+    try:
+        report = media_qc.evaluate_channel_media_qc(
+            Path(video_path), orientation="landscape",
+            min_duration_sec=20.0, max_duration_sec=1800.0,
+        )
+    except Exception as exc:  # pragma: no cover - defensive
+        return f"media QC could not run ({type(exc).__name__})"
+
+    if report.get("ok"):
+        return None
+    motion = report.get("motion_and_depth") or {}
+    failures = list(report.get("failures") or [])
+
+    # Name the defect in the owner's terms, not in QC jargon.
+    if float(motion.get("interframe_motion_variance") or 0.0) < SLIDESHOW_MIN_MOTION:
+        return ("this render is a still slideshow: nothing moves between frames "
+                f"(motion {motion.get('interframe_motion_variance')})")
+    if float(motion.get("scene_diversity_variance") or 0.0) < SLIDESHOW_MIN_SCENE_DIVERSITY:
+        return ("every scene looks the same: no visual change across the video "
+                f"(scene diversity {motion.get('scene_diversity_variance')})")
+    return "media QC refused this render: " + "; ".join(str(f) for f in failures)
+
+
 def publish(video_path: Path, *, title: str, description: str, tags: list[str],
             privacy_status: str = "private") -> dict:
     if not video_path.is_file():
@@ -176,6 +229,54 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
         raise PublishRefused("description too long")
     if privacy_status not in ("private", "unlisted", "public"):
         raise PublishRefused("invalid privacy_status")
+
+    # LAST moment before anything leaves this machine: refuse a render that is a
+    # still slideshow, a placeholder, or simply unmeasurable. The grade gate runs
+    # at produce time, but a file can still arrive here by other routes, and
+    # once a bad video is on the channel it cannot be un-seen. This check proves
+    # itself with no credentials and no network.
+    refusal = upload_refusal_reason(video_path)
+    if refusal:
+        raise PublishRefused(f"refusing to upload a low-quality render: {refusal}")
+
+    # CH1 keeps its own voice bucket: the owner picked exactly three narrator
+    # variations (A, B, C). A render made with any other voice is not a CH1
+    # video, and the owner has already called such uploads unwatchable. The
+    # sidecar records which voice actually narrated this file.
+    try:
+        from scripts import ch1_voiceover as _bucket
+    except Exception:  # pragma: no cover - import shape guard
+        _bucket = None
+    if _bucket is not None:
+        narrated_with = ""
+        narrated_text = ""
+        for candidate in (video_path.with_suffix(".draft.json"), video_path.with_suffix(".json")):
+            try:
+                sidecar = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(sidecar, dict):
+                narrated_with = str(sidecar.get("voice_id") or sidecar.get("actual_voice_id") or "")
+                if sidecar.get("narration_text") or sidecar.get("narration"):
+                    narrated_text = str(sidecar.get("narration_text") or sidecar.get("narration"))
+                if narrated_with:
+                    break
+        if not _bucket.is_bucket_voice(narrated_with):
+            raise PublishRefused(
+                "refusing to upload: this render's voice "
+                f"{narrated_with or '(unrecorded)'} is not one of the owner's three "
+                "CH1 takes (A, B, C)"
+            )
+        # The owner's other hard rule: never publish the same video twice. A
+        # re-render of the same words is the same video to an audience, so it is
+        # refused here by narration identity, not by file hash.
+        earlier = _bucket.already_published(narrated_text) or _bucket.already_published_phrase(narrated_text)
+        if earlier is not None:
+            raise PublishRefused(
+                "refusing to upload: this narration was already published "
+                f"(video {earlier.get('video_id') or 'unknown'}, "
+                f"{earlier.get('published_at_utc') or 'time unrecorded'}); write a new one"
+            )
 
     gate_report, gate_failures = ch1_control_gate.evaluate()
     if gate_failures or not gate_report.get("readonly_control_ready"):
@@ -212,6 +313,10 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
         )
 
     approval_gate.mark_consumed(video_sha256)
+    # Remember what the audience has now seen, so the next cycle cannot repeat it.
+    if narrated_text:
+        _bucket.record_published(narrated_text, video_id=str(result.get("id") or ""),
+                                 title=title)
     return {"ok": True, "video_id": result.get("id"), "video_sha256": video_sha256, "privacy_status": privacy_status}
 
 

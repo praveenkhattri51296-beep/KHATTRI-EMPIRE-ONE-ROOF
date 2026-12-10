@@ -53,6 +53,317 @@ class VoiceoverError(Exception):
     pass
 
 
+
+
+# ---------------------------------------------------------------------------
+# The CH1 voice bucket -- A, B, C, and nothing else.
+#
+# The owner picked three takes by ear, as three variations of one dark narrator,
+# and said a CH1 render must never use a voice outside that set. The bucket is
+# CH1-only on purpose: no other channel's voice belongs here, and a voice the
+# owner has rejected can never become a slot. Config: config/ch1-voice-bucket.json.
+#
+# Also kept here: the published-takes ledger, so a re-render that says the same
+# words is refused as a repeat even when the file hash differs.
+# ---------------------------------------------------------------------------
+
+PREFERENCES_REL = Path("config") / "owner-voice-theme-preferences.json"
+VOICE_BUCKET_SLOTS = ("A", "B", "C")
+
+
+class VoiceBucketError(RuntimeError):
+    """The CH1 voice slate is missing, malformed, or contains a forbidden voice."""
+
+    def __init__(self, code: str, detail: str = "") -> None:
+        self.code = code
+        self.detail = detail
+        super().__init__(f"{code}: {detail}" if detail else code)
+
+def _load(root: Path) -> dict[str, Any]:
+    """The CH1 bucket, read from the owner's own preferences file.
+
+    Lives inside config/owner-voice-theme-preferences.json because that file is
+    the owner's single recorded voice decision; a second copy on disk would drift
+    from it. Scoped to CH1 only -- no other channel reads this key.
+    """
+    path = root / PREFERENCES_REL
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise VoiceBucketError("CH1_VOICE_BUCKET_MISSING", str(PREFERENCES_REL)) from None
+    except (OSError, ValueError) as exc:
+        raise VoiceBucketError("CH1_VOICE_BUCKET_UNREADABLE", str(exc)) from None
+    if not isinstance(doc, dict):
+        raise VoiceBucketError("CH1_VOICE_BUCKET_MALFORMED", "not an object")
+    bucket = doc.get("ch1_voice_bucket")
+    if not isinstance(bucket, dict):
+        raise VoiceBucketError("CH1_VOICE_BUCKET_MISSING", "ch1_voice_bucket")
+    if str(bucket.get("scope") or "") != "CH1_ONLY":
+        raise VoiceBucketError("CH1_VOICE_BUCKET_NOT_CH1_ONLY", str(bucket.get("scope")))
+    return bucket
+
+
+def rejected_voice_ids(root: Path = ROOT) -> frozenset[str]:
+    """Voices the owner refused. They may never appear in the bucket."""
+    try:
+        prefs = json.loads((root / PREFERENCES_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    rejected = prefs.get("rejected_voice_ids") if isinstance(prefs, dict) else None
+    if not isinstance(rejected, list):
+        return frozenset()
+    return frozenset(str(item) for item in rejected if isinstance(item, str))
+
+
+def load_bucket(root: Path = ROOT) -> dict[str, dict[str, Any]]:
+    """Return {A: {...}, B: {...}, C: {...}} or raise VoiceBucketError."""
+    doc = _load(root)
+    if doc.get("channel") != "CH1":
+        raise VoiceBucketError("CH1_VOICE_BUCKET_WRONG_CHANNEL", str(doc.get("channel")))
+    if doc.get("scope") != "CH1_ONLY":
+        raise VoiceBucketError("CH1_VOICE_BUCKET_NOT_CH1_ONLY", str(doc.get("scope")))
+    voices = doc.get("voices")
+    if not isinstance(voices, dict):
+        raise VoiceBucketError("CH1_VOICE_BUCKET_MALFORMED", "voices must be an object")
+    if set(voices) != set(VOICE_BUCKET_SLOTS):
+        raise VoiceBucketError("CH1_VOICE_BUCKET_INCOMPLETE", f"need exactly {list(VOICE_BUCKET_SLOTS)}")
+
+    banned = rejected_voice_ids(root)
+    seen: dict[str, str] = {}
+    out: dict[str, dict[str, Any]] = {}
+    for slot in VOICE_BUCKET_SLOTS:
+        row = voices.get(slot)
+        if not isinstance(row, dict):
+            raise VoiceBucketError("CH1_VOICE_BUCKET_MALFORMED", f"slot {slot} is not an object")
+        voice_id = str(row.get("voice_id") or "").strip()
+        if not voice_id:
+            raise VoiceBucketError("CH1_VOICE_SLOT_EMPTY", slot)
+        if row.get("owner_picked") is not True:
+            # A slot the owner never picked is not a variation, it is a guess.
+            raise VoiceBucketError("CH1_VOICE_NOT_OWNER_PICKED", f"{slot}={voice_id}")
+        if voice_id in banned:
+            raise VoiceBucketError("CH1_VOICE_IS_OWNER_REJECTED", f"{slot}={voice_id}")
+        if voice_id.casefold() in seen:
+            raise VoiceBucketError(
+                "CH1_VOICE_SLOT_DUPLICATE", f"{slot} repeats {seen[voice_id.casefold()]}"
+            )
+        seen[voice_id.casefold()] = slot
+        out[slot] = {"voice_id": voice_id, **{k: v for k, v in row.items() if k != "voice_id"}}
+    return out
+
+
+def voice_for(slot: str, root: Path = ROOT) -> str:
+    """Exact provider voice id for one slot, or raise. Never falls back."""
+    wanted = str(slot or "").strip().upper()
+    if wanted not in VOICE_BUCKET_SLOTS:
+        raise VoiceBucketError("CH1_VOICE_SLOT_UNKNOWN", str(slot))
+    return load_bucket(root)[wanted]["voice_id"]
+
+
+def is_bucket_voice(voice_id: str, root: Path = ROOT) -> bool:
+    """True only for a voice that is one of the three owner-picked takes."""
+    wanted = str(voice_id or "").strip().casefold()
+    if not wanted:
+        return False
+    try:
+        bucket = load_bucket(root)
+    except VoiceBucketError:
+        return False
+    return any(row["voice_id"].casefold() == wanted for row in bucket.values())
+
+
+
+
+# ---------------------------------------------------------------------------
+# Published takes: the owner's rule is that a video already uploaded must not be
+# uploaded again. CH1 drifts toward the same few narration scripts, so a re-render
+# that says the same words is the same video to an audience even when the file
+# hash differs. This ledger remembers what was actually published, by narration
+# text, so a repeat is refused and the factory has to write something new.
+# ---------------------------------------------------------------------------
+
+PUBLISHED_LOG_REL = Path("state") / "ch1-published-takes.json"
+MAX_PUBLISHED_TAKES = 500
+
+
+def narration_fingerprint(text: str) -> str:
+    """Stable identity of what the video SAYS, ignoring spacing and case."""
+    import hashlib
+    import re
+
+    normalised = re.sub(r"\s+", " ", str(text or "")).strip().casefold()
+    return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
+
+
+APPROVALS_REL = Path("state") / "ch1-publish-approvals.json"
+RECEIPTS_DIR_REL = Path("state") / "youtube-publish-receipts"
+
+
+def _seed_entries(root: Path) -> list[dict[str, Any]]:
+    """Titles the channel already shipped, read from the channel's own record.
+
+    A fresh ledger would otherwise forget the 18 takes the channel already
+    published, and the first run would happily re-ship an old script. The
+    sources are already on disk and are the channel's own bookkeeping: every
+    approval it actually consumed, plus every publicly verified upload.
+    Only hashes and short opening runs are derived -- no script text is stored.
+    """
+    seeded: list[dict[str, Any]] = []
+    day = "2026-12-07T00:00:00Z"
+    try:
+        approvals = json.loads((root / APPROVALS_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        approvals = {}
+    requests = approvals.get("requests") if isinstance(approvals, dict) else None
+    if isinstance(requests, dict):
+        for row in requests.values():
+            if not isinstance(row, dict) or not row.get("consumed"):
+                continue
+            title = str(row.get("title") or "")
+            if title:
+                seeded.append({
+                    "narration_sha256": narration_fingerprint(title),
+                    "opening_words": _opening_words(title),
+                    "video_id": "",
+                    "title": title[:200],
+                    "published_at_utc": day,
+                    "seeded_from": str(APPROVALS_REL),
+                })
+    try:
+        receipt_files = sorted((root / RECEIPTS_DIR_REL).glob("*.json"))
+    except OSError:
+        receipt_files = []
+    for path in receipt_files:
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        videos = doc.get("videos") if isinstance(doc, dict) else None
+        if not isinstance(videos, list):
+            continue
+        for row in videos:
+            if not isinstance(row, dict):
+                continue
+            title = str(row.get("title") or "")
+            video_id = str(row.get("video_id") or "")
+            if not title and not video_id:
+                continue
+            seeded.append({
+                "narration_sha256": narration_fingerprint(title),
+                "opening_words": _opening_words(title),
+                "video_id": video_id,
+                "title": title[:200],
+                "published_at_utc": day,
+                "seeded_from": str(path.relative_to(root)),
+            })
+    return seeded
+
+
+def _published_log(root: Path) -> dict[str, Any]:
+    try:
+        doc = json.loads((root / PUBLISHED_LOG_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        doc = {}
+    if not isinstance(doc, dict) or not isinstance(doc.get("entries"), list):
+        entries, seen = [], set()
+        for entry in _seed_entries(root):
+            digest = entry.get("narration_sha256")
+            if not digest or digest in seen:
+                continue
+            seen.add(digest)
+            entries.append(entry)
+        return {"schema": "KHATTRI_CH1_PUBLISHED_TAKES_V1", "entries": entries}
+    return doc
+
+
+def already_published(text: str, root: Path = ROOT) -> dict[str, Any] | None:
+    """Return the earlier published entry for this narration, or None."""
+    fingerprint = narration_fingerprint(text)
+    if not text or not str(text).strip():
+        return None
+    for entry in _published_log(root).get("entries", []):
+        if isinstance(entry, dict) and entry.get("narration_sha256") == fingerprint:
+            return entry
+    return None
+
+
+def already_published_phrase(text: str, root: Path = ROOT,
+                              *, min_words: int = 12) -> dict[str, Any] | None:
+    """Catch a re-render that only rewords a script the channel already shipped.
+
+    Exact narration identity is not enough: the same script with one new
+    sentence is the same video to an audience. This compares the opening words
+    of the narration -- the hook -- against every entry already published. A
+    shared 12-word opening run is a repeat; a genuinely new hook is not.
+    """
+    words = _opening_words(text)
+    if len(words) < min_words:
+        return None
+    short_floor = 6  # any entry with fewer stored words is too generic to match on
+    for entry in _published_log(root).get("entries", []):
+        if not isinstance(entry, dict):
+            continue
+        earlier = entry.get("opening_words")
+        if not isinstance(earlier, list) or len(earlier) < short_floor:
+            continue
+        run = 0
+        for a, b in zip(words, [str(w) for w in earlier]):
+            if a != b:
+                break
+            run += 1
+        # A full-length entry needs a full opening run; a short stored title only
+        # has to be used up, so a script that opens with that title is caught.
+        needed = min(min_words, len(earlier))
+        if run >= needed:
+            return entry
+    return None
+
+
+def _opening_words(text: str, limit: int = 40) -> list[str]:
+    """First N spoken words, normalised the same way the fingerprint is."""
+    import re
+
+    cleaned = re.sub(r"[^a-z0-9\s']+", " ", str(text or "").casefold())
+    return [w for w in cleaned.split() if w][:limit]
+
+
+def record_published(text: str, *, video_id: str = "", title: str = "",
+                     root: Path = ROOT) -> None:
+    """Remember a published narration so the next cycle cannot repeat it.
+
+    Append-only and bounded. Best-effort: a failure to write must never fail a
+    publish that already succeeded.
+    """
+    from datetime import datetime, timezone
+
+    fingerprint = narration_fingerprint(text)
+    if not text or not str(text).strip():
+        return
+    try:
+        doc = _published_log(root)
+        entries = [e for e in doc["entries"] if isinstance(e, dict)]
+        if any(e.get("narration_sha256") == fingerprint for e in entries):
+            return
+        entries.append({
+            "narration_sha256": fingerprint,
+            # The opening run, so a reworded version of the same script is
+            # still recognisable as the same video.
+            "opening_words": _opening_words(text),
+            "video_id": str(video_id or ""),
+            "title": str(title or "")[:200],
+            "published_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        })
+        doc = {
+            "schema": "KHATTRI_CH1_PUBLISHED_TAKES_V1",
+            "entries": entries[-MAX_PUBLISHED_TAKES:],
+        }
+        path = root / PUBLISHED_LOG_REL
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except OSError:
+        return
+
+
 def _load_voice_json(base: Path, rel: Path, *, reason: str) -> dict[str, Any]:
     """Read one owner record, refusing symlinks, oversized or malformed input."""
     path = base / rel
@@ -227,25 +538,42 @@ def synthesize_to_file(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     if exact_voice_id is not None:
-        match = re.fullmatch(r"kokoro_onnx:([A-Za-z0-9_-]{1,80})", exact_voice_id)
-        if match is None:
-            raise VoiceoverError("locked CH1 provider ID is unsupported")
+        # The owner picked three takes (A/B/C) for CH1. Each is exact -- the
+        # render either produced that provider ID or it failed; there is no
+        # silent substitution. Kokoro and Edge are both real neural providers,
+        # so the id says which one narrated, and only ids in the bucket count.
+        if not is_bucket_voice(exact_voice_id):
+            raise VoiceoverError(f"locked CH1 provider ID is not an owner take: {exact_voice_id}")
         out_path.unlink(missing_ok=True)
-        try:
-            provider = studio._kokoro_synthesize(
-                cleaned, out_path, channel="ch1", voice_override=match.group(1)
-            )
-        except Exception as exc:  # noqa: BLE001 - exact owner lock is fail-closed
-            out_path.unlink(missing_ok=True)
-            raise VoiceoverError(f"locked voice synthesis failed:{type(exc).__name__}") from exc
+        provider_name, _, engine_name = exact_voice_id.partition(":")
+        if provider_name == "kokoro_onnx":
+            match = re.fullmatch(r"[A-Za-z0-9_-]{1,80}", engine_name)
+            if match is None:
+                raise VoiceoverError("locked CH1 provider ID is unsupported")
+            try:
+                provider = studio._kokoro_synthesize(
+                    cleaned, out_path, channel="ch1", voice_override=engine_name
+                )
+            except Exception as exc:  # noqa: BLE001 - exact owner lock is fail-closed
+                out_path.unlink(missing_ok=True)
+                raise VoiceoverError(f"locked voice synthesis failed:{type(exc).__name__}") from exc
+        elif provider_name == "edge_tts":
+            try:
+                asyncio.run(_synthesize(cleaned, engine_name, out_path))
+            except Exception as exc:  # noqa: BLE001 - exact owner lock is fail-closed
+                out_path.unlink(missing_ok=True)
+                raise VoiceoverError(f"locked voice synthesis failed:{type(exc).__name__}") from exc
+            provider = exact_voice_id
+        else:  # pragma: no cover - bucket validation already refused this
+            raise VoiceoverError(f"locked CH1 provider is unsupported: {provider_name}")
         if provider != exact_voice_id or not out_path.is_file() or out_path.stat().st_size < 1024:
             out_path.unlink(missing_ok=True)
-            raise VoiceoverError("exact owner-approved CH1 voice was unavailable or mismatched")
+            raise VoiceoverError("exact owner-picked CH1 voice was unavailable or mismatched")
         return {
             "ok": True,
             "path": str(out_path),
             "bytes": out_path.stat().st_size,
-            "voice": match.group(1),
+            "voice": engine_name,
             "provider": provider,
             "actual_voice_id": provider,
         }

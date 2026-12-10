@@ -365,6 +365,39 @@ class ScopedMetadataTests(unittest.TestCase):
             for forbidden in ('patch', 'blob', 'commitmessage', 'text'):
                 self.assertNotIn(forbidden, lowered)
 
+    def test_a_phone_posted_crlf_authorization_is_accepted(self):
+        """GitHub's mobile editor always writes CR LF for a comment line break.
+
+        An owner typing the authorization on a phone therefore produces
+        ``MARKER CR LF {json}``. That has to authorize, or the gate is
+        unusable on the only device the owner has.
+        """
+        identity = self.standard
+        body = scoped.MARKER + '\r\n' + json.dumps(
+            scoped.expected_document(identity), sort_keys=True)
+        page = comments_page(identity, [{
+            'databaseId': 501, 'author': {'login': scoped.OWNER}, 'body': body,
+        }])
+        marked = scoped.collect_comments(identity, 'fixture', lambda *_a: copy.deepcopy(page))
+        self.assertEqual(len(marked), 1)
+
+    def test_the_line_ending_is_the_only_thing_forgiven(self):
+        """A second terminator, or CR LF inside the payload, still fails closed."""
+        identity = self.standard
+        document = json.dumps(scoped.expected_document(identity), sort_keys=True)
+        for body in (
+            scoped.MARKER + '\r\n\r\n' + document,
+            scoped.MARKER + '\n\n' + document,
+            scoped.MARKER + '\r\n' + document.replace('{', '{\r\n', 1),
+            scoped.MARKER + ' \r\n' + document,
+            scoped.MARKER + '\r' + document,
+        ):
+            page = comments_page(identity, [{
+                'databaseId': 502, 'author': {'login': scoped.OWNER}, 'body': body,
+            }])
+            with self.subTest(body=body[:40]), self.assertRaises(scoped.ScopeError):
+                scoped.collect_comments(identity, 'fixture', lambda *_a: copy.deepcopy(page))
+
     def test_owner_comment_must_be_unique_exact_and_unambiguous_across_pages(self):
         identity = self.standard
         base_page = comments_page(identity, [owner_comment(identity)])
@@ -728,10 +761,57 @@ class ScopedMetadataTests(unittest.TestCase):
             '.gitignore',
             'tests/test_ch3_live_feed_and_publish.py',
         })
+        # PR #505 re-pin: the exact files this bootstrap edits, so the pin cannot
+        # drift into "whatever the branch happens to touch".
+        expected_changes |= {
+            '.github/workflows/ch1-daily-produce.yml',
+            '.github/workflows/control-plane.yml',
+            'channel-kits/ch2/kit.json',
+            'config/operator-command-contract.json',
+            'config/owner-voice-theme-preferences.json',
+            'config/ultimate-master-workboard.json',
+            'dashboard/ultimate-workboard.html',
+            'docs/FREE-TOOL-CHAINS.md',
+            'docs/scoped-pr-validation.md',
+            'kit-source-v11.23/app/config/operator-command-contract.json',
+            'kit-source-v11.23/app/config/ultimate-master-workboard.json',
+            'scripts/ch1_daily_autopilot.py',
+            'scripts/ch1_script_writer.py',
+            'scripts/ch1_voiceover.py',
+            'scripts/ch1_youtube_publish.py',
+            'scripts/ch3_asset_render_engine.py',
+            'scripts/empire_studio_assets.py',
+            'scripts/overall_empire_score.py',
+            'scripts/owner_voice_theme_heal.py',
+            'scripts/scoped_pr_validation.py',
+            'tests/test_ch1_daily_autopilot.py',
+            'tests/test_ch1_owner_receipt_gate.py',
+            'tests/test_ch1_script_writer.py',
+            'tests/test_ch1_voiceover.py',
+            'tests/test_ch1_youtube_publish.py',
+            'tests/test_ch3_asset_render_engine.py',
+            'tests/test_cross_channel_quality_and_dedup.py',
+            'tests/test_kit_v1123_loop.py',
+            'tests/test_overall_empire_score.py',
+            'tests/test_scoped_pr_validation.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
-        f_ok = {None: files_page(self.identity, [
-            {'path': path, 'changeType': 'MODIFIED'} for path in sorted(expected_changes)
-        ])}
+        # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
+        # be served in pages here too; a single oversized page is itself refused.
+        ordered = sorted(expected_changes)
+        f_ok = {}
+        cursor = None
+        for start in range(0, len(ordered), scoped.PAGE_SIZE):
+            chunk = ordered[start:start + scoped.PAGE_SIZE]
+            following = start + scoped.PAGE_SIZE
+            next_cursor = f'page{start}' if following < len(ordered) else None
+            f_ok[cursor] = files_page(
+                self.identity,
+                [{'path': path, 'changeType': 'MODIFIED'} for path in chunk],
+                total=len(ordered), has_next=next_cursor is not None,
+                end_cursor=next_cursor,
+            )
+            cursor = next_cursor
         c_ok = {None: comments_page(self.identity, [owner_comment(self.identity)])}
         h_ok = {None: history_page(self.identity, [self.identity.head, self.identity.base])}
         router = make_router(self.identity, f_ok, c_ok, h_ok, self.head_tree, self.running_tree, self.base_tree)

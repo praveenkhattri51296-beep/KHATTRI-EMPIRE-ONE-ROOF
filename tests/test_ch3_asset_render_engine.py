@@ -245,3 +245,41 @@ class TestCLI:
         assert captured["draft_path"] == ROOT / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json"
         out = json.loads(capsys.readouterr().out)
         assert out["ok"] is True
+
+
+class TestNoSlideshowWhenStudioMissing:
+    """The owner's verdict on rendered CH3 clips was "ghatiya".
+
+    Root cause: when empire_studio_assets could not be imported the shot sat
+    perfectly still for its whole window, so every frame was byte-identical and
+    the result read as a still image with a voiceover. Motion must not depend on
+    an optional import succeeding.
+    """
+
+    def test_fallback_ken_burns_moves_the_frame(self):
+        from PIL import Image
+
+        img = Image.new("RGB", (1080, 1920), (10, 10, 12))
+        px = img.load()
+        for y in range(0, 1920, 80):
+            for x in range(0, 1080, 80):
+                for dy in range(80):
+                    for dx in range(80):
+                        if x + dx < 1080 and y + dy < 1920:
+                            px[x + dx, y + dy] = ((x * 7) % 255, (y * 5) % 255, ((x + y) * 3) % 255)
+        first = engine._ch3_fallback_ken_burns(
+            img, width=540, height=960, progress=0.0, shot_index=0)
+        later = engine._ch3_fallback_ken_burns(
+            img, width=540, height=960, progress=0.6, shot_index=0)
+        assert first.tobytes() != later.tobytes()
+
+    def test_fallback_matches_studio_motion_direction(self):
+        """Same easing/zoom formula as the studio frame, so the two paths agree."""
+        from PIL import Image
+
+        img = Image.new("RGB", (1080, 1920), (30, 30, 30))
+        a = engine._ch3_fallback_ken_burns(
+            img, width=360, height=640, progress=0.0, shot_index=1)
+        b = engine._ch3_fallback_ken_burns(
+            img, width=360, height=640, progress=1.0, shot_index=1)
+        assert a.size == b.size == (360, 640)

@@ -5101,9 +5101,12 @@ class TradingDeskNamingTests(unittest.TestCase):
     So: assert the two are identical, and that neither invents a third wording.
     """
 
+    # The owner's correction: this work is AGENTS, not a bot. The old wording is
+    # kept only so an un-updated mirror is reported rather than silently passed.
+    PREFERRED_NAME = "🚫 DO NOT TOUCH — MONEY TRADING AGENTS"
     ALLOWED_NAMES = frozenset({
         "🚫 DO NOT TOUCH — MONEY TRADING BOT",
-        "🚫 DO NOT TOUCH — MONEY TRADING AGENTS",
+        PREFERRED_NAME,
     })
 
     def test_both_contracts_carry_the_same_folder_name(self):

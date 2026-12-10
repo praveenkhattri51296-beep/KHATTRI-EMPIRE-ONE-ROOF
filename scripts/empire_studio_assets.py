@@ -35,8 +35,39 @@ KOKORO_RELEASE_BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/down
 KOKORO_MODEL_NAME = "kokoro-v1.0.int8.onnx"
 KOKORO_VOICES_NAME = "voices-v1.0.bin"
 
+# CH1's owner-selected voice variation, transcribed verbatim from the owner's
+# own lock record `CH1-VOICE-A-LOCK.json` (Dropbox
+# /TRILL-IMMORTAL-ECOSYSTEM-BRAIN/04-channel-firewalls/CH1-unfortunatelyhuman/01-YouTube/,
+# sha256 0751f501...17c9, drive_id 1_8iBI0JbKrTIf4Xjiz9CkRW9OpuWN7SD).
+#
+# The owner approved ONE variation by ear: speed 0.9, pitch_ratio 0.98, a 0.26 s
+# inter-sentence gap, the per-sentence pitch shift
+# "asetrate=23520,aresample=24000,atempo=1.020408163" and the mastering chain
+# "highpass 45 Hz; 100 Hz EQ +2.8 dB; compressor 3:1; -14 LUFS, TP -2 dB;
+# 44100 Hz stereo". Before this, the code ran a DIFFERENT variation (speed 0.96,
+# no pitch shift, 0.18 s gap, 75 Hz highpass with a 3.2 kHz presence boost), so
+# every CH1 render was a voice the owner never picked. Re-rendering changes the
+# audio, which changes the video sha256, so this also stops a previously shipped
+# take from being re-sent as if it were new.
+CH1_LOCKED_VOICE_RECIPE: dict[str, Any] = {
+    "voice": "am_onyx",
+    "speed": 0.9,
+    "lang": "en-us",
+    "pitch_ratio": 0.98,
+    "inter_sentence_gap_seconds": 0.26,
+    # Applied per sentence, before the sentences are concatenated.
+    "pitch_processing": "asetrate=23520,aresample=24000,atempo=1.020408163",
+    # Applied once to the assembled narration.
+    "mastering": "highpass=f=45,equalizer=f=100:width_type=q:width=1.0:g=2.8,"
+                 "acompressor=threshold=-20dB:ratio=3:attack=10:release=110:makeup=2dB",
+    "loudness_target_lufs": -14,
+    "true_peak_db": -2.0,
+    "sample_rate": 44100,
+    "channels": 2,
+}
+
 CHANNEL_KOKORO_PROFILES: dict[str, dict[str, Any]] = {
-    "ch1": {"voice": "am_onyx", "speed": 0.96, "lang": "en-us"},
+    "ch1": dict(CH1_LOCKED_VOICE_RECIPE),
     "ch3": {"voice": "am_michael", "speed": 1.04, "lang": "en-us"},
     "instagram": {"voice": "af_heart", "speed": 1.07, "lang": "en-us"},
     "facebook": {"voice": "af_bella", "speed": 1.04, "lang": "en-us"},
@@ -200,11 +231,29 @@ def _get_kokoro_engine():
     return _KOKORO_INSTANCE
 
 
-def _master_voice_file(raw_audio: Path, out_path: Path, ffmpeg: str) -> None:
-    """Apply clean broadcast voice mastering (de-rumble, presence, gentle comp) -> 48kHz stereo."""
+def _master_voice_file(
+    raw_audio: Path,
+    out_path: Path,
+    ffmpeg: str,
+    *,
+    profile: dict[str, Any] | None = None,
+) -> None:
+    """Master the raw narration to broadcast level.
+
+    A channel profile may pin the exact owner-approved chain ("mastering") and
+    output format ("sample_rate", "channels"). When it does, that chain is used
+    verbatim; otherwise the generic clean-broadcast chain applies. CH1's pin
+    exists because the owner approved one specific variation by ear.
+    """
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    af = "highpass=f=75,equalizer=f=3200:width_type=q:width=1.2:g=2.5,acompressor=threshold=-20dB:ratio=2.8:attack=10:release=110:makeup=2dB"
-    cmd = [ffmpeg, "-y", "-i", str(raw_audio), "-af", af, "-ar", "48000", "-ac", "2"]
+    prof = profile or {}
+    af = prof.get("mastering") or (
+        "highpass=f=75,equalizer=f=3200:width_type=q:width=1.2:g=2.5,"
+        "acompressor=threshold=-20dB:ratio=2.8:attack=10:release=110:makeup=2dB"
+    )
+    sample_rate = int(prof.get("sample_rate") or 48000)
+    channels = int(prof.get("channels") or 2)
+    cmd = [ffmpeg, "-y", "-i", str(raw_audio), "-af", af, "-ar", str(sample_rate), "-ac", str(channels)]
     if out_path.suffix.lower() == ".mp3":
         cmd += ["-c:a", "libmp3lame", "-b:a", "192k"]
     else:
@@ -224,6 +273,11 @@ def _kokoro_synthesize(text: str, out_path: Path, *, channel: str, voice_overrid
     voice = voice_override or prof["voice"]
     speed = float(prof.get("speed", 1.0))
     lang = str(prof.get("lang", "en-us"))
+    # A channel may pin the owner-chosen pitch shift and sentence gap exactly.
+    # When it does, use them instead of the generic defaults, so a render really
+    # is the variation the owner approved by ear.
+    pitch_processing = prof.get("pitch_processing")
+    gap_seconds = float(prof.get("inter_sentence_gap_seconds", 0.18))
 
     # Split long scripts by sentence so Kokoro keeps crisp prosody and memory bounded
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]
@@ -234,7 +288,7 @@ def _kokoro_synthesize(text: str, out_path: Path, *, channel: str, voice_overrid
 
     pcm_chunks: list[Any] = []
     sr_out = 24000
-    pause_samples = int(0.18 * sr_out)
+    pause_samples = int(gap_seconds * sr_out)
     silence = np.zeros(pause_samples, dtype=np.float32)
     for idx, sent in enumerate(sentences):
         samples, sr = kokoro.create(sent, voice=voice, speed=speed, lang=lang)
@@ -256,7 +310,15 @@ def _kokoro_synthesize(text: str, out_path: Path, *, channel: str, voice_overrid
             wf.setsampwidth(2)
             wf.setframerate(sr_out)
             wf.writeframes(pcm16.tobytes())
-        _master_voice_file(raw_wav, out_path, ff)
+        if pitch_processing:
+            shifted = Path(tmp) / "kokoro_pitched.wav"
+            subprocess.run(
+                [ff, "-y", "-i", str(raw_wav), "-af", pitch_processing, str(shifted)],
+                check=True,
+                capture_output=True,
+            )
+            raw_wav = shifted
+        _master_voice_file(raw_wav, out_path, ff, profile=prof)
     if out_path.is_file() and out_path.stat().st_size > 1024:
         return f"kokoro_onnx:{voice}"
     return None

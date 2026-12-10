@@ -230,6 +230,32 @@ backup, live-service or release proof. GitHub's runner, API and owner account
 remain trust dependencies, and this bootstrap still depends on explicit owner
 review before merge.
 
+## Bootstrap #505 — the phone-typed authorization and the control re-pin
+
+PR #505 could never go green, and the reason was not the owner's typing. Two
+separate things were wrong.
+
+First, GitHub's web and mobile editors submit a comment line break as CR LF, so
+every authorization posted from a phone arrived as the marker plus CR LF. The
+verifier required a bare LF and rejected it. That is now a terminator question
+only: one LF or one CR LF is consumed, nothing else is forgiven (see the section
+above).
+
+Second, four files this branch must change were control-pinned, and a normal
+pull request may never touch a control. Two of them were pinned by inheritance:
+`channel-kits/ch2/kit.json` and
+`kit-source-v11.23/app/config/operator-command-contract.json` were read-only
+catalog entries, and `CONTROL_PATHS` inherits the catalog. They are now named
+explicitly in `SCOPED_PATHS` and `BOOTSTRAP_ALLOWED_CHANGES` and removed from the
+catalog, which is the same mechanism PR #473 used for the four files it needed.
+
+The bootstrap identity is re-pinned to this PR, branch
+`arena/3c89366c-youtube-uploader`, exact base
+`bd601f9a3ecd0d6bfa115a95c031f5632c4d2643`, with `BOOTSTRAP_BASE_CONTROL_BLOBS`
+recomputed from that base commit. The bootstrap allowlist gains exactly the files
+this PR changes, so the pin cannot drift into "whatever the branch touches", and
+the catalog stays disjoint from the bootstrap list.
+
 ## Exact owner-account comment
 
 The single machine-readable comment must start with the marker and then a JSON
@@ -243,6 +269,33 @@ must not imply independent review or protected access.
 ```text
 OWNER_SCOPED_PR_VALIDATION_V1
 {"schema":"OWNER_SCOPED_PR_VALIDATION_V1","owner":"praveenkhattri51296-beep","repository":"praveenkhattri51296-beep/youtube-uploader","pull_request":<number>,"branch":"<head-ref>","base_sha":"<base-sha>","head_sha":"<head-sha>","checkout":"shallow-sparse-current-tree","protected_reads_authorized":false,"history_blob_reads_authorized":false,"youtube_publish_authorized":false,"independent_review_claimed":false}
+```
+
+### The marker line may end in LF or CR LF
+
+The marker line's terminator is a line-ending question, not a content question.
+GitHub's web and mobile editors submit a comment line break as CR LF, so an owner
+who types the authorization on a phone produces the marker followed by CR LF even
+when everything is typed correctly. Requiring a bare LF rejected every
+phone-posted authorization -- twice on 2026-12-09 -- with the same generic
+"authorization unavailable" message and no hint about the cause, which looks
+identical to having posted nothing at all.
+
+The verifier therefore consumes exactly one terminator, LF or CR LF. Nothing else
+is forgiven:
+
+- the payload must start with `{` immediately after that terminator, so a second
+  line break, a blank line, or a leading space still fails;
+- a bare CR anywhere inside the payload fails, so an edited document cannot hide
+  behind JSON's tolerance of insignificant whitespace;
+- the JSON is still compared field by field against the expected document, so a
+  changed denial flag, SHA, or branch still fails closed.
+
+Two marked owner comments are still ambiguous and refused. To check what the
+parser actually sees, read the body through the API instead of the rendered view:
+
+```text
+gh api repos/<owner>/<repo>/issues/comments/<id> --jq '.body' | cat -A | head -2
 ```
 
 The pre-checkout verifier is embedded in the workflow, avoiding a source

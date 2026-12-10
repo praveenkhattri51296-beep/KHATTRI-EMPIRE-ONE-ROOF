@@ -351,6 +351,12 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
             )
 
             class _StubVoice:
+                # Bucket lookups stay REAL: the stub only fakes synthesis.
+                load_bucket = staticmethod(ch1_voiceover.load_bucket)
+                voice_for = staticmethod(ch1_voiceover.voice_for)
+                is_bucket_voice = staticmethod(ch1_voiceover.is_bucket_voice)
+                VOICE_BUCKET_SLOTS = ch1_voiceover.VOICE_BUCKET_SLOTS
+
                 def synthesize_to_file(self, text: str, out_path: Path, voice=None, *, exact_voice_id=None):
                     out_path.parent.mkdir(parents=True, exist_ok=True)
                     out_path.write_bytes(b"FAKE-AUDIO")

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -587,6 +588,37 @@ def _ch3_procedural_backdrop(width: int, height: int, shot_index: int, edition_i
     return img.convert("RGB")
 
 
+def _ch3_fallback_ken_burns(img, *, width: int, height: int,
+                            progress: float, shot_index: int):
+    """Eased zoom + pan for when the studio module is unavailable.
+
+    Mirrors render_ken_burns_frame's motion so a fallback render still moves:
+    without this the frame is byte-identical for the whole shot and the render
+    reads as a still image with a voiceover.
+    """
+    from PIL import Image
+
+    t = max(0.0, min(1.0, float(progress)))
+    ease = 0.5 - 0.5 * math.cos(math.pi * t)
+    zoom = (1.02 + 0.11 * ease) if (shot_index % 2 == 0) else (1.13 - 0.11 * ease)
+    iw, ih = img.size
+    crop_w = max(16.0, iw / zoom)
+    crop_h = max(16.0, ih / zoom)
+    max_dx = max(0.0, iw - crop_w)
+    max_dy = max(0.0, ih - crop_h)
+    pan_dir = 1.0 if (shot_index % 3 != 1) else -1.0
+    pan_u = ease if pan_dir > 0 else (1.0 - ease)
+    x0 = max_dx * (0.2 + 0.6 * pan_u)
+    y0 = max_dy * (0.35 + 0.3 * (1.0 - ease))
+    frame = img.transform(
+        (width, height),
+        Image.Transform.EXTENT,
+        data=(x0, y0, x0 + crop_w, y0 + crop_h),
+        resample=Image.Resampling.BILINEAR,
+    )
+    return frame.convert("RGBA")
+
+
 def _ch3_cinema_frame(
     *,
     width: int,
@@ -641,7 +673,14 @@ def _ch3_cinema_frame(
             )
             base_rgba = Image.blend(prev_rgba, base_rgba, max(0.0, min(1.0, blend_alpha)))
     else:
-        base_rgba = base_bg.convert("RGBA")
+        # No studio module: the shot used to sit perfectly still for its whole
+        # window, which is exactly what made rendered CH3 clips look like a
+        # slideshow. Keep the same eased zoom/pan motion inline so a still
+        # frame is never written twice.
+        base_rgba = _ch3_fallback_ken_burns(
+            base_bg, width=width, height=height,
+            progress=shot_progress, shot_index=shot_index,
+        )
 
     draw = ImageDraw.Draw(base_rgba, "RGBA")
     pad_x = max(20, int(width * 0.068))

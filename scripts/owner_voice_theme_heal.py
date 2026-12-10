@@ -205,6 +205,39 @@ def _load_approved_lock(root: Path) -> tuple[dict[str, Any], str, set[str]]:
     return document, digest, rejected
 
 
+def _owner_picked_variations(document: dict[str, Any], channel: str) -> frozenset[str]:
+    """The owner's own bucket for this channel, read from the same record.
+
+    CH1 is the only channel with more than one owner-picked narrator take: A, B
+    and C, recorded in the preferences file itself so it cannot drift. For every
+    other channel this is empty and the single approved ID stays the only answer.
+    """
+    bucket = document.get("ch1_voice_bucket")
+    if channel != "CH1" or not isinstance(bucket, dict):
+        return frozenset()
+    if bucket.get("scope") != "CH1_ONLY" or bucket.get("channel") != "CH1":
+        return frozenset()
+    voices = bucket.get("voices")
+    if not isinstance(voices, dict):
+        return frozenset()
+    rejected = {str(v) for v in (document.get("rejected_voice_ids") or [])}
+    picked: set[str] = set()
+    for row in voices.values():
+        if not isinstance(row, dict) or row.get("owner_picked") is not True:
+            continue
+        voice_id = str(row.get("voice_id") or "").strip()
+        if voice_id and voice_id not in rejected:
+            picked.add(voice_id)
+    return frozenset(picked)
+
+
+def _is_allowed_render_voice(document: dict[str, Any], channel: str, voice_id: str) -> bool:
+    """True when this channel's owner allowed exactly this voice to narrate."""
+    return voice_id == _require_channel_approval(document, channel) or (
+        voice_id in _owner_picked_variations(document, channel)
+    )
+
+
 def _require_channel_approval(document: dict[str, Any], channel: str) -> str:
     approval = document.get("owner_approval")
     approved_channels = approval.get("approved_channels") if isinstance(approval, dict) else None
@@ -265,9 +298,13 @@ def write_voice_render_receipt(
     """Write a hash-bound receipt only for the exact approved, non-rejected voice."""
     canonical = canonical_channel(channel)
     document, digest, rejected = _load_approved_lock(root)
-    expected = _require_channel_approval(document, canonical)
-    if not isinstance(actual_voice_id, str) or actual_voice_id != expected:
-        raise VoiceThemeLockError("RENDERED_VOICE_MISMATCH", "renderer did not report the exact owner-approved voice")
+    if not isinstance(actual_voice_id, str) or not _is_allowed_render_voice(
+        document, canonical, actual_voice_id
+    ):
+        raise VoiceThemeLockError(
+            "RENDERED_VOICE_MISMATCH",
+            "renderer did not report an owner-picked voice for this channel",
+        )
     if _voice_rejected(actual_voice_id, rejected):
         raise VoiceThemeLockError("REJECTED_VOICE", "rejected voice IDs cannot receive a render receipt")
     safe_video, video_sha256 = _safe_video_path(root, video_path)
@@ -401,8 +438,11 @@ def verify_voice_render(channel: str, video_path: Path, *, root: Path = ROOT) ->
     )
     if not ok:
         raise VoiceThemeLockError("VOICE_RECEIPT_INVALID", f"voice receipt is invalid: {observed}")
-    if observed != expected:
-        raise VoiceThemeLockError("RENDERED_VOICE_MISMATCH", "render receipt does not match the exact approved voice")
+    if not _is_allowed_render_voice(document, canonical, observed):
+        raise VoiceThemeLockError(
+            "RENDERED_VOICE_MISMATCH",
+            "render receipt voice is not one the owner picked for this channel",
+        )
     return safe_video
 
 

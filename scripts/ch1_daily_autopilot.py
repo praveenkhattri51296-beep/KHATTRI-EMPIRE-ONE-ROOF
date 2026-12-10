@@ -78,13 +78,27 @@ def _render_ch1_locked(
     video_path: Path,
     *,
     size: tuple[int, int],
+    voice_slot: str = "A",
 ) -> tuple[dict[str, Any], str, Path]:
-    """Render with the exact owner lock; retry only that profile at most twice."""
-    expected_voice_id = voice_theme_heal.approved_voice_id("CH1", root=ROOT)
+    """Render with the owner's take for this cycle; retry only owner takes.
+
+    The chosen take is tried first. If that exact engine is unavailable (a free
+    cloud runner can lose the model cache, or lose outbound access to a TTS
+    host), the other owner-picked takes are tried in turn -- never a voice the
+    owner did not choose. The retry loop is bounded, and the receipt is only
+    written for a voice the owner actually picked.
+    """
+    slot_voice = voiceover_module.voice_for(voice_slot, root=ROOT)
+    bucket = voiceover_module.load_bucket(ROOT)
+    attempts: list[str] = [slot_voice]
+    for taken in bucket.values():
+        voice_id = str(taken.get("voice_id") or "")
+        if voice_id and voice_id not in attempts:
+            attempts.append(voice_id)
+
     last_error: Exception | None = None
     max_repairs = voice_theme_heal.MAX_REPAIR_ATTEMPTS
-
-    for render_index in range(max_repairs + 1):
+    for attempt_index, expected_voice_id in enumerate(attempts[: max_repairs + 1]):
         audio_path.unlink(missing_ok=True)
         video_path.unlink(missing_ok=True)
         try:
@@ -94,7 +108,8 @@ def _render_ch1_locked(
             actual_voice_id = synth.get("actual_voice_id") or synth.get("provider")
             if not isinstance(actual_voice_id, str) or actual_voice_id != expected_voice_id:
                 raise voice_theme_heal.VoiceThemeLockError(
-                    "RENDERED_VOICE_MISMATCH", "CH1 renderer did not report the exact approved provider ID"
+                    "RENDERED_VOICE_MISMATCH",
+                    "CH1 renderer did not report the take it was asked for",
                 )
             assembly = video_assembler_module.assemble_video(
                 audio_path, narration_text, video_path, size=size
@@ -105,28 +120,60 @@ def _render_ch1_locked(
                 "CH1", video_path, actual_voice_id, root=ROOT
             )
             voice_theme_heal.verify_voice_render("CH1", video_path, root=ROOT)
-            if render_index:
+            if attempt_index:
                 voice_theme_heal.record_heal_event(
-                    "CH1", video_path, attempt=render_index,
-                    outcome="HEALED_EXACT_OWNER_VOICE", root=ROOT,
+                    "CH1", video_path, attempt=min(attempt_index, max_repairs),
+                    outcome="HEALED_WITH_ANOTHER_OWNER_TAKE", root=ROOT,
                 )
             return assembly, actual_voice_id, receipt_path
-        except Exception as exc:  # noqa: BLE001 - retries stay within the approved profile only
+        except Exception as exc:  # noqa: BLE001 - only owner takes are ever tried
             last_error = exc
-            if render_index < max_repairs:
-                voice_theme_heal.record_heal_event(
-                    "CH1", video_path, attempt=render_index + 1,
-                    outcome=f"EXACT_VOICE_RENDER_RETRY_{type(exc).__name__}", root=ROOT,
-                )
-                continue
             voice_theme_heal.record_heal_event(
-                "CH1", video_path, attempt=max_repairs,
-                outcome=f"VOICE_REPAIR_EXHAUSTED_{type(exc).__name__}", root=ROOT,
+                "CH1", video_path, attempt=min(attempt_index + 1, max_repairs),
+                outcome=f"TAKE_UNAVAILABLE_{type(exc).__name__}", root=ROOT,
             )
+            continue
 
     raise voice_theme_heal.VoiceThemeLockError(
-        "VOICE_REPAIR_EXHAUSTED", f"CH1 exact-voice render failed after {max_repairs} bounded retries"
+        "VOICE_REPAIR_EXHAUSTED",
+        f"none of the owner's CH1 takes could render ({type(last_error).__name__})",
     ) from last_error
+
+
+from scripts import ch1_voiceover as voiceover_module  # noqa: E402
+
+VOICE_ROTATION_REL = Path("state") / "ch1-voice-rotation.json"
+
+
+def _next_voice_slot(root: Path = ROOT) -> str:
+    """Return the next of the owner's three takes, A -> B -> C -> A.
+
+    The owner picked three variations of one dark narrator and asked for
+    variation, so the factory must not ship the same take every day. The slot
+    sequence is read from the bucket, never invented: an unreadable bucket is a
+    refusal (VoiceBucketError), not a silent fall back to A.
+    """
+    slots = tuple(voiceover_module.VOICE_BUCKET_SLOTS)
+    bucket = voiceover_module.load_bucket(root)
+    available = [slot for slot in slots if slot in bucket]
+    if not available:
+        raise voiceover_module.VoiceBucketError("CH1_VOICE_BUCKET_INCOMPLETE", "no slots")
+    path = Path(root) / VOICE_ROTATION_REL
+    last = ""
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(doc, dict):
+            last = str(doc.get("last_slot") or "")
+    except (OSError, ValueError):
+        last = ""
+    idx = available.index(last) + 1 if last in available else 0
+    slot = available[idx % len(available)]
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"last_slot": slot}) + "\n", encoding="utf-8")
+    except OSError:
+        pass  # rotation memory is an optimisation; the slot choice still stands
+    return slot
 
 
 def _load_topic(topic_id: str) -> dict[str, Any] | None:
@@ -256,6 +303,9 @@ def produce(
     # Probe Telegram at most once per cycle: three failed videos must not
     # triple the API traffic against an endpoint that may be rate-limiting us.
     telegram_diagnosis: str | None = None
+    # One take per cycle, rotating A -> B -> C, so the channel varies instead of
+    # shipping the same narrator daily. Slot choice is read from the owner bucket.
+    voice_slot = _next_voice_slot(ROOT)
     for i, (kind, script, meta, size) in enumerate(jobs):
         slug = f"{scripts_result['topic_id']}-{kind}-{i}"
         audio_path = AUDIO_DIR / f"{slug}.mp3"
@@ -268,6 +318,10 @@ def produce(
                     "topic_id": slug,
                     "title": meta["title"],
                     "caption": meta["description"],
+                    # Narration is known before the render; the voice is not, and
+                    # is filled in on the second draft below once the render says
+                    # which take it actually used.
+                    "narration_text": script["narration_text"],
                     "shots": [{"shot_id": 1, "beat": kind, "caption": script["narration_text"][:240]}],
                 },
                 indent=2,
@@ -283,6 +337,7 @@ def produce(
             audio_path,
             video_path,
             size=size,
+            voice_slot=voice_slot,
         )
 
         # Upgrade the draft QC doc with the real per-scene image prompts and
@@ -298,6 +353,8 @@ def produce(
                         "topic_id": slug,
                         "title": meta["title"],
                         "caption": meta["description"],
+                        "narration_text": script["narration_text"],
+                        "voice_id": actual_voice_id,
                         "shots": [
                             {
                                 "shot_id": i + 1,

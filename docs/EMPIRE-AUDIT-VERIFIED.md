@@ -101,3 +101,34 @@ revoke. **Never re-run the owner-proof handoff against a live lane.**
 - Workflow reality: `actions/runs?per_page=100`, group by name. A workflow with
   zero runs and only a cron is a gap.
 - Never run `git add -A` here; the tree carries ~170 untracked files.
+
+## Paper evidence found and refuted (2026-12-10)
+
+`ch3/production/first-asset-manifest.json` asserted a finished render:
+
+- `video_path: ch3/production/rendered/CH3-DRAFT-001.mp4`
+- `qc_state: pass`, `qc_failures: []`, `duration_seconds: 48.0`
+- `had_audio: true`, `had_viseme_timing: true`
+
+**There is no such file and there never was.** `.gitignore` line 31 excludes
+`ch3/production/rendered/*`, and `git log --all -- 'ch3/production/rendered/*'`
+returns nothing. The draft it points at is still `draft_placeholder: true`. The
+render only ever exists on a CI runner and inside a 14-day artifact.
+
+What this did **not** do: inflate any number. `overall_empire_score.py`
+(`_render_media_exists`) and `ch3_readiness_gate.py` both already refuse a
+declared render that is not a real non-empty file, which is exactly why CH3 sits
+at 28.6% with `first_asset_produced 0/20`. The gates were honest; the manifest
+was not.
+
+**Correction attempt and why it was refused.** PR #522 removed the unbackable
+claims. It could not merge: `ch3/production/first-asset-manifest.json` is in
+`CONTROL_PATHS`, and `scoped_pr_validation.py:1245` builds a non-bootstrap PR's
+allowlist as `SCOPED_PATHS - CONTROL_PATHS`. That refusal is the gate working as
+designed — control paths move only through an owner-authorized bootstrap. PR
+#522 was closed without merge and nothing was weakened to force it through.
+
+**So do not "fix" this file in a normal PR.** It is corrected either by the next
+owner-authorized bootstrap, or automatically the first time
+`ch3_asset_render_engine.py` renders for real — that engine owns the file and
+rewrites it from the actual render result.

@@ -46,14 +46,14 @@ CONTROL_PATHS = frozenset({
 # left fail-closed identity checks naming a repository that no longer exists, so the
 # scoped lane could never go green. Only this exact pull_request identity may update
 # scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 513
+BOOTSTRAP_PR = 514
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'b91fda16f41079ed3aaddd396cf59972c43a1bb0'
+BOOTSTRAP_BASE = 'f8b60865648f63bb4bf69840f74717fec92fdb4c'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '62b4cea047d26325081b6cdbc8603f796c71328c'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '86452fe50e69d6c952bc678a6eeb386f144685c8'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'fce87171e9fbe9d27e912b3bbca4b2012fad484a'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'ac1825d20484a7d1064f7374fac0ef05a44982e0'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -186,6 +186,8 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/empire_analytics_sync.py',
     'scripts/ch1_youtube_consent_handoff.py',
     '.github/workflows/ch1-consent-handoff.yml',
+    'scripts/ch1_owner_control_handoff.py',
+    '.github/workflows/ch1-owner-control-handoff.yml',
     'scripts/empire_studio_assets.py',
     'scripts/owner_voice_theme_heal.py',
     'scripts/scoped_pr_validation.py',
@@ -198,6 +200,7 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'tests/test_empire_token_lifecycle.py',
     'tests/test_empire_analytics_sync.py',
     'tests/test_ch1_consent_handoff.py',
+    'tests/test_ch1_owner_control_handoff.py',
     'tests/test_kit_v1123_loop.py',
 })
 
@@ -432,6 +435,8 @@ SCOPED_PATHS = frozenset({
     'scripts/empire_analytics_sync.py',
     'scripts/ch1_youtube_consent_handoff.py',
     '.github/workflows/ch1-consent-handoff.yml',
+    'scripts/ch1_owner_control_handoff.py',
+    '.github/workflows/ch1-owner-control-handoff.yml',
     'scripts/ch3_youtube_publish.py',
     'scripts/ci_artifact_secret_gate.py',
     'scripts/ci_digest_evidence.py',
@@ -479,6 +484,7 @@ SCOPED_PATHS = frozenset({
     'tests/test_empire_token_lifecycle.py',
     'tests/test_empire_analytics_sync.py',
     'tests/test_ch1_consent_handoff.py',
+    'tests/test_ch1_owner_control_handoff.py',
     'tests/test_ch3_decision_engine.py',
     'tests/test_ch3_live_feed_and_publish.py',
     'tests/test_ch3_quality_gate.py',

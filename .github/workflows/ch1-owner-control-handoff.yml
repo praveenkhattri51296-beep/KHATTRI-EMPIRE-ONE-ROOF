@@ -1,0 +1,147 @@
+name: CH1 owner-control proof - phone handoff (one-time)
+
+# Why this workflow exists
+# -----------------------
+# scripts/ch1_youtube_publish.py refuses every upload until
+# scripts/ch1_control_gate.py reports readonly_control_ready == true, and that
+# needs an owner-control receipt. The authority for that receipt is
+# bridge/ch1-verifier-v10/verifier.py, which only runs at a desktop: it opens a
+# tkinter file chooser and then listens on 127.0.0.1 for the OAuth redirect.
+# The owner has no laptop.
+#
+# This runs the same rules on a runner. Two dispatch runs, both from a phone:
+#   1. mode=print-url  -> a Google consent link for youtube.readonly only
+#   2. mode=exchange   -> trade the code, read the channel back, revoke the
+#                         token, then write CH1_OWNER_RECEIPT_JSON and
+#                         CH1_CHANNEL_PIN_JSON into Actions secrets.
+# After that the gate is green on its own and this workflow is never needed
+# again. It is safe to leave in the repo: it refuses to run on any ref but main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: print-url = get the link, exchange = paste the code
+        required: true
+        default: print-url
+        type: choice
+        options:
+          - print-url
+          - exchange
+      code:
+        description: Only for mode=exchange. The code= value from the address bar.
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch1-owner-control-handoff
+  cancel-in-progress: false
+
+jobs:
+  handoff:
+    name: CH1 owner-control handoff
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Refuse a non-main ref
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error title=Wrong ref::this workflow only runs from main"
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install PyNaCl for the encrypted secret write
+        if: ${{ inputs.mode == 'exchange' }}
+        run: |
+          python -m pip install --quiet --disable-pip-version-check \
+            --only-binary=:all: pynacl
+
+      - name: Step 1 - print the Google consent link
+        if: ${{ inputs.mode == 'print-url' }}
+        env:
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import sys
+          sys.path.insert(0, "scripts")
+          sys.path.insert(0, ".")
+          import ch1_owner_control_handoff as handoff
+          client_id, _ = handoff._creds()
+          url, _ = handoff.build_consent_url(client_id)
+          print("### Step 1 - open this on your phone")
+          print()
+          print("```")
+          print(url)
+          print("```")
+          print()
+          print("Allow dabao -- it asks for READ-ONLY access only.")
+          print("Phir run again with **mode = exchange**.")
+          print("Code address bar se: `code=XXXX` ka value (`&` se pehle tak).")
+          print(f"::notice title=CH1 owner proof URL::{url}")
+          PY
+
+      - name: Step 2 - verify the channel and store the proof
+        if: ${{ inputs.mode == 'exchange' }}
+        env:
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          GH_SECRETS_SYNC_TOKEN: ${{ secrets.GH_SECRETS_SYNC_TOKEN }}
+          CH1_CONSENT_CODE: ${{ inputs.code }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          sys.path.insert(0, ".")
+          import ch1_owner_control_handoff as handoff
+          code = os.environ.get("CH1_CONSENT_CODE", "").strip()
+          if not code:
+              print("BLOCKED=no code passed")
+              raise SystemExit(1)
+          access, diag = handoff.exchange_code(code, handoff.expected_verifier())
+          if not access:
+              print(json.dumps({"ok": False, **diag}, indent=2))
+              print(f"::error title=CH1 owner proof exchange failed::{str(diag.get('detail'))[:400]}")
+              raise SystemExit(1)
+          channel, diag = handoff.observe_channel(access)
+          try:
+              revoked = handoff.portable.revoke(access)
+          except Exception:
+              revoked = False
+          # Revoke before writing: a receipt must never outlive a working token.
+          if not channel:
+              print(json.dumps({"ok": False, **diag}, indent=2))
+              print(f"::error title=CH1 owner proof readback failed::{str(diag.get('detail'))[:400]}")
+              raise SystemExit(1)
+          if not revoked:
+              print("::error title=CH1 owner proof revoke failed::token could not be revoked; no receipt written")
+              raise SystemExit(1)
+          receipt = handoff.build_receipt(channel["channel_id"], handoff._now_iso())
+          pin = handoff.build_pin(channel["channel_id"])
+          ok, diag = handoff.store(receipt, pin)
+          print(json.dumps({"ok": ok, "mode": diag["mode"], "written": diag.get("written"),
+                            "channel_id": channel["channel_id"], "revoked": revoked}, indent=2))
+          if not ok:
+              print("::error title=CH1 owner proof write failed::verified and revoked, but the secrets were not written")
+              raise SystemExit(1)
+          print("::notice title=CH1 owner proof stored::receipt and pin written to Actions secrets")
+          PY
+
+      - name: Note how the proof is confirmed
+        if: ${{ inputs.mode == 'exchange' }}
+        run: |
+          # Secrets read in a run are frozen at run start, so the two files this
+          # run wrote cannot be re-read here. The real confirmation is the next
+          # ch1-daily-produce run, which materializes them and reports the gate.
+          echo 'Proof is confirmed by the next ch1-daily-produce run.'

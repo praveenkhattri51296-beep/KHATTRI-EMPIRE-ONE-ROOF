@@ -19,10 +19,19 @@ on:
         required: false
         type: string
       dry_run:
+        # False by default: a dispatch of this workflow is normally someone
+        # asking for real production. While this defaulted to true, EVERY
+        # workflow_dispatch run was silently a dry run, and a dry run does not
+        # write the pending-videos manifest -- so the artifact carried finished,
+        # premium-graded videos next to a manifest listing none of them and the
+        # separate publish job found nothing to upload. Scheduled runs were the
+        # only real cycles, and the schedule is the least dependable trigger
+        # (GitHub drops ticks on this lane). A dry run is still one tap away:
+        # tick the box and nothing is approved, published or rotated.
         description: Render full 1 long + 2 shorts + strict QC without Telegram/YouTube/rotation side effects
         required: false
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: write

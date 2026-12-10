@@ -1,19 +1,19 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-10T03:12:25+00:00",
+  "updated_at_utc": "2026-12-10T09:50:41+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 5,
-  "total_video_views": 0,
+  "tracked_videos": 20,
+  "total_video_views": 442,
   "total_likes": 0,
   "channels": {
     "CH1": {
-      "status": "TOKEN_REFRESH_HTTP_400",
-      "tracked_videos": 0,
-      "channel_views": 0,
-      "subscribers": 0,
-      "top_video_title": null,
-      "top_video_views": 0
+      "status": "OK",
+      "tracked_videos": 15,
+      "channel_views": 3991,
+      "subscribers": 26,
+      "top_video_title": "The Foot-in-the-Door Technique #shorts",
+      "top_video_views": 102
     },
     "CH2": {
       "status": "YT_API_HTTP_403",
@@ -43,9 +43,9 @@
     }
   },
   "self_improve": {
-    "evaluated_count": 5,
+    "evaluated_count": 20,
     "masterpieces": 0,
-    "underperformer_unlist_candidates": 0,
+    "underperformer_unlist_candidates": 1,
     "measured_for_quorum": 0,
     "quorum_unlist_candidates": 0,
     "would_unlist_in_dry_run": 0,

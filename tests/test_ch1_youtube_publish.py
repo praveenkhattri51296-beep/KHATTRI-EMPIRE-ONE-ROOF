@@ -419,3 +419,67 @@ class OrientationFromTheFileTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VerticalDurationFloorTests(unittest.TestCase):
+    """A short must not be measured against the long-form duration floor.
+
+    Run 48651923905 published two videos and refused a third with
+    "duration_below_minimum:19.33s<20.00s" -- a 1080x1920 vertical short held to
+    the 20s landscape floor. Every other CH1 gate treats a short as 10s (both the
+    assembler and the premium grade gate do), so that short passed production and
+    passed the premium gate at 100/100 before being refused at the upload
+    boundary, after the render had already been paid for.
+    """
+
+    def _run(self, width, height, duration):
+        """Run the real refusal path and report the duration floor it applied."""
+        import tempfile
+        from scripts import ch1_youtube_publish as publisher
+        from scripts import ch2_render_technical_qc as media_qc
+
+        seen = {}
+
+        def evaluate(_path, **kwargs):
+            seen.update(kwargs)
+            floor = kwargs["min_duration_sec"]
+            ok = duration >= floor
+            return {
+                "ok": ok,
+                "failures": [] if ok else [
+                    "duration_below_minimum:%.2fs<%.2fs" % (duration, floor)],
+                "motion_and_depth": {"interframe_motion_variance": 2.0},
+            }
+
+        probe = {"streams": [{"codec_type": "video", "width": width, "height": height}]}
+        with mock.patch.object(media_qc, "_run_ffprobe", return_value=probe), \
+                mock.patch.object(media_qc, "evaluate_channel_media_qc", side_effect=evaluate):
+            with tempfile.NamedTemporaryFile(suffix=".mp4") as handle:
+                handle.write(b"x" * 4096)
+                handle.flush()
+                reason = publisher.upload_refusal_reason(Path(handle.name))
+        return seen.get("min_duration_sec"), reason
+
+    def test_a_vertical_short_is_measured_against_the_short_floor(self):
+        floor, _ = self._run(1080, 1920, 19.33)
+        self.assertEqual(floor, 10.0)
+
+    def test_a_landscape_render_keeps_the_long_floor(self):
+        floor, _ = self._run(1920, 1080, 19.33)
+        self.assertEqual(floor, 20.0)
+
+    def test_a_19_second_short_is_no_longer_refused_for_duration(self):
+        _, reason = self._run(1080, 1920, 19.33)
+        self.assertIsNone(reason, "a 19.33s vertical short must not be refused")
+
+    def test_a_9_second_short_is_still_refused(self):
+        # The short floor is 10s, not zero: a stub render must still be caught.
+        _, reason = self._run(1080, 1920, 9.0)
+        self.assertIsNotNone(reason)
+
+    def test_an_unmeasurable_frame_keeps_the_strict_floor(self):
+        from scripts import ch1_youtube_publish as publisher
+        from scripts import ch2_render_technical_qc as media_qc
+        with mock.patch.object(media_qc, "_run_ffprobe", side_effect=RuntimeError("no ffprobe")):
+            self.assertEqual(
+                publisher._orientation_from_probe(media_qc, Path("/nope")), "landscape")

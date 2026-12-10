@@ -206,10 +206,20 @@ def upload_refusal_reason(video_path: Path | None) -> str | None:
     # never make the gate easier to pass.
     orientation = _orientation_from_probe(media_qc, Path(video_path))
     print(f"media QC orientation={orientation} for {video_path}")
+    # The duration floor has to match the format, exactly as the resolution floor
+    # already does. A flat 20s was applied to 1080x1920 vertical shorts as well as
+    # to landscape long-form, while every other CH1 gate treats a short as 10s --
+    # the assembler passes 10.0 for a short and the premium grade gate uses 10.0
+    # for a vertical render. A 19.33s short therefore passed production, passed
+    # the premium gate at 100/100, and was refused at the upload boundary as
+    # "duration_below_minimum:19.33s<20.00s", after the render had been paid for.
+    # Unknown orientation keeps the strict 20s so a failed probe can never make
+    # the gate easier to pass.
+    min_duration = 10.0 if orientation == "vertical" else 20.0
     try:
         report = media_qc.evaluate_channel_media_qc(
             Path(video_path), orientation=orientation,
-            min_duration_sec=20.0, max_duration_sec=1800.0,
+            min_duration_sec=min_duration, max_duration_sec=1800.0,
         )
     except Exception as exc:  # pragma: no cover - defensive
         return f"media QC could not run ({type(exc).__name__})"

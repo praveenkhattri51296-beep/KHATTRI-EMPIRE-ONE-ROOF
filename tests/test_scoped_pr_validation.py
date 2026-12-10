@@ -795,6 +795,10 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_overall_empire_score.py',
             'tests/test_scoped_pr_validation.py',
         }
+        expected_changes |= {
+            # PR #505: the owner-facing display rename of the brain proof workflow.
+            '.github/workflows/empire-ai-brain-proof.yml',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

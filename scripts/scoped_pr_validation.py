@@ -48,12 +48,12 @@ CONTROL_PATHS = frozenset({
 # scoped controls and the identity-bearing files listed below.
 BOOTSTRAP_PR = 505
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'bd601f9a3ecd0d6bfa115a95c031f5632c4d2643'
+BOOTSTRAP_BASE = '19e35dfcf2e8b087c0f09f83f7f792d2daaacf44'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '42a62767bf489f358cd62be6d3637a3ce4c87286'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', 'ef48365762fa2bb1eabb65395f94b269f584fd21'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'c82a96541953cf422fc8ecb06bfb4b20a8765924'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '823f2137d253c73b8c7eb7d8776c2eab35b195da'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({

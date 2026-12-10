@@ -798,3 +798,55 @@ class PublishApprovedMustNotReportSilentSuccessTests(unittest.TestCase):
         for key in ("ok", "reason", "nothing_to_do", "published",
                     "still_pending", "quota_deferred", "already_published", "failed"):
             self.assertIn(key, result)
+
+
+class RestoredArtifactNestingTests(unittest.TestCase):
+    """The doubled-prefix restore, which is why nothing ever published.
+
+    The producer uploads `runtime/ch1-autopilot/`. upload-artifact archives
+    relative to the workspace root, so the artifact already contains that
+    prefix. The publish job then downloads into `runtime/ch1-autopilot/`, so the
+    manifest really lands at
+    `runtime/ch1-autopilot/runtime/ch1-autopilot/pending-videos.json`.
+    The reader looked at exactly one path, found nothing, and every poll run
+    reported a green step with zero uploads while 25 approvals sat unconsumed.
+    """
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self._root = Path(self._td.name)
+        self._rt = self._root / "runtime" / "ch1-autopilot"
+        self._saved = (autopilot.ROOT, autopilot.RUNTIME_DIR, autopilot.MANIFEST_PATH)
+        autopilot.ROOT = self._root
+        autopilot.RUNTIME_DIR = self._rt
+        autopilot.MANIFEST_PATH = self._rt / "pending-videos.json"
+
+    def tearDown(self):
+        autopilot.ROOT, autopilot.RUNTIME_DIR, autopilot.MANIFEST_PATH = self._saved
+        self._td.cleanup()
+
+    def _write_nested(self, payload):
+        nested = self._rt / "runtime" / "ch1-autopilot"
+        nested.mkdir(parents=True, exist_ok=True)
+        (nested / "pending-videos.json").write_text(json.dumps(payload), encoding="utf-8")
+        return nested
+
+    def test_a_doubled_prefix_restore_is_found(self):
+        self._write_nested({"pending": {"ab" * 32: {"title": "T"}}})
+        manifest = autopilot._load_manifest()
+        self.assertEqual(len(manifest["pending"]), 1)
+
+    def test_the_flat_layout_still_works(self):
+        self._rt.mkdir(parents=True, exist_ok=True)
+        self._rt.joinpath("pending-videos.json").write_text(
+            json.dumps({"pending": {"cd" * 32: {"title": "U"}}}), encoding="utf-8")
+        self.assertEqual(len(autopilot._load_manifest()["pending"]), 1)
+
+    def test_a_video_under_the_doubled_prefix_resolves(self):
+        nested = self._write_nested({"pending": {}})
+        (nested / "v.mp4").write_bytes(b"x")
+        resolved = autopilot._resolve_artifact_path("runtime/ch1-autopilot/v.mp4")
+        self.assertTrue(resolved.is_file())
+
+    def test_no_manifest_anywhere_still_yields_an_empty_pending(self):
+        self.assertEqual(autopilot._load_manifest(), {"pending": {}})

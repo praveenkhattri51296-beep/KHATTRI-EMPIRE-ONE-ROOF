@@ -430,6 +430,93 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
         self.assertIn("alt_voice", ch2_src)
 
 
+class DedupAbsenceIsNotAMatchTests(unittest.TestCase):
+    """CH1 refused its own second topic for nine days.
+
+    Every draft the autopilot writes carries shots with a beat and a caption and
+    no image name. The placeholder "shot_0" was treated as an image identity, and
+    compute_fingerprints defaulted has_asset_identity to True whenever a shape did
+    not set it, so two unrelated topics compared equal on an empty image set and
+    the second one was refused as "same_base_image_reuse_blocked".
+
+    The rule these tests pin: absence of an image identity is not a claim of
+    equality, and a positional placeholder never counts as an identity.
+    """
+
+    def _state(self, td: Path) -> Path:
+        sp = td / "state.json"
+        sp.write_text(json.dumps({"version": 1, "sent_renders": [],
+                                  "rejected_video_sha256s": [], "blocked_attempts": []}))
+        return sp
+
+    def _draft(self, td: Path, name: str, caption: str) -> Path:
+        dp = td / f"{name}.json"
+        dp.write_text(json.dumps({"topic_id": name,
+                                  "shots": [{"shot_id": 1, "beat": "long", "caption": caption}]}))
+        return dp
+
+    def test_a_positional_placeholder_is_not_an_image_identity(self):
+        self.assertTrue(telegram_render_dedup._is_positional_placeholder("shot_0"))
+        self.assertTrue(telegram_render_dedup._is_positional_placeholder("SHOT-12"))
+        self.assertFalse(telegram_render_dedup._is_positional_placeholder("scenes/sunset.png"))
+        self.assertFalse(telegram_render_dedup._is_positional_placeholder(""))
+
+    def test_a_draft_with_no_image_says_so_instead_of_defaulting_to_true(self):
+        with tempfile.TemporaryDirectory() as t:
+            td = Path(t)
+            fp = telegram_render_dedup.compute_fingerprints(
+                channel="ch1", draft_path=self._draft(td, "a", "one"))
+        self.assertIs(fp.get("has_asset_identity"), False)
+        self.assertEqual(fp["base_asset_ids"], [])
+
+    def test_two_unrelated_topics_are_both_eligible(self):
+        """The exact 2026-12-05 failure: topic two refused as a duplicate of topic one."""
+        with tempfile.TemporaryDirectory() as t:
+            td = Path(t)
+            sp = self._state(td)
+            first = self._draft(td, "triangulation-short-2", "triangulation explained")
+            second = self._draft(td, "confirmation-bias-long-0", "confirmation bias explained")
+
+            self.assertTrue(telegram_render_dedup.check_render_eligibility(
+                channel="ch1", draft_path=first, state_path=sp)["ok"])
+            telegram_render_dedup.record_sent_render(
+                channel="ch1", draft_path=first, state_path=sp)
+
+            verdict = telegram_render_dedup.check_render_eligibility(
+                channel="ch1", draft_path=second, state_path=sp)
+        self.assertTrue(verdict["ok"], f"second topic was refused: {verdict['reason']}")
+
+    def test_a_genuine_script_repeat_is_still_blocked(self):
+        """The guard must not have been loosened into always-pass."""
+        with tempfile.TemporaryDirectory() as t:
+            td = Path(t)
+            sp = self._state(td)
+            draft = self._draft(td, "same-topic", "byte identical narration")
+            telegram_render_dedup.record_sent_render(channel="ch1", draft_path=draft, state_path=sp)
+            verdict = telegram_render_dedup.check_render_eligibility(
+                channel="ch1", draft_path=draft, state_path=sp)
+        self.assertFalse(verdict["ok"])
+        self.assertIn("duplicate_script", verdict["reason"])
+
+    def test_a_known_image_reuse_is_still_blocked(self):
+        """Real base-image reuse, the case the check exists for, must still fire."""
+        with tempfile.TemporaryDirectory() as t:
+            td = Path(t)
+            sp = self._state(td)
+            same = {"topic_id": "x", "shots": [{"shot_id": 1, "image": "scenes/beach.png",
+                                                "caption": "one"}]}
+            other = {"topic_id": "y", "shots": [{"shot_id": 1, "image": "scenes/beach.png",
+                                                 "caption": "a different narration entirely"}]}
+            a, b = td / "a.json", td / "b.json"
+            a.write_text(json.dumps(same))
+            b.write_text(json.dumps(other))
+            telegram_render_dedup.record_sent_render(channel="ch1", draft_path=a, state_path=sp)
+            verdict = telegram_render_dedup.check_render_eligibility(
+                channel="ch1", draft_path=b, state_path=sp)
+        self.assertFalse(verdict["ok"])
+        self.assertEqual(verdict["reason"], "same_base_image_reuse_blocked")
+
+
 if __name__ == "__main__":
     unittest.main()
 

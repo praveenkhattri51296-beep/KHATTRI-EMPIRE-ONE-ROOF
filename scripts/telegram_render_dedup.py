@@ -13,6 +13,8 @@ Stdlib-only, atomic JSON persistence, zero secrets.
 """
 from __future__ import annotations
 
+import re
+
 import argparse
 import hashlib
 import json
@@ -134,6 +136,14 @@ def _ch2_fingerprints(episode_dir: Path) -> dict[str, Any]:
     }
 
 
+_POSITIONAL_PLACEHOLDER_RE = re.compile(r"^shot[_\- ]?\d+$", re.IGNORECASE)
+
+
+def _is_positional_placeholder(value: str) -> bool:
+    """True for shot_0 / shot-1 / SHOT 2: a slot index, never an image name."""
+    return bool(_POSITIONAL_PLACEHOLDER_RE.match(value.strip()))
+
+
 def _draft_fingerprints(draft_path: Path, channel: str) -> dict[str, Any]:
     doc = json.loads(draft_path.read_text(encoding="utf-8")) if draft_path.is_file() else {}
     topic_id = str(doc.get("topic_id") or doc.get("id") or draft_path.stem)
@@ -150,7 +160,11 @@ def _draft_fingerprints(draft_path: Path, channel: str) -> dict[str, Any]:
     for idx, sh in enumerate(shots):
         if isinstance(sh, dict):
             named = sh.get("image") or sh.get("image_prompt") or sh.get("asset") or sh.get("asset_id")
-            if named:
+            # An index like "shot_0" names a position, not an image. Treating it
+            # as an identity gave every unnamed draft the same fingerprint and
+            # made the base-image reuse check fire on renders that shared no
+            # picture at all.
+            if named and not _is_positional_placeholder(str(named)):
                 asset_ids.append(str(named))
             else:
                 unnamed_shot_count += 1
@@ -183,6 +197,11 @@ def _draft_fingerprints(draft_path: Path, channel: str) -> dict[str, Any]:
         "neural_upgrade_fingerprint": _sha256_obj({"channel": channel, "neural": False}),
         # A draft with no named image has no image identity to compare. Callers
         # must not read that as "matches every other draft".
+        # Always present. compute_fingerprints used to default this to True for
+        # every fingerprint shape that did not set it, so "no image identity" was
+        # read as "identity known and equal", and the untouched shot_0 placeholder
+        # then matched every later draft. CH1 refused its own second topic for
+        # nine days behind that default. Absence of a claim is not a claim.
         "has_asset_identity": has_asset_identity,
         "unidentified_shots": unnamed_shot_count,
     }
@@ -290,7 +309,10 @@ def check_render_eligibility(
                 block_reason = "duplicate_script_and_base_image_reuse"
                 matched_entry = r
                 break
-            if same_base and same_neural:
+            # The same absence rule as the branch above. This line used to run
+            # without the asset_identity_is_known guard, so a draft that named no
+            # image at all still matched a real prior render on an empty set.
+            if asset_identity_is_known and same_base and same_neural:
                 block_reason = "same_base_image_reuse_blocked"
                 matched_entry = r
                 break

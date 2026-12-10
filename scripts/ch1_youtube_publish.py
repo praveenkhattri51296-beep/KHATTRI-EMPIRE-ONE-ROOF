@@ -33,6 +33,7 @@ import hashlib
 import json
 import os
 import sys
+from typing import Any
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -196,9 +197,18 @@ def upload_refusal_reason(video_path: Path | None) -> str | None:
     except Exception:  # pragma: no cover - import shape guard
         return "media QC is unavailable, so quality cannot be proven"
 
+    # Orientation is a property of the file, not an assumption about where it
+    # came from. This call was pinned to "landscape" while CH1 also publishes
+    # 1080x1920 shorts, so every short was measured against a 1280x720 floor and
+    # refused as "resolution_below_minimum:1080x1920<1280x720" -- a vertical HD
+    # render reported as a low-quality one. Read the real frame instead. A probe
+    # that cannot report width/height keeps the strict default: guessing must
+    # never make the gate easier to pass.
+    orientation = _orientation_from_probe(media_qc, Path(video_path))
+    print(f"media QC orientation={orientation} for {video_path}")
     try:
         report = media_qc.evaluate_channel_media_qc(
-            Path(video_path), orientation="landscape",
+            Path(video_path), orientation=orientation,
             min_duration_sec=20.0, max_duration_sec=1800.0,
         )
     except Exception as exc:  # pragma: no cover - defensive
@@ -217,6 +227,31 @@ def upload_refusal_reason(video_path: Path | None) -> str | None:
         return ("every scene looks the same: no visual change across the video "
                 f"(scene diversity {motion.get('scene_diversity_variance')})")
     return "media QC refused this render: " + "; ".join(str(f) for f in failures)
+
+
+def _orientation_from_probe(media_qc: Any, video_path: Path) -> str:
+    """Return 'landscape' or 'vertical' from the render's real frame size.
+
+    Fails to the landscape floor (the stricter of the two for a tall frame) when
+    the probe cannot answer, so an unmeasurable file is never waved through.
+    """
+    try:
+        probe = media_qc._run_ffprobe(video_path)
+    except Exception:  # noqa: BLE001 - a probe failure must not crash the gate
+        return "landscape"
+    if not isinstance(probe, dict) or "ffprobe_error" in probe:
+        return "landscape"
+    for stream in probe.get("streams") or []:
+        if isinstance(stream, dict) and stream.get("codec_type") == "video":
+            try:
+                width = int(stream.get("width") or 0)
+                height = int(stream.get("height") or 0)
+            except (TypeError, ValueError):
+                return "landscape"
+            if width <= 0 or height <= 0:
+                return "landscape"
+            return "vertical" if height > width else "landscape"
+    return "landscape"
 
 
 def publish(video_path: Path, *, title: str, description: str, tags: list[str],

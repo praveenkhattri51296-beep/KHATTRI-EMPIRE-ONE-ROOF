@@ -46,14 +46,14 @@ CONTROL_PATHS = frozenset({
 # left fail-closed identity checks naming a repository that no longer exists, so the
 # scoped lane could never go green. Only this exact pull_request identity may update
 # scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 519
+BOOTSTRAP_PR = 520
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = '88a54b8c7b657a7d96f014ce99edccf7d4bcba37'
+BOOTSTRAP_BASE = 'b9277ea2bd9feb8c3c004fe5220e2f1ac667f343'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '2bd219e3c2a137b84849fb9d76f18f1e24e64e85'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '7224a2aff344d968d7ccda20ca1edba163557765'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '89c8529cb4646952612d018b1e07c5c8dff9a7cc'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'b3bd417bcb58f8988796ad52fb759de06defac35'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -361,6 +361,7 @@ SCOPED_PATHS = frozenset({
     'deployment/vps/ch1-local-observer.service.example',
     'deployment/vps/creator-shadow.service.example',
     'docs/CH1-CONTINUITY.md',
+    'docs/EMPIRE-AUDIT-VERIFIED.md',
     'docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md',
     'deployment/ch1_ch2_worker/Dockerfile.one-roof',
     'deployment/ch1_ch2_worker/Dockerfile.one-roof.dockerignore',

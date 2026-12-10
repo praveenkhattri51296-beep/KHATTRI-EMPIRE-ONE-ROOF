@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_TOKEN_LIFECYCLE_STATE_V1",
-  "checked_at_utc": "2026-12-10T11:31:19+00:00",
+  "checked_at_utc": "2026-12-10T12:07:14+00:00",
   "ok": false,
   "configured_count": 6,
   "healthy_count": 5,
@@ -8,10 +8,9 @@
   "expiring_count": 0,
   "lanes": {
     "CH1": {
-      "ok": false,
+      "ok": true,
       "configured": true,
-      "mode": "HTTP_400",
-      "detail": "{\n  \"error\": \"invalid_grant\",\n  \"error_description\": \"Token has been expired or revoked.\"\n}"
+      "mode": "ACTIVE_REFRESHED"
     },
     "CH2": {
       "ok": true,
@@ -34,9 +33,9 @@
       "mode": "PERMANENT_LIFETIME"
     },
     "Telegram": {
-      "ok": true,
+      "ok": false,
       "configured": true,
-      "mode": "BOT_ALIVE"
+      "mode": "HTTP_0"
     }
   }
 }

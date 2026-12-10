@@ -94,6 +94,39 @@ def _render_orientation(render_qc: object, video_path: Path) -> str | None:
     return None
 
 
+def _channel_media_qc(render_qc: object, video_path: Path, *, kind: str) -> dict:
+    """Judge a render against a real resolution floor, never a guessed one.
+
+    Run 48561594150 refused three real shorts with
+    "resolution_below_minimum:1080x1920<1280x720". 1080x1920 clears the vertical
+    floor of 720x1280 with room to spare; it was measured against 1280x720 only
+    because the frame probe went quiet and the job LABEL said "long".
+
+    So: probe the file. If the frame is readable, judge it once against the floor
+    its real shape deserves -- the answer is final, there is no second chance.
+    If the frame is unmeasurable, do not guess: let it satisfy EITHER floor. It is
+    still held to a real minimum, it is just no longer forced through a coin flip.
+
+    This never loosens a measurable render. Only the unmeasurable case moves, and
+    it moves from "guessed strict" to "whichever it actually is". A render that
+    fails both floors is refused exactly as before.
+    """
+    label_orientation = "landscape" if kind == "long" else "vertical"
+    bounds = {
+        "min_duration_sec": 20.0 if kind == "long" else 10.0,
+        "max_duration_sec": 1800.0,
+    }
+    detected = _render_orientation(render_qc, video_path)
+    report = render_qc.evaluate_channel_media_qc(
+        video_path, orientation=detected or label_orientation, **bounds
+    )
+    if detected is not None or report.get("ok"):
+        return report
+    alt = "vertical" if label_orientation == "landscape" else "landscape"
+    alt_report = render_qc.evaluate_channel_media_qc(video_path, orientation=alt, **bounds)
+    return alt_report if alt_report.get("ok") else report
+
+
 def _render_ch1_locked(
     voiceover_module,
     video_assembler_module,
@@ -418,14 +451,7 @@ def produce(
             # assembler honoured the size it was handed. When those two disagreed
             # a 1080x1920 short was measured against the 1280x720 landscape floor
             # and refused as resolution_below_minimum. The probe is read-only.
-            detected = _render_orientation(render_qc, video_path) or (
-                "landscape" if kind == "long" else "vertical")
-            media_qc = render_qc.evaluate_channel_media_qc(
-                video_path,
-                orientation=detected,
-                min_duration_sec=20.0 if kind == "long" else 10.0,
-                max_duration_sec=1800.0,
-            )
+            media_qc = _channel_media_qc(render_qc, video_path, kind=kind)
             if not media_qc.get("ok"):
                 return {
                     "ok": False,

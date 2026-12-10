@@ -389,6 +389,66 @@ class ProduceTests(unittest.TestCase):
         self.assertEqual(result["topic_id"], "sample-topic")
 
 
+class OrientationGuessTests(unittest.TestCase):
+    """A vertical HD render must not be judged against the landscape floor just
+    because its frame could not be probed.
+
+    Run 48561594150 refused three real shorts with
+    "resolution_below_minimum:1080x1920<1280x720". 1080x1920 clears the vertical
+    floor of 720x1280 comfortably; it was measured against 1280x720 only because
+    the probe went quiet and the job LABEL said "long". These tests drive the
+    real _channel_media_qc, not a copy of its logic.
+    """
+
+    @staticmethod
+    def _qc(passing):
+        """Stand-in media QC that passes only the named orientations."""
+        calls: list[str] = []
+
+        def evaluate_channel_media_qc(video_path, *, orientation="vertical", **kwargs):
+            calls.append(orientation)
+            if orientation in passing:
+                return {"ok": True, "failures": []}
+            return {"ok": False, "failures": ["resolution_below_minimum:1080x1920<1280x720"]}
+
+        return SimpleNamespace(evaluate_channel_media_qc=evaluate_channel_media_qc), calls
+
+    @staticmethod
+    def _probe(width, height):
+        return lambda p: {"streams": [{"codec_type": "video", "width": width, "height": height}]}
+
+    def test_unprobeable_vertical_render_passes_on_the_vertical_floor(self):
+        """Probe dead + label says landscape: the vertical floor must still apply."""
+        qc, calls = self._qc(passing={"vertical"})
+        report = autopilot._channel_media_qc(qc, Path("/nonexistent.mp4"), kind="long")
+        self.assertTrue(report["ok"])
+        # Landscape tried first (the label's guess), then the real shape's floor.
+        self.assertEqual(calls, ["landscape", "vertical"])
+
+    def test_a_render_that_fails_both_floors_is_still_refused(self):
+        """The fallback must not become a way through: no floor, no pass."""
+        qc, calls = self._qc(passing=set())
+        report = autopilot._channel_media_qc(qc, Path("/nonexistent.mp4"), kind="long")
+        self.assertFalse(report["ok"])
+        self.assertEqual(calls, ["landscape", "vertical"])
+
+    def test_a_measurable_frame_is_judged_once_on_its_real_shape(self):
+        """No guess, no retry: a readable 1080x1920 is vertical and final."""
+        qc, calls = self._qc(passing={"vertical"})
+        qc._run_ffprobe = self._probe(1080, 1920)
+        report = autopilot._channel_media_qc(qc, Path("/nonexistent.mp4"), kind="long")
+        self.assertTrue(report["ok"])
+        self.assertEqual(calls, ["vertical"])
+
+    def test_a_measurable_landscape_render_gets_no_second_chance(self):
+        """When the frame is readable, a failure stands -- no vertical rescue."""
+        qc, calls = self._qc(passing={"vertical"})
+        qc._run_ffprobe = self._probe(1920, 1080)
+        report = autopilot._channel_media_qc(qc, Path("/nonexistent.mp4"), kind="short")
+        self.assertFalse(report["ok"])
+        self.assertEqual(calls, ["landscape"])
+
+
 class PublishApprovedTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

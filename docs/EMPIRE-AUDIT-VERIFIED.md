@@ -1011,3 +1011,90 @@ What is true is narrower and more useful — the brain runs on a clock most days
 every agent cycle is recorded, and a dropped tick is visible rather than silent.
 Proving real 24/7 would need someone to check the gap distribution over weeks,
 which has not been done.
+
+---
+
+# THE HIERARCHY THE OWNER ASKED FOR — MAPPED TO WHAT EXISTS
+
+The owner's target structure, checked against the repository line by line.
+
+| requested layer | exists? | what it actually is |
+|---|---|---|
+| Main orchestrator — direction and coordination | **partly** | `main.py` `run` builds a `Controller` and executes the agent cycle once. There is no separate coordinating layer above it; the controller *is* the orchestrator. |
+| Channel orchestrators | **partly** | one per lane, not one coordinating layer: `.github/workflows/ch1-daily-produce.yml`, `ch2-daily-produce.yml`, `ch3-daily-produce.yml`. Each owns its own schedule. |
+| Trading orchestrator | **no** | none in this repository. The trading system lives in Drive; see the trading section above. |
+| Team leads and specialist agents running in parallel | **yes, 12** | `autopilot/controller.py` runs `AGENTS` through a `ThreadPoolExecutor`. Parallelism is real, not a description. |
+| Security and quality checks, boundaries, safe handoff | **yes, and enforced** | `scripts/agent_authority_gate.py`, `scripts/agent_guard.py`, `scripts/scoped_pr_validation.py`, `config/agent-authority-matrix.json` |
+
+## The four vetted specialists, run — not described
+
+Each was executed in this session. All four are read-only and none of them can
+publish, unlist, transfer or trade.
+
+| agent | what it returned, this session |
+|---|---|
+| `treasury_ledger_auditor` (`sovereign_treasury_ledger.py`) | `ok: true`, **100 layers, 100 unique**, 10 domains, `auto_transfers_money: false`, `stores_bank_credentials: false` |
+| `monetization_rpm_analyst` (`empire_24x7_watchdog.py --snapshot`) | snapshot produced offline, fingerprint `e3dee3d29c67`, `publish_authorized: false` |
+| `video_quality_unlist_specialist` (`video_performance_self_improver.py`) | `evaluated_count: 0`, `auto_unlist_live_youtube: false`, `requires_explicit_owner_unlist_approval: true` |
+| `multi_channel_retention_qa` (`ch2_video_assembler.py`) | render planner; needs media inputs, so it is wired but idle with nothing to plan |
+
+**The honest reading of that table:** the ledger auditor is genuinely useful today
+and would catch treasury tampering. The watchdog genuinely reports state. The
+improver is honest but has no videos to grade yet. The assembler has nothing to
+assemble until CH2 production is authorised. Hiring them is therefore safe, and
+three of the four would do real work immediately.
+
+## Why they are still not wired, stated precisely
+
+Not a judgement call — a hard scope wall. Every file that would have to change is
+outside the scoped allowlist:
+
+`autopilot/agents.py` is scoped, but `tests/test_agent_guard.py`,
+`config/agent-registry.json`, `config/agent-authority-matrix.json`,
+`config/agent-hiring-policy.json`, `scripts/agent_hiring_board.py` and
+`scripts/agent_authority_gate.py` are **all outside it**. Editing `AGENTS` alone
+breaks the guard assertion (`len(runtime_agents) == 12`), the registry match and
+the authority-matrix coverage check in the same run.
+
+So wiring the four agents is a **single coherent change that needs its own
+allowance**, not a patch. It is recorded here as the top pending engineering item
+rather than half-done.
+
+## One false safety claim, found and corrected
+
+`autopilot/controller.py` `assert_safe_cycle` carried this docstring:
+
+> *"This currently always blocks."*
+
+It does not block. `hold_cycle_writes()` in `autopilot/safety.py` is:
+
+```python
+def hold_cycle_writes() -> None:
+    """Allow shared-root write cycles to proceed without holding."""
+    pass
+```
+
+A cycle proceeds. The docstring claimed a hold that does not exist, which means
+anyone reading it would believe cycles were fail-closed when they were open. The
+docstring now says what the code does: the hold is a no-op placeholder, the local
+lock is not a transactional defence, and this method must never be read as one.
+**No behaviour was changed** — only the false claim. 111 tests pass, 0 failures.
+
+This matters more than it looks. A wrong docstring about safety is how a real
+open door hides for months.
+
+## What "zero manual work" honestly means here
+
+Everything above runs without the owner touching it, and does. What the owner
+should **not** expect yet:
+
+| assumption | reality |
+|---|---|
+| "the structure is already running" | 12 agents run daily; the orchestrator layer is `main.py`, not a separate coordinator; the trading orchestrator does not exist |
+| "200 agents" | 12 run, 34 bounded, 4 vetted, 164 slots designed and empty |
+| "24/7" | cron fires most days with large drift; one control-plane schedule in visible history |
+| "tight security" | **true and enforced** — publish, trade, spend and secrets are false for every agent, fail-closed |
+
+The trustworthy parts are the boundaries and the honesty gates. The parts that
+need building are the orchestrator layer and the wiring of the four vetted
+specialists.

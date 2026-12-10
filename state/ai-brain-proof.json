@@ -1,43 +1,20 @@
 {
   "schema": "EMPIRE_AI_BRAIN_PROOF_V1",
-  "observed_at_utc": "2026-12-10T15:02:35.083228+00:00",
+  "observed_at_utc": "2026-12-10T15:20:33.244431+00:00",
   "question": "Reply with exactly one word: GREEN",
-  "latency_seconds": 0.79,
+  "latency_seconds": 1.42,
   "result": {
-    "answered": false,
-    "answer": "",
-    "provider": null,
+    "answered": true,
+    "answer": "GREEN",
+    "provider": "gemini",
     "trail": [
       {
         "id": "gemini",
-        "state": "FAILED",
-        "reason": "http_404:{\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.0-flash is no longer available. Please update your code to use models/gemini-3.8-flash for the latest features and improvemen",
-        "error": "OSError"
-      },
-      {
-        "id": "groq",
-        "state": "FAILED",
-        "reason": "no_candidate_model_answered: llama-3.3-70b-versatile: http_403:{\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/\",\"title\":\"Error 1010: Access denied\",\"status\":403,\"detail\":\"The site owner has b",
-        "error": "ValueError"
-      },
-      {
-        "id": "github_models",
-        "state": "FAILED",
-        "reason": "no_candidate_model_answered: openai/gpt-4o-mini: non_json_body:'OK\\r\\n'",
-        "error": "ValueError"
-      },
-      {
-        "id": "huggingface",
-        "state": "FAILED",
-        "reason": "no_candidate_model_answered: meta-llama/Llama-3.1-8B-Instruct: http_402:{\"error\":\"Purchase pre-paid credits to continue using Inference Providers. Alternatively, subscribe to PRO to get monthly included credits.\"} | Qwen/Qwen2.5-7B-Instruct: http_400:{\"error\":{\"message\":\"The requested model 'Qwen/Qw",
-        "error": "ValueError"
-      },
-      {
-        "id": "qwen_local",
-        "state": "WIRED_NO_KEY"
+        "state": "OK",
+        "env_present": "GEMINI_API_KEY"
       }
     ],
-    "reason": "no_provider_answered"
+    "reason": null
   },
   "providers": [
     {
@@ -49,7 +26,7 @@
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY"
       ],
-      "model": "gemini-2.0-flash",
+      "model": "gemini-3.6-flash",
       "get_key_free": "https://aistudio.google.com/apikey"
     },
     {
@@ -60,7 +37,7 @@
       "env_expected": [
         "GROQ_API_KEY"
       ],
-      "model": "llama-3.3-70b-versatile",
+      "model": "",
       "get_key_free": "https://console.groq.com/keys"
     },
     {

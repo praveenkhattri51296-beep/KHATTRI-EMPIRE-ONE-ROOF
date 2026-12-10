@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_ENV_PRESENCE_V1",
-  "observed_at_utc": "2026-12-10T01:23:53.014399+00:00",
+  "observed_at_utc": "2026-12-10T16:41:29.599150+00:00",
   "present": {
     "TELEGRAM_BOT_TOKEN": true,
     "TELEGRAM_CHAT_ID": true,
@@ -12,21 +12,19 @@
     "GOOGLE_DRIVE_FOLDER_ID": false,
     "HF_TOKEN": true,
     "KAGGLE_KEY": false,
-    "GEMINI_API_KEY": false,
-    "GROQ_API_KEY": false,
+    "GEMINI_API_KEY": true,
+    "GROQ_API_KEY": true,
     "CH2_YOUTUBE_TOKEN": false,
     "CH3_YOUTUBE_TOKEN": false,
     "RENDER_API_KEY": false
   },
-  "present_count": 6,
+  "present_count": 8,
   "total": 15,
-  "percent": 40.0,
+  "percent": 53.3,
   "missing_required": [
     "CH2_YOUTUBE_TOKEN",
     "CH3_YOUTUBE_TOKEN",
     "DROPBOX_TOKEN",
-    "GEMINI_API_KEY",
-    "GROQ_API_KEY",
     "KAGGLE_KEY"
   ],
   "missing_optional": [

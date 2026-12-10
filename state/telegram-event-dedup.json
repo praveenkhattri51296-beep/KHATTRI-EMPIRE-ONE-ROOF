@@ -42,6 +42,12 @@
       "status": "ERROR",
       "ts": 1796872363.533315
     },
+    "2387e376f7a9fb6f1f45dfa2": {
+      "event": "Pipeline Error",
+      "lane": "CH1 (UNFORTUNATELY HUMAN)",
+      "status": "ERROR",
+      "ts": 1796911379.210506
+    },
     "303439fd6f8a4e4803562e5c": {
       "event": "Auto-Check Green",
       "lane": "EMPIRE AUTO-UPDATE",

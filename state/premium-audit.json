@@ -6,48 +6,6 @@
    "ok": false,
    "score": 10,
    "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T14:25:10.581619+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T14:25:10.584209+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T14:25:10.588300+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
    "graded_at_utc": "2026-12-08T14:25:10.591664+00:00",
    "subject": "FB-DRAFT-001",
    "failed_criteria": [
@@ -2281,7 +2239,34 @@
    "graded_at_utc": "2026-12-10T11:36:42.918265+00:00",
    "subject": "IG-DAILY-LATEST",
    "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-10T14:00:22.857104+00:00",
+   "subject": "hoovering-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-10T14:01:34.013807+00:00",
+   "subject": "hoovering-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-10T14:02:46.208901+00:00",
+   "subject": "hoovering-short-2",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-10T11:36:42.918640+00:00"
+ "updated_at_utc": "2026-12-10T14:02:46.209258+00:00"
 }

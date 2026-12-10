@@ -482,3 +482,98 @@ class RejectedBaselineUnblockTests(unittest.TestCase):
         self.assertIs(report["eligible"], False)
         self.assertIn(report["reason"], (
             "duplicate_script_and_base_image_reuse", "same_base_image_reuse_blocked"))
+
+
+class UnnamedImageDraftTests(unittest.TestCase):
+    """Two different topics must never fingerprint as the same render.
+
+    CH1's autopilot drafts carry a beat and a caption and no image name; the
+    still is chosen at render time. Those shots used to be indexed as
+    ``shot_0``, so every unnamed-image draft shared one base assets fingerprint
+    and one neural fingerprint, and the second topic ever drafted was refused as
+    ``same_base_image_reuse_blocked`` forever. The lane looked healthy and could
+    never ship a second video.
+    """
+
+    def _draft(self, tmp, name, topic, caption):
+        path = tmp / f"{name}.json"
+        path.write_text(json.dumps({
+            "topic_id": topic,
+            "title": caption,
+            "caption": caption,
+            "shots": [{"shot_id": 1, "beat": "long", "caption": caption}],
+        }))
+        return path
+
+    def test_two_unnamed_image_drafts_get_different_fingerprints(self) -> None:
+        import tempfile
+        from pathlib import Path as _Path
+        dedup = importlib.import_module("scripts.telegram_render_dedup")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = _Path(tmp)
+            a = dedup.compute_fingerprints(
+                channel="ch1", draft_path=self._draft(tmp, "a", "darvo-long-0", "DARVO explained."))
+            b = dedup.compute_fingerprints(
+                channel="ch1", draft_path=self._draft(tmp, "b", "stonewalling-long-0", "Stonewalling explained."))
+        self.assertNotEqual(a["script_id"], b["script_id"])
+        self.assertIs(a["has_asset_identity"], False)
+        self.assertIs(b["has_asset_identity"], False)
+
+    def test_a_different_topic_is_eligible_after_a_passed_render(self) -> None:
+        import tempfile
+        from pathlib import Path as _Path
+        dedup = importlib.import_module("scripts.telegram_render_dedup")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = _Path(tmp)
+            state = tmp / "dedup.json"
+            state.write_text(json.dumps({"version": 1, "sent_renders": [], "blocked_attempts": []}))
+            first = self._draft(tmp, "first", "darvo-long-0", "DARVO explained.")
+            fp = dedup.compute_fingerprints(channel="ch1", draft_path=first)
+            state.write_text(json.dumps({
+                "version": 1,
+                "sent_renders": [{
+                    "recorded_at_utc": "2026-12-06T00:00:00+00:00",
+                    "channel": "ch1",
+                    "script_id": fp["script_id"],
+                    "script_sha256": fp["script_sha256"],
+                    "video_sha256": "",
+                    "base_assets_fingerprint": fp["base_assets_fingerprint"],
+                    "neural_upgrade_fingerprint": fp["neural_upgrade_fingerprint"],
+                    "quality_verdict": "PASS",
+                }],
+                "blocked_attempts": [],
+            }))
+            second = self._draft(tmp, "second", "stonewalling-long-0", "Stonewalling explained.")
+            report = dedup.check_render_eligibility(
+                channel="ch1", draft_path=second, state_path=state,
+                clip_approvals_path=tmp / "none.json", record_blocked=False)
+        self.assertIs(report["eligible"], True, report.get("reason"))
+
+    def test_the_same_unidentified_draft_repeated_still_blocks(self) -> None:
+        import tempfile
+        from pathlib import Path as _Path
+        dedup = importlib.import_module("scripts.telegram_render_dedup")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = _Path(tmp)
+            draft = self._draft(tmp, "same", "darvo-long-0", "DARVO explained.")
+            fp = dedup.compute_fingerprints(channel="ch1", draft_path=draft)
+            state = tmp / "dedup.json"
+            state.write_text(json.dumps({
+                "version": 1,
+                "sent_renders": [{
+                    "recorded_at_utc": "2026-12-06T00:00:00+00:00",
+                    "channel": "ch1",
+                    "script_id": fp["script_id"],
+                    "script_sha256": fp["script_sha256"],
+                    "video_sha256": "",
+                    "base_assets_fingerprint": fp["base_assets_fingerprint"],
+                    "neural_upgrade_fingerprint": fp["neural_upgrade_fingerprint"],
+                    "quality_verdict": "PASS",
+                }],
+                "blocked_attempts": [],
+            }))
+            report = dedup.check_render_eligibility(
+                channel="ch1", draft_path=draft, state_path=state,
+                clip_approvals_path=tmp / "none.json", record_blocked=False)
+        self.assertIs(report["eligible"], False)
+        self.assertEqual(report["reason"], "duplicate_script_and_base_image_reuse")

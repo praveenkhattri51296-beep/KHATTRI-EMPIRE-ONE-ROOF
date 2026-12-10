@@ -137,22 +137,41 @@ def _ch2_fingerprints(episode_dir: Path) -> dict[str, Any]:
 def _draft_fingerprints(draft_path: Path, channel: str) -> dict[str, Any]:
     doc = json.loads(draft_path.read_text(encoding="utf-8")) if draft_path.is_file() else {}
     topic_id = str(doc.get("topic_id") or doc.get("id") or draft_path.stem)
-    script_sha = _sha256_obj(
-        {
-            "channel": channel,
-            "topic_id": topic_id,
-            "title": doc.get("title") or doc.get("hook") or "",
-            "narration": doc.get("narration") or doc.get("script") or "",
-            "source_url": doc.get("source_url") or "",
-        }
-    )
     shots = doc.get("shots") or doc.get("frames") or []
+    # A draft's shots usually name no image at all: the autopilot carries the beat
+    # and the caption, and the still is chosen at render time. Indexing those as
+    # "shot_0" made every such draft share one base assets fingerprint and one
+    # neural fingerprint, so the second topic ever drafted was refused forever as
+    # "same_base_image_reuse_blocked". That is not a duplicate render, it is the
+    # absence of any image identity, so absence must never be treated as a match.
     asset_ids = []
+    unnamed_shot_count = 0
+    shot_text_rows = []
     for idx, sh in enumerate(shots):
         if isinstance(sh, dict):
-            asset_ids.append(str(sh.get("image") or sh.get("image_prompt") or f"shot_{idx}"))
+            named = sh.get("image") or sh.get("image_prompt") or sh.get("asset") or sh.get("asset_id")
+            if named:
+                asset_ids.append(str(named))
+            else:
+                unnamed_shot_count += 1
+            # The caption/beat text is content, not a placeholder, and it is what
+            # actually differs between two topics.
+            text = str(sh.get("caption") or sh.get("beat") or "")
+            media = str(sh.get("image") or sh.get("sha256") or "")
+            shot_text_rows.append({"i": idx, "text": text, "media": media})
         else:
             asset_ids.append(str(sh))
+    has_asset_identity = bool(asset_ids)
+    script_source = {
+        "channel": channel,
+        "topic_id": topic_id,
+        "title": doc.get("title") or doc.get("hook") or "",
+        "narration": doc.get("narration") or doc.get("script") or "",
+        "caption": doc.get("caption") or "",
+        "source_url": doc.get("source_url") or "",
+        "shots": shot_text_rows,
+    }
+    script_sha = _sha256_obj(script_source)
     return {
         "script_id": f"{topic_id}:{script_sha[:12]}",
         "script_sha256": script_sha,
@@ -162,6 +181,10 @@ def _draft_fingerprints(draft_path: Path, channel: str) -> dict[str, Any]:
         "neural_cues_count": 0,
         "voice_cues_count": 0,
         "neural_upgrade_fingerprint": _sha256_obj({"channel": channel, "neural": False}),
+        # A draft with no named image has no image identity to compare. Callers
+        # must not read that as "matches every other draft".
+        "has_asset_identity": has_asset_identity,
+        "unidentified_shots": unnamed_shot_count,
     }
 
 
@@ -241,6 +264,11 @@ def check_render_eligibility(
         if isinstance(r, dict) and str(r.get("quality_verdict") or "").upper().startswith("PASS")
     ]
 
+    # Fingerprints only describe a real image set. A draft that names no image has
+    # nothing to compare, and treating its empty set (or its placeholder) as an
+    # equality made every unnamed-image draft look like a re-render of every other.
+    asset_identity_is_known = bool(fp.get("has_asset_identity", True))
+
     block_reason: str | None = None
     matched_entry: dict[str, Any] | None = None
 
@@ -254,9 +282,11 @@ def check_render_eligibility(
             if r.get("channel") != ch:
                 continue
             same_script = r.get("script_id") == script_id
-            same_base = r.get("base_assets_fingerprint") == base_fp
-            same_neural = r.get("neural_upgrade_fingerprint") == neural_fp
-            if same_script and same_base and same_neural:
+            # Without a known image set there is no base reuse to prove. Compare
+            # scripts only, so a genuinely repeated script still blocks.
+            same_base = asset_identity_is_known and r.get("base_assets_fingerprint") == base_fp
+            same_neural = asset_identity_is_known and r.get("neural_upgrade_fingerprint") == neural_fp
+            if same_script and (not asset_identity_is_known or (same_base and same_neural)):
                 block_reason = "duplicate_script_and_base_image_reuse"
                 matched_entry = r
                 break

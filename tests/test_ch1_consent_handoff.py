@@ -177,3 +177,47 @@ class ScopeWidenTests(unittest.TestCase):
         finally:
             if old is not None:
                 os.environ["YT_CREDENTIALS"] = old
+
+
+class PastedCredentialTests(unittest.TestCase):
+    """A secret that the rest of the empire can read must be readable here too.
+
+    CH2's and CH3's credential secrets were pasted from a phone, so they arrive
+    as messy text more often than as clean JSON -- backtick fences, smart quotes,
+    invisible characters. empire_token_lifecycle tolerates all of that and those
+    lanes run fine on it. Demanding parseable JSON at this one call site rejected
+    a secret the rest of the system was already using.
+    """
+
+    CLIENT = "682758480637-abc.apps.googleusercontent.com"
+
+    def _read(self, raw: str) -> tuple[str, str]:
+        with mock.patch.dict(os.environ, {"CH2_YT_CREDENTIALS": raw}, clear=False):
+            return handoff._creds_parts("CH2_YT_CREDENTIALS")
+
+    def test_clean_installed_json_still_works(self) -> None:
+        raw = json.dumps({"installed": {"client_id": self.CLIENT, "client_secret": "s3cret"}})
+        self.assertEqual(self._read(raw), (self.CLIENT, "s3cret"))
+
+    def test_a_backtick_fence_is_tolerated(self) -> None:
+        raw = "```\n" + json.dumps({"installed": {"client_id": self.CLIENT, "client_secret": "s3cret"}}) + "\n```"
+        self.assertEqual(self._read(raw), (self.CLIENT, "s3cret"))
+
+    def test_smart_quotes_from_a_phone_are_normalised(self) -> None:
+        raw = "{\u201cinstalled\u201d: {\u201cclient_id\u201d: \u201c" + self.CLIENT + "\u201d, \u201cclient_secret\u201d: \u201cs3cret\u201d}}"
+        self.assertEqual(self._read(raw), (self.CLIENT, "s3cret"))
+
+    def test_a_zero_width_space_does_not_break_the_client_id(self) -> None:
+        raw = json.dumps({"installed": {"client_id": self.CLIENT[:10] + "\u200b" + self.CLIENT[10:],
+                                        "client_secret": "s3cret"}})
+        cid, _ = self._read(raw)
+        self.assertNotIn("\u200b", cid)
+
+    def test_truncated_json_falls_back_to_field_extraction(self) -> None:
+        raw = '{"installed": {"client_id": "' + self.CLIENT + '", "client_secret": "s3cret"'
+        self.assertEqual(self._read(raw), (self.CLIENT, "s3cret"))
+
+    def test_a_secret_with_no_client_id_is_still_refused(self) -> None:
+        with self.assertRaises(SystemExit) as caught:
+            self._read('{"installed": {"client_secret": "s3cret"}}')
+        self.assertIn("no client_id", str(caught.exception))

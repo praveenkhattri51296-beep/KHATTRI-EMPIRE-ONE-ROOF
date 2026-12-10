@@ -455,21 +455,68 @@ copying it, so they cannot drift from the renderer:
 ### The bigger finding underneath
 
 `state/ch1-publish-approvals.json` records 22 `consumed: true` and 25 pending.
-**Every one of the 22 consumed records has `consumed_at: None`.** The most recent
-`decided_at` anywhere in the file is 2026-12-07T07:30:41Z.
+Its complete field set is `auto_approved, consumed, decided_at, description_preview,
+message_id, requested_at, status, title`.
 
-So CH1 has not completed a real upload since 3 December — and the approvals
-ledger never recorded a consumption time for any upload it claims happened. What
-that file asserts and what actually occurred do not match, and this document does
-not claim to know which is right. It is recorded here as an open discrepancy, not
-as a resolved one.
+**There is no `consumed_at` field, and never was.** An earlier draft of this
+section reported "22 consumed records with `consumed_at: None`" as a ledger
+disagreement. That was wrong: the key is absent, not null, and a missing key is
+not evidence of anything. It is corrected here rather than deleted, because
+reading a field nobody writes is the same error this document already warns about
+for `row["ok"]` in the five-lane auditor.
+
+What *is* readable from the file: the newest `decided_at` is
+`2026-12-07T07:30:41Z` and nothing has been decided since. Whether CH1 completed
+an upload after that date cannot be answered from this ledger at all — the
+information is not in it.
 
 ### Still pending
 
 - **Whether a fresh produce run now goes fully green end-to-end. Unproven.** This
   section describes the third refusal in a chain; there may be a fourth.
-- The 22 `consumed: true` / `consumed_at: None` records are unexplained and were
-  deliberately not rewritten.
+- The 22 `consumed: true` records carry no timestamp of any kind; the ledger
+  simply does not record when consumption happened, so it cannot be used to date
+  an upload. Nothing was rewritten.
 - `state/ch1-publish-quota.json` still reads `date: 2026-12-07`.
 - `scripts/ch1_video_assembler.py` and `scripts/ch2_render_technical_qc.py` are
   outside the scoped allowlist and were not touched.
+
+## End-to-end: the first clean CH1 produce run, 2026-12-10
+
+After #532 (sidecar), #533 (orientation guess) and #534 (Ken Burns travel), a
+dispatched produce run — `48598684068` — completed **success** at 17:17:04Z. It is
+the first fully green CH1 produce run observed today; the three before it all
+failed, each on a different gate, each gate correct.
+
+| step | result |
+|---|---|
+| install render deps | success |
+| produce 1 long + 2 shorts, request Telegram approval | **success** |
+| upload rendered videos as artifact | **success**, 14,801,249 bytes |
+| persist premium audit | success |
+
+The publish steps are `skipped`, not failed: a `workflow_dispatch` run does not
+carry the schedule's approval flow, so nothing was eligible to publish in that
+same run. That is the workflow's documented design, not a defect.
+
+**What this proves:** production works end to end — scripts, voice takes A/B/C,
+render, media QC, artifact. The three refusals were real gate findings and are now
+resolved at their source rather than bypassed.
+
+**What this does not prove:** that a *scheduled* run publishes. The artifact could
+not be downloaded for independent inspection — the blob host is outside this
+sandbox's network allowlist — so the pixel content of the three renders was never
+seen here. Their passing the media QC (resolution, motion, duration, audio) is
+reported by the workflow, not independently confirmed.
+
+### Pending
+
+- **Scheduled publish path still unproven.** The next non-dispatched run is the
+  real test. `CH1_AUTOPILOT_AUTO_APPROVE=true` is already set, so a scheduled run
+  should reach the uploader.
+- **25 approvals remain unconsumed** from 2026-12-09/10. They predate all three
+  fixes and were left untouched; `mark_consumed` was not edited.
+- **`state/ch1-publish-quota.json` still reads `date: 2026-12-07`.** Cosmetic —
+  the reader treats a stale date as zero uploads — and deliberately not hand-edited.
+- **`state/ch1-publish-approvals.json` cannot date an upload.** No timestamp field
+  exists for consumption; the ledger records decisions, not executions.

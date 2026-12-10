@@ -1,14 +1,14 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-09T11:33:13+00:00",
-  "ok": true,
+  "updated_at_utc": "2026-12-10T03:12:41+00:00",
+  "ok": false,
   "empire_progress": {
     "production_avg_pct": 87,
     "infra_pct": 92,
     "overall_pct": 90,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "90% L4 AUTO-PRO \u2022 278 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "90% L4 AUTO-PRO \u2022 288 PASS \u2022 75/75 Sync \u2022 CI 11/11",
   "render_probe": {
     "ok": true,
     "skipped": false,
@@ -20,10 +20,10 @@
     "removed_dirs": 0
   },
   "auto_test": {
-    "ok": true,
+    "ok": false,
     "skipped": false,
-    "tests_ran": 278,
-    "returncode": 0
+    "tests_ran": 288,
+    "returncode": 1
   },
   "ci_contract_audit": {
     "ok": true,
@@ -59,32 +59,32 @@
   "live_signal_count": 7,
   "top_live_signals": [
     {
-      "source": "NASA Breaking",
-      "title": "APOD: 2026 December 9 \u2013 Gaia Discovers Thousands of Potential Exoplanets"
-    },
-    {
       "source": "BBC Technology",
-      "title": "TikTok first company to be fined under Australia's social media ban"
+      "title": "More kids on Instagram and TikTok than before Australia's social media ban, survey shows"
     },
     {
       "source": "Hacker News",
-      "title": "Kodak Revives Microfilm for Long-Term Records Preservation"
+      "title": "Olo \u2013 A whole desktop for Linux, in the spirit of BeOS"
     },
     {
       "source": "MIT News AI & Tech",
-      "title": "Data centers can produce pollution that is detectable from space, MIT study finds"
+      "title": "Tackling society\u2019s biggest challenges with interdisciplinary expertise"
     },
     {
       "source": "Ars Technica",
-      "title": "Microsoft president says AI models converse using \"language\" humans don't understand"
+      "title": "Backblaze customer found a tracking pixel that sent user file names to LinkedIn"
     },
     {
       "source": "ScienceDaily AI",
       "title": "AI reveals a hidden weakness in the deadliest form of brain cancer"
     },
     {
-      "source": "NASA Breaking",
-      "title": "Hunting for Hidden Fires in the Amazon"
+      "source": "BBC Technology",
+      "title": "Nvidia cuts Jensen Huang's salary to $1 and warns of potential fines after alleged China spy scandal"
+    },
+    {
+      "source": "Hacker News",
+      "title": "After Oakland installed classroom air purifiers, kids missed less school"
     }
   ],
   "honesty_boundaries": {

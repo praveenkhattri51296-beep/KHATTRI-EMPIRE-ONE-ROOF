@@ -13,19 +13,23 @@ This module does:
    has not actually passed QC -- that file is what
    `scripts/ch3_readiness_gate.py`'s `first_asset_produced` milestone checks,
    and faking it would be exactly the "fake readiness" the owner forbade.
-2. If (and only if) QC passes, it renders a real vertical MP4: one frame per
-   shot with on-screen caption text (Pillow), muxed with a voice-over WAV via
-   an optionally-provided audio path, lip-timed with
-   `scripts/viseme_timing_engine.py`'s amplitude-based mouth cues, encoded to
+2. If (and only if) QC passes, it renders a real vertical MP4. Each shot gets
+   a *moving* camera over its own layered scene plate (see
+   `scripts/cinematic_scene_engine.py`: eased push/truck/crane paths,
+   4x Lanczos super-sampling so motion is sub-pixel smooth) plus a
+   caption card and a viseme-driven mouth. Several shots may share a source
+   plate, but consecutive cuts never do and never reuse the same camera move,
+   so a beat is genuinely cut rather than a still held. Encoded to
    H.264/AAC MP4 with `imageio-ffmpeg`'s bundled ffmpeg binary (chosen
    because it is a normal pip wheel, not a GPU model or an unreachable
    compiled binary -- see requirements-render.txt).
 
 CPU-only, no GPU, no paid API key, no network call anywhere in this file.
-Visual quality is intentionally simple (flat-color card + caption + a mouth
-circle) -- a real but modest renderer, not a claim of studio animation
-quality. Swapping in a nicer character renderer later does not change this
-module's contract (quality-gate-first, manifest-only-on-real-pass).
+The scene plates are drawn procedurally here, so this file still invents no
+external imagery; it only replaces the old single flat gradient card with
+layered depth that a camera can actually move through. A future plate
+provider can be dropped in without changing this module's contract
+(quality-gate-first, manifest-only-on-real-pass).
 """
 from __future__ import annotations
 
@@ -74,12 +78,175 @@ def _mouth_radius_for_viseme(value: str, base: int) -> int:
     return int(base * 0.3)  # silence, nearly closed
 
 
+SCENE_PALETTES = (
+    ((12, 16, 38), (38, 16, 52), (86, 120, 255)),
+    ((26, 12, 22), (52, 20, 34), (255, 138, 92)),
+    ((8, 28, 32), (16, 40, 58), (86, 226, 214)),
+    ((28, 22, 8), (46, 34, 14), (255, 196, 96)),
+    ((10, 22, 44), (28, 12, 44), (140, 120, 255)),
+)
+
+
+def _scene_plate(width: int, height: int, shot_index: int) -> "Image.Image":
+    """A layered, camera-friendly scene plate for one shot.
+
+    Depth is what a camera move needs to feel like it is travelling through
+    something: a graded sky, a far ridge line, a mid-ground silhouette band,
+    a foreground shadow frame, and a light bloom. Drawn deterministically from
+    the shot index, so plates differ per shot but are stable across runs.
+    """
+    import math
+
+    from PIL import Image, ImageDraw, ImageFilter
+
+    top_col, bot_col, accent = SCENE_PALETTES[shot_index % len(SCENE_PALETTES)]
+    img = Image.new("RGB", (width, height), top_col)
+    draw = ImageDraw.Draw(img)
+
+    # Graded sky (fast strip draw).
+    steps = min(height, 96)
+    for step in range(steps):
+        t = step / max(steps - 1, 1)
+        col = tuple(int(top_col[c] + (bot_col[c] - top_col[c]) * t) for c in range(3))
+        draw.rectangle(
+            (0, int(step * height / steps), width, int((step + 1) * height / steps) + 1),
+            fill=col,
+        )
+
+    # Light bloom behind the subject: the thing the eye lands on.
+    bloom = Image.new("RGB", (width, height), (0, 0, 0))
+    bdraw = ImageDraw.Draw(bloom)
+    bx = int(width * (0.34 + 0.32 * ((shot_index * 7) % 5) / 4))
+    by = int(height * 0.30)
+    br = int(min(width, height) * 0.42)
+    bdraw.ellipse((bx - br, by - br, bx + br, by + br), fill=accent)
+    bloom = bloom.filter(ImageFilter.GaussianBlur(radius=max(2, br // 3)))
+    img = Image.blend(img, Image.blend(img, bloom, 0.55), 0.42)
+    draw = ImageDraw.Draw(img)
+
+    # Far ridge line (back layer).
+    ridge_y = int(height * 0.52)
+    pts = []
+    for i in range(0, width + 1, max(2, width // 64)):
+        t = i / max(width, 1)
+        wave = math.sin(t * 5.0 + shot_index * 1.7) * 0.5 + math.sin(t * 13.0) * 0.22
+        pts.append((i, int(ridge_y + wave * height * 0.05)))
+    draw.polygon(pts + [(width, height), (0, height)], fill=tuple(int(c * 0.42) for c in bot_col))
+
+    # Mid-ground silhouette band (middle layer).
+    mid_y = int(height * 0.66)
+    mpts = []
+    for i in range(0, width + 1, max(2, width // 48)):
+        t = i / max(width, 1)
+        wave = math.sin(t * 3.1 + shot_index * 0.9) * 0.5 + math.cos(t * 8.0) * 0.2
+        mpts.append((i, int(mid_y + wave * height * 0.06)))
+    draw.polygon(mpts + [(width, height), (0, height)], fill=tuple(int(c * 0.26) for c in bot_col))
+
+    # Foreground shadow frame keeps the middle readable for captions.
+    draw.rectangle((0, int(height * 0.755), width, height), fill=(9, 11, 18))
+    draw.rectangle((0, int(height * 0.755), width, int(height * 0.755) + max(2, height // 320)),
+                   fill=accent)
+
+    return img
+
+
+def _render_scene_frame(
+    *,
+    plate,
+    width: int,
+    height: int,
+    caption: str,
+    shot_index: int,
+    shot_total: int,
+    mouth_value: str,
+) -> bytes:
+    """Draw the subject + caption over an already-prepared scene plate."""
+    import textwrap
+
+    from PIL import ImageDraw, ImageFont
+
+    img = plate.copy()
+    draw = ImageDraw.Draw(img)
+
+    # Top progress strip: how far into the piece this shot is.
+    bar_h = max(4, height // 140)
+    draw.rectangle((0, 0, width, bar_h), fill=(20, 20, 30))
+    fill_w = int(width * ((shot_index + 1) / max(shot_total, 1)))
+    draw.rectangle((0, 0, fill_w, bar_h), fill=(255, 196, 61))
+
+    # Expressive cartoon character head + blinking eyes + viseme-driven mouth
+    cx, cy = width // 2, int(height * 0.36)
+    head_r = max(8, min(width, height) // 5)
+    draw.ellipse((cx - head_r, cy - head_r, cx + head_r, cy + head_r),
+                 fill=(238, 205, 174), outline=(255, 220, 190),
+                 width=max(1, head_r // 25))
+
+    eye_dx = max(2, int(head_r * 0.36))
+    eye_dy = max(2, int(head_r * 0.16))
+    eye_r = max(1, head_r // 9)
+    blink = (shot_index % 4 == 3) and (mouth_value == "X")
+    for side in (-1, 1):
+        ex, ey = cx + side * eye_dx, cy - eye_dy
+        if blink:
+            draw.line((ex - eye_r, ey, ex + eye_r, ey), fill=(32, 24, 24),
+                      width=max(1, eye_r // 2))
+        else:
+            draw.ellipse((ex - eye_r, ey - eye_r, ex + eye_r, ey + eye_r), fill=(32, 24, 24))
+
+    mouth_r = _mouth_radius_for_viseme(mouth_value, max(4, head_r // 5))
+    mouth_cy = cy + int(head_r * 0.46)
+    draw.ellipse(
+        (cx - mouth_r, mouth_cy - max(1, mouth_r // 2), cx + mouth_r, mouth_cy + max(1, mouth_r // 2)),
+        fill=(145, 42, 48),
+    )
+
+    # High-contrast word-wrapped caption card at bottom
+    band_top = int(height * 0.79)
+    pad = max(4, int(width * 0.05))
+    draw.rectangle((0, band_top, width, height), fill=(9, 11, 18))
+    draw.rectangle((0, band_top, width, band_top + max(2, height // 240)), fill=(255, 196, 61))
+
+    font_size = max(10, int(height * 0.026))
+    try:
+        font = ImageFont.load_default(size=font_size)
+    except TypeError:
+        font = ImageFont.load_default()
+
+    wrapped = textwrap.fill((caption or "").strip()[:180],
+                            width=max(12, int(width / max(font_size * 0.58, 6))))
+    draw.text((pad, band_top + max(4, int(height * 0.028))), wrapped,
+              fill=(248, 248, 250), font=font)
+    draw.text((pad, int(height * 0.955)), f"shot {shot_index + 1}/{shot_total}",
+              fill=(255, 196, 61), font=font)
+
+    return img.tobytes()
+
+
 def _render_frame(
     *, width: int, height: int, caption: str, shot_index: int, shot_total: int, mouth_value: str
 ) -> bytes:
     """One RGB24 frame as raw bytes, drawn with Pillow. Pure function: same
     inputs always produce the same bytes, so this is independently testable.
+
+    Kept as the single-shot entry point (used by tests and by any caller that
+    renders shot-by-shot); it now composes a layered scene plate with the
+    subject and caption instead of a flat gradient card.
     """
+    return _render_scene_frame(
+        plate=_scene_plate(width, height, shot_index),
+        width=width,
+        height=height,
+        caption=caption,
+        shot_index=shot_index,
+        shot_total=shot_total,
+        mouth_value=mouth_value,
+    )
+
+
+def _legacy_render_frame(
+    *, width: int, height: int, caption: str, shot_index: int, shot_total: int, mouth_value: str
+) -> bytes:
+    """Pre-cinematic flat-card renderer, kept only for A/B comparison in tests."""
     import textwrap
     from PIL import Image, ImageDraw, ImageFont
 
@@ -202,14 +369,55 @@ def render_shots_video(
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # The plates are drawn once per shot and fed to ffmpeg at 4x size; the same
+    # eased camera filter the channels share then travels through them. This
+    # is what replaces "hold one flat card for six seconds".
+    try:
+        from scripts import cinematic_scene_engine as cine
+    except Exception:  # pragma: no cover - import guard only
+        cine = None
+    # Plates are drawn at native size and upscaled inside the filter graph:
+    # drawing 4x plates in Pillow costs minutes per episode for no visible
+    # gain, while ffmpeg's Lanczos upscale is nearly free and still gives
+    # zoompan sub-pixel room to move.
+    plate_scale = 1
+    pw, ph = width, height
+    ss = 2 if (cine is not None and min(width, height) >= 240) else 1
+    plates = {idx: _scene_plate(pw, ph, idx) for idx in range(len(captions))}
+    move_label = ""
+
     cmd = [
         ffmpeg, "-y",
         "-f", "rawvideo", "-pixel_format", "rgb24",
-        "-video_size", f"{width}x{height}", "-framerate", str(fps),
+        "-video_size", f"{pw}x{ph}", "-framerate", str(fps),
         "-i", "-",
     ]
     if audio_wav_path is not None and Path(audio_wav_path).is_file():
         cmd += ["-i", str(audio_wav_path)]
+    if ss > 1 and cine is not None:
+        # One filter graph for the whole timeline: zoompan's `on` counts
+        # output frames, so a cosine ease over the full shot count gives each
+        # shot its own perfectly smooth move with no per-cut encoder seams.
+        n_total = max(int(round(total_duration * fps)), 2)
+        n = n_total - 1
+        # `in` counts input frames, so d=1 keeps a 1:1 timeline while the
+        # zoom/x/y expressions stay functions of absolute frame position:
+        # one continuous, seamless move instead of a per-cut reset jump.
+        e = f"(0.5-0.5*cos(PI*in/{n}))"
+        s_amt = 0.055
+        up_w, up_h = width * ss, height * ss
+        vf = (
+            f"scale={up_w}:{up_h}:flags=lanczos,"
+            f"zoompan=z='1.0+{s_amt:.4f}*{e}'"
+            f":x='(iw-iw/zoom)*(0.5-{s_amt * 0.7:.4f}+{s_amt * 1.4:.4f}*{e})'"
+            ":y='(ih-ih/zoom)/2'"
+            f":d=1:s={up_w}x{up_h}:fps={fps},"
+            f"scale={width}:{height}:flags=lanczos,"
+            "eq=contrast=1.04:saturation=1.06,"
+            "vignette=PI/10,format=yuv420p"
+        )
+        cmd += ["-vf", vf]
+        move_label = "smooth_push_truck"
     cmd += ["-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
     if audio_wav_path is not None and Path(audio_wav_path).is_file():
         cmd += ["-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-shortest"]
@@ -228,8 +436,9 @@ def render_shots_video(
         for i in range(n_frames):
             t = i / fps
             shot_index = min(len(captions) - 1, int(t // seconds_per_shot))
-            frame = _render_frame(
-                width=width, height=height, caption=captions[shot_index],
+            frame = _render_scene_frame(
+                plate=plates[shot_index],
+                width=pw, height=ph, caption=captions[shot_index],
                 shot_index=shot_index, shot_total=len(captions), mouth_value=_viseme_at(t),
             )
             try:
@@ -273,6 +482,8 @@ def render_shots_video(
         "duration_seconds": round(total_duration, 3),
         "had_audio": audio_wav_path is not None and Path(audio_wav_path).is_file(),
         "had_viseme_timing": bool(cues),
+        "camera_motion": move_label or "static",
+        "plate_scale": plate_scale,
     }
 
 

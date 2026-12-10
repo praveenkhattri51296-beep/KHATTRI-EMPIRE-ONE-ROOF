@@ -392,6 +392,48 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
             self.assertTrue(plan["shots"][0]["image"].endswith("CHAR_TRIO_V4_OWNER_PICK.png"))
 
 
+    def test_a_real_rendered_cut_passes_technical_qc(self):
+        """The plan is only half the proof; a cut has to survive ffmpeg and QC.
+
+        This renders one real shot from the episode through the same Ken Burns
+        filter the assembler uses, then runs the technical QC over it. If the
+        motion filter or the encoder settings ever stop producing a valid,
+        moving, properly sized clip, this fails instead of shipping.
+        """
+        import shutil
+        import subprocess
+        import tempfile
+        from scripts import ch2_render_technical_qc as qc
+
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            try:
+                import imageio_ffmpeg
+                ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            except Exception:
+                self.skipTest("no ffmpeg available")
+        plan = assembler.build_render_plan(EP01_DIR)
+        shot = next(e for e in plan["shots"] if e["shot_id"] not in ("TITLE-CARD",))
+        image = ROOT / shot["image"]
+        self.assertTrue(image.is_file(), image)
+        duration = min(float(shot["duration_seconds"]), 3.0)
+        filt = assembler._ken_burns_filter("zoom_in_slow", max(2, int(duration * 30)),
+                                           1920, 1080, 30, duration)
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "cut.mp4"
+            done = subprocess.run([
+                ffmpeg, "-y", "-loop", "1", "-i", str(image),
+                "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+                "-vf", filt, "-t", str(duration), "-c:v", "libx264", "-preset", "veryfast",
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(out),
+            ], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr[-400:])
+            report = qc.evaluate_video(out, min_duration_sec=1, max_duration_sec=600)
+        self.assertIs(report["ok"], True, report.get("failures"))
+        self.assertEqual(report["probe"]["width"], 1920)
+        self.assertEqual(report["probe"]["height"], 1080)
+
+
 
 if __name__ == "__main__":
     unittest.main()

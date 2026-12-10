@@ -181,6 +181,7 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/ch1_voiceover.py',
     'scripts/ch1_youtube_publish.py',
     'scripts/ch3_asset_render_engine.py',
+    'scripts/cinematic_scene_engine.py',
     'scripts/empire_studio_assets.py',
     'scripts/owner_voice_theme_heal.py',
     'scripts/scoped_pr_validation.py',
@@ -189,6 +190,7 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'tests/test_ch1_voiceover.py',
     'tests/test_ch1_youtube_publish.py',
     'tests/test_ch3_asset_render_engine.py',
+    'tests/test_ch3_cinematic_motion.py',
     'tests/test_kit_v1123_loop.py',
 })
 
@@ -418,6 +420,7 @@ SCOPED_PATHS = frozenset({
     'scripts/ch1_voiceover.py',
     'scripts/ch1_youtube_publish.py',
     'scripts/ch3_asset_render_engine.py',
+    'scripts/cinematic_scene_engine.py',
     'scripts/ch3_youtube_publish.py',
     'scripts/ci_artifact_secret_gate.py',
     'scripts/ci_digest_evidence.py',
@@ -461,6 +464,7 @@ SCOPED_PATHS = frozenset({
     'tests/test_ch1_youtube_publish.py',
     'tests/test_ch2_plan_continuity.py',
     'tests/test_ch3_asset_render_engine.py',
+    'tests/test_ch3_cinematic_motion.py',
     'tests/test_ch3_decision_engine.py',
     'tests/test_ch3_live_feed_and_publish.py',
     'tests/test_ch3_quality_gate.py',

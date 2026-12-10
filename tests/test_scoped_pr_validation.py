@@ -810,6 +810,14 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/ch2_video_assembler.py',
             'tests/test_ch2_video_assembler.py',
         }
+        expected_changes |= {
+            # PR #508: CH3's renderer held one flat gradient card per shot, which
+            # is the slideshow the owner rejected. It now uses the shared camera
+            # engine (eased moves over layered plates) plus a motion regression
+            # test that measures real frames from real ffmpeg encodes.
+            'scripts/cinematic_scene_engine.py',
+            'tests/test_ch3_cinematic_motion.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

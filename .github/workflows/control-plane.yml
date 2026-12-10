@@ -491,6 +491,7 @@ jobs:
               'scripts/ch1_voiceover.py',
               'scripts/ch1_youtube_publish.py',
               'scripts/ch3_asset_render_engine.py',
+              'scripts/cinematic_scene_engine.py',
               'scripts/empire_studio_assets.py',
               'scripts/owner_voice_theme_heal.py',
               'scripts/scoped_pr_validation.py',
@@ -499,6 +500,7 @@ jobs:
               'tests/test_ch1_voiceover.py',
               'tests/test_ch1_youtube_publish.py',
               'tests/test_ch3_asset_render_engine.py',
+              'tests/test_ch3_cinematic_motion.py',
               'tests/test_kit_v1123_loop.py',
           })
 
@@ -728,6 +730,7 @@ jobs:
               'scripts/ch1_voiceover.py',
               'scripts/ch1_youtube_publish.py',
               'scripts/ch3_asset_render_engine.py',
+              'scripts/cinematic_scene_engine.py',
               'scripts/ch3_youtube_publish.py',
               'scripts/ci_artifact_secret_gate.py',
               'scripts/ci_digest_evidence.py',
@@ -771,6 +774,7 @@ jobs:
               'tests/test_ch1_youtube_publish.py',
               'tests/test_ch2_plan_continuity.py',
               'tests/test_ch3_asset_render_engine.py',
+              'tests/test_ch3_cinematic_motion.py',
               'tests/test_ch3_decision_engine.py',
               'tests/test_ch3_live_feed_and_publish.py',
               'tests/test_ch3_quality_gate.py',
@@ -2455,6 +2459,7 @@ jobs:
                             'scripts/channel_kit_operations_gate.py',
                             'scripts/ci_artifact_secret_gate.py',
                             'scripts/ci_digest_evidence.py',
+                            'scripts/cinematic_scene_engine.py',
                             'scripts/content_safety_checks.py',
                             'scripts/control_plane_coverage_gate.py',
                             'scripts/disaster_recovery_drill.py',
@@ -2536,6 +2541,7 @@ jobs:
                             'tests/test_ch2_plan_continuity.py',
                             'tests/test_ch2_video_assembler.py',
                             'tests/test_ch3_asset_render_engine.py',
+                            'tests/test_ch3_cinematic_motion.py',
                             'tests/test_ch3_decision_engine.py',
                             'tests/test_ch3_live_feed_and_publish.py',
                             'tests/test_ch3_quality_gate.py',
@@ -2622,7 +2628,7 @@ jobs:
                             'toonbaazi/production/owner-autonomy-grant.json',
                             'toonbaazi/production/receipt-contract.json',
                             'toonbaazi/production/rights-clearance-contract.json',
-                            # END MAIN SCOPED PATHS
+          # END MAIN SCOPED PATHS
           )
           def fail(msg):
               print('Scoped main push guard failed: ' + msg, file=sys.stderr)

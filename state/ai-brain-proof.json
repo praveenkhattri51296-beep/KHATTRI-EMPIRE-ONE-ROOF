@@ -1,8 +1,8 @@
 {
   "schema": "EMPIRE_AI_BRAIN_PROOF_V1",
-  "observed_at_utc": "2026-12-10T03:26:09.519527+00:00",
+  "observed_at_utc": "2026-12-10T15:02:35.083228+00:00",
   "question": "Reply with exactly one word: GREEN",
-  "latency_seconds": 0.61,
+  "latency_seconds": 0.79,
   "result": {
     "answered": false,
     "answer": "",
@@ -10,11 +10,15 @@
     "trail": [
       {
         "id": "gemini",
-        "state": "WIRED_NO_KEY"
+        "state": "FAILED",
+        "reason": "http_404:{\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.0-flash is no longer available. Please update your code to use models/gemini-3.8-flash for the latest features and improvemen",
+        "error": "OSError"
       },
       {
         "id": "groq",
-        "state": "WIRED_NO_KEY"
+        "state": "FAILED",
+        "reason": "no_candidate_model_answered: llama-3.3-70b-versatile: http_403:{\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/\",\"title\":\"Error 1010: Access denied\",\"status\":403,\"detail\":\"The site owner has b",
+        "error": "ValueError"
       },
       {
         "id": "github_models",
@@ -39,8 +43,8 @@
     {
       "id": "gemini",
       "label": "Google AI Studio (Gemini free tier)",
-      "state": "WIRED_NO_KEY",
-      "env_present": null,
+      "state": "KEY_PRESENT",
+      "env_present": "GEMINI_API_KEY",
       "env_expected": [
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY"
@@ -51,8 +55,8 @@
     {
       "id": "groq",
       "label": "Groq (free tier)",
-      "state": "WIRED_NO_KEY",
-      "env_present": null,
+      "state": "KEY_PRESENT",
+      "env_present": "GROQ_API_KEY",
       "env_expected": [
         "GROQ_API_KEY"
       ],

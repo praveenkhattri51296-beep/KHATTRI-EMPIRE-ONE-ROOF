@@ -41,13 +41,15 @@ jobs:
           EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CH2_YT_CREDENTIALS: ${{ secrets.CH2_YT_CREDENTIALS }}
+          CH2_YT_TOKENS_MAIN: ${{ secrets.CH2_YT_TOKENS_MAIN }}
           AUTO_APPROVE: ${{ vars.CH1_AUTOPILOT_AUTO_APPROVE }}
           PRODUCE_ENABLED: ${{ vars.CH1_AUTOPILOT_PRODUCE_ENABLED }}
           PUBLISH_ENABLED: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED }}
         run: |
           s() { if [ -n "$1" ]; then printf SET; else printf MISSING; fi; }
           v() { printf '%s' "${1:-unset}"; }
-          DESC="YT=$(s "$YT_CREDENTIALS")/$(s "$YT_TOKENS_MAIN") CHID=$(s "$EXPECTED_CHANNEL_ID") TG=$(s "$TELEGRAM_BOT_TOKEN")/$(s "$TELEGRAM_CHAT_ID") AUTOAPPROVE=$(v "$AUTO_APPROVE") PRODUCE=$(v "$PRODUCE_ENABLED") PUBLISH=$(v "$PUBLISH_ENABLED")"
+          DESC="YT=$(s "$YT_CREDENTIALS")/$(s "$YT_TOKENS_MAIN") CH2=$(s "$CH2_YT_CREDENTIALS")/$(s "$CH2_YT_TOKENS_MAIN") CHID=$(s "$EXPECTED_CHANNEL_ID") TG=$(s "$TELEGRAM_BOT_TOKEN")/$(s "$TELEGRAM_CHAT_ID") AUTOAPPROVE=$(v "$AUTO_APPROVE") PRODUCE=$(v "$PRODUCE_ENABLED") PUBLISH=$(v "$PUBLISH_ENABLED")"
           curl -sS -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \

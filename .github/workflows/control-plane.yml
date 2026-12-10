@@ -2665,7 +2665,8 @@ jobs:
                             'toonbaazi/production/owner-autonomy-grant.json',
                             'toonbaazi/production/receipt-contract.json',
                             'toonbaazi/production/rights-clearance-contract.json',
-          # END MAIN SCOPED PATHS
+                            'tests/test_pillar_control_plane_report.py',
+                            # END MAIN SCOPED PATHS
           )
           def fail(msg):
               print('Scoped main push guard failed: ' + msg, file=sys.stderr)

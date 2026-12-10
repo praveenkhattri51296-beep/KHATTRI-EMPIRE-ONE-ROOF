@@ -173,6 +173,7 @@
     "state/full-inventory.json",
     "state/workflow-heartbeat.json",
     "tests/test_full_inventory.py",
+    "tests/test_pillar_control_plane_report.py",
     "tests/test_resume_brief_and_heartbeat.py",
     "tools/build_laptop_kit.py",
     "toonbaazi/production/owner-autonomy-grant.json"

@@ -445,6 +445,12 @@ def _write_redacted_state(path: Path, report: dict[str, Any]) -> None:
                 "ok": bool(c.get("ok")),
                 "configured": bool(c.get("configured")),
                 "mode": str(c.get("mode")),
+                # The provider's own reason, already redacted against every
+                # credential part before it reaches here. Without it a lane
+                # reads as a bare "HTTP_400" and nobody can tell a revoked
+                # refresh token from a wrong client or a bad clock; the detail
+                # is what turns that into a one-line fix. Absent on success.
+                **({"detail": str(c["detail"])[:400]} if c.get("detail") else {}),
             }
             for c in lanes
         },

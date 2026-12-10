@@ -713,8 +713,35 @@ def publish_approved() -> dict[str, Any]:
             failed.append({"video_sha256": video_sha256, "reason": f"unexpected_error:{type(exc).__name__}: {exc}"})
 
     _save_manifest(manifest)
+    # A poll that finds nothing to do must not report success. `ok: not failed`
+    # is vacuously true when the manifest is missing or empty, so every run after
+    # the producer's artifact failed to restore reported a green publish step
+    # while uploading nothing -- the exact silent-success this lane already
+    # suffered. Distinguish the three honest states instead:
+    #   * published something                  -> ok
+    #   * had work and every video failed      -> not ok
+    #   * had no manifest at all               -> not ok; the videos the owner
+    #                                             approved were never visible to
+    #                                             this runner, which is a real
+    #                                             failure, not a quiet no-op
+    #   * had a manifest but nothing approved  -> ok, and says so plainly
+    nothing_to_do = not (published or still_pending or quota_deferred
+                         or already_published or failed)
+    if nothing_to_do:
+        reason = "no_pending_videos_manifest"
+        ok = False
+    elif quota_deferred and not published and not failed:
+        # Every approved video was held back only by the daily quota. That is a
+        # deferral, not a failure -- but it must be visible, never a silent pass.
+        reason = "quota_deferred_all"
+        ok = True
+    else:
+        reason = "ok" if not failed else "some_videos_failed"
+        ok = not failed
     return {
-        "ok": not failed,
+        "ok": ok,
+        "reason": reason,
+        "nothing_to_do": nothing_to_do,
         "published": published,
         "still_pending": still_pending,
         "quota_deferred": quota_deferred,

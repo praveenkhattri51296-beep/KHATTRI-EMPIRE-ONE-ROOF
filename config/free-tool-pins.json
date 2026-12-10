@@ -126,10 +126,38 @@
       "role": "lifetime clone of irreplaceable owner assets (private repo)",
       "tool": "huggingface_hub",
       "verified": "63 files / 153.6 MiB uploaded successfully on 2026-12-08"
+    },
+    {
+      "tool": "ffmpeg aevalsrc (sine synthesis)",
+      "role": "original music bed and SFX, no third-party track",
+      "pin": "ffmpeg aevalsrc filter, already emitting the CH1 drone in scripts/ch1_video_assembler.py",
+      "card_required": false,
+      "locked_in": [
+        "scripts/ch1_video_assembler.py"
+      ],
+      "licence": "self-generated: the audio is computed from sine waves at render time, so there is no third-party work, no licence to obtain, no attribution to owe and nothing for Content ID to match",
+      "why_not_a_music_api": "Checked 2026-12-10 and rejected every free catalogue for this use: Jamendo's free API is non-commercial only (a monetised channel is commercial) and forbids caching, Free Music Archive shut its API down, Pixabay has no music API at all, Freesound negotiates commercial API use case by case and needs OAuth. A CC-BY track also still needs attribution and can carry a Content ID registration even when the licence permits the use. Synthesising the bed avoids all of it."
+    },
+    {
+      "tool": "owner-recorded voice (Kokoro ONNX + Edge TTS)",
+      "role": "all spoken audio; no stock voice, no third-party sample",
+      "pin": "already pinned above as TTS; listed here for the zero-manual audio path",
+      "card_required": false,
+      "locked_in": [
+        "scripts/ch1_voiceover.py",
+        "scripts/owner_voice_theme_heal.py"
+      ],
+      "licence": "generated from the owner's own text at render time"
     }
   ],
   "purpose": "Lifetime pin of every free tool this empire depends on: version, where it is locked, and whether a paid card is ever required.",
   "readonly": true,
   "schema": "FREE_TOOL_PINS_V1",
-  "truth": "A pin exists only for a tool that already appears in this repository. Tools the owner listed but which have no adapter are listed as not pinned, so the pin file can never be mistaken for coverage."
+  "truth": "A pin exists only for a tool that already appears in this repository. Tools the owner listed but which have no adapter are listed as not pinned, so the pin file can never be mistaken for coverage.",
+  "audio_rule": {
+    "zero_manual": true,
+    "no_third_party_track": true,
+    "content_id_surface": "sine synthesis produces no fingerprintable third-party work",
+    "if_a_real_track_is_ever_added": "a source entry must be added to config/ch3-asset-rights-ledger.json and independently marked cleared before rights_cleared can be true; this file does not pre-clear anything"
+  }
 }

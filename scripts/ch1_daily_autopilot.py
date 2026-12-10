@@ -872,6 +872,42 @@ def _emit_verdict_annotation(result: dict[str, Any]) -> None:
     print("::%s title=CH1 PUBLISH %s::%s" % (level, reason, message))
 
 
+def _emit_produce_annotation(result: dict[str, Any]) -> None:
+    """Report what production actually achieved, including what it withheld.
+
+    A produce cycle can exit 0 while writing NOTHING to the manifest: a video
+    that renders but fails the premium grade gate is appended to
+    `premium_blocked` and skipped before its manifest entry is written. The
+    render still lands in the artifact (so the artifact looks healthy and is
+    ~15 MB), the run is green, and the publish job later finds an empty manifest
+    and has nothing to upload. That exact combination is what made this lane look
+    successful while publishing nothing, so the counts are surfaced here.
+    """
+    requested = result.get("requested") or []
+    blocked = result.get("premium_blocked") or []
+    parts = [
+        "dry_run=%s" % result.get("dry_run"),
+        "requested=%d" % len(requested),
+        "premium_blocked=%d" % len(blocked),
+    ]
+    if result.get("approval_failures"):
+        parts.append("approval_failures=%d" % len(result["approval_failures"]))
+    if blocked and isinstance(blocked[0], dict):
+        parts.append("first_blocked=%s" % str(blocked[0].get("slug", ""))[:80])
+        parts.append("score=%s" % str(blocked[0].get("score", ""))[:20])
+        failed = blocked[0].get("failed")
+        if isinstance(failed, list) and failed:
+            parts.append("failed_criteria=%s" % ",".join(str(x) for x in failed)[:160])
+    if not requested and blocked:
+        level, title = "warning", "CH1 PRODUCE nothing became publishable"
+    elif not requested:
+        level, title = "warning", "CH1 PRODUCE wrote no pending video"
+    else:
+        level, title = "notice", "CH1 PRODUCE %d pending" % len(requested)
+    message = " ".join(parts).replace("\n", " ").replace("\r", " ")
+    print("::%s title=%s::%s" % (level, title, message))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -899,6 +935,8 @@ def main(argv: list[str] | None = None) -> int:
     # reach, so an operator (or an agent) could see that step 7 failed but not
     # WHY. The annotation travels over the API and is readable, which turns a
     # bare "exit code 1" into the actual reason and counts.
+    if args.produce:
+        _emit_produce_annotation(result)
     _emit_verdict_annotation(result)
     return 0 if result.get("ok") else 1
 

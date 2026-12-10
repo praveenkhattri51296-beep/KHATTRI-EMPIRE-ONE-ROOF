@@ -22,6 +22,7 @@ on:
         options:
           - print-url
           - exchange
+          - check-pat
       code:
         description: Only for mode=exchange. The code= value from the address bar.
         required: false
@@ -125,6 +126,33 @@ jobs:
           }, indent=2))
           raise SystemExit(0 if stored else 1)
           PY
+
+      - name: Diagnostic - does GH_SECRETS_SYNC_TOKEN actually work
+        if: ${{ inputs.mode == 'check-pat' }}
+        env:
+          GH_SECRETS_SYNC_TOKEN: ${{ secrets.GH_SECRETS_SYNC_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          if [ -z "${GH_SECRETS_SYNC_TOKEN:-}" ]; then
+            printf '::error title=PAT missing::GH_SECRETS_SYNC_TOKEN is empty or not visible to this repo\n'
+            exit 1
+          fi
+          echo "PAT is present (length ${#GH_SECRETS_SYNC_TOKEN})."
+          # Never print the token. Only the HTTP status of a harmless read that
+          # needs the same repo-admin scope the secret write needs.
+          status=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer ${GH_SECRETS_SYNC_TOKEN}" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/secrets/public-key")
+          echo "public-key read -> HTTP ${status}"
+          case "$status" in
+            200) printf '::notice title=PAT OK::PAT can read repo secrets; the write will work\n' ;;
+            401) printf '::error title=PAT invalid::PAT is expired or revoked (HTTP 401)\n'; exit 1 ;;
+            403) printf '::error title=PAT lacks scope::PAT is valid but missing the repo scope, or is not allowed to write Actions secrets (HTTP 403)\n'; exit 1 ;;
+            404) printf '::error title=PAT cannot see repo::HTTP 404 - the PAT cannot see this repository; for a fine-grained token, add this repo under Repository access\n'; exit 1 ;;
+            *)   printf '::error title=PAT check failed::unexpected HTTP %s\n' "$status"; exit 1 ;;
+          esac
 
       - name: Note how the write is confirmed
         if: ${{ inputs.mode == 'exchange' }}

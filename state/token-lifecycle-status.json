@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_TOKEN_LIFECYCLE_STATE_V1",
-  "checked_at_utc": "2026-12-09T21:39:21+00:00",
+  "checked_at_utc": "2026-12-10T03:31:51+00:00",
   "ok": false,
   "configured_count": 6,
   "healthy_count": 5,
@@ -10,7 +10,8 @@
     "CH1": {
       "ok": false,
       "configured": true,
-      "mode": "HTTP_400"
+      "mode": "HTTP_400",
+      "detail": "{\n  \"error\": \"invalid_grant\",\n  \"error_description\": \"Token has been expired or revoked.\"\n}"
     },
     "CH2": {
       "ok": true,

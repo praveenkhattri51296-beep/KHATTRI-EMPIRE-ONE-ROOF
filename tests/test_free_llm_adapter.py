@@ -251,6 +251,71 @@ class RetiredModelIdTests(unittest.TestCase):
         self.assertIn("b", message)
 
 
+class KeepGoingPastBillingWallTests(unittest.TestCase):
+    """A 402 means "this model wants money", never "the chain is finished".
+
+    The owner's rule: take it where it is free, and do not stop. The Hugging
+    Face router answers 402 for gated repos on a token with no credits, so a
+    paid wall has to be skipped and named, not treated as the end of the hop.
+    """
+
+    def setUp(self):
+        self.provider = {"id": "huggingface", "label": "HF",
+                         "url": "https://router.huggingface.co/v1/chat/completions",
+                         "model": "", "model_candidates": ("gated/paid-model", "free/small-model")}
+
+    def test_a_402_is_named_as_a_billing_wall_and_the_next_model_still_runs(self):
+        calls = []
+
+        def fake_post(url, payload, headers):
+            calls.append(payload["model"])
+            if payload["model"] == "gated/paid-model":
+                raise OSError('http_402:{"error":"Purchase pre-paid credits to continue"}')
+            return {"choices": [{"message": {"content": "free jawab"}}]}
+
+        with mock.patch.object(adapter, "_post_json", side_effect=fake_post):
+            text = adapter._call_openai_style(self.provider, "k", "p", "s")
+
+        self.assertEqual(text, "free jawab")
+        self.assertEqual(calls, ["gated/paid-model", "free/small-model"])
+        self.assertEqual(self.provider["model"], "free/small-model")
+
+    def test_free_models_are_ordered_ahead_of_gated_ones(self):
+        hf = next(p for p in adapter.PROVIDERS if p["id"] == "huggingface")
+        candidates = list(hf["model_candidates"])
+        self.assertLess(candidates.index("HuggingFaceTB/SmolLM3-3B"),
+                        candidates.index("meta-llama/Llama-3.1-8B-Instruct"),
+                        "a gated repo must not stand in front of a free one")
+
+    def test_every_request_carries_a_product_user_agent(self):
+        # Cloudflare on api.groq.com answers Error 1010 to Python-urllib/x.y
+        # before the request reaches Groq, which reads like a blocked key.
+        captured = {}
+
+        class _Resp:
+            status = 200
+
+            def read(self):
+                return b'{"ok": true}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(request, timeout=0):
+            captured["ua"] = request.get_header("User-agent")
+            return _Resp()
+
+        with mock.patch.object(adapter.urllib.request, "urlopen", side_effect=fake_urlopen):
+            adapter._post_json("https://api.groq.com/openai/v1/chat/completions", {}, {})
+
+        self.assertIsNotNone(captured.get("ua"))
+        self.assertNotIn("Python-urllib", captured["ua"])
+        self.assertIn("KhattriEmpireBrain", captured["ua"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

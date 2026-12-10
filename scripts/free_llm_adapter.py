@@ -39,6 +39,7 @@ import urllib.request
 from typing import Any, Callable
 
 TIMEOUT_SECONDS = 20.0
+USER_AGENT = "KhattriEmpireBrain/1.0 (+https://github.com/praveenkhattri51296-beep/KHATTRI-EMPIRE-ONE-ROOF)"
 MAX_TOKENS = 700
 
 # Ordered fallback chain. `env` is the credential each hop needs; the first
@@ -93,14 +94,20 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "id": "huggingface",
         "label": "Hugging Face Inference Providers (free tier)",
         "env": ("HF_TOKEN", "HUGGINGFACE_TOKEN"),
+        # Order matters and is now free-first. A token with no pre-paid credits
+        # gets 402 ("Purchase pre-paid credits") on the gated Llama/Qwen repos,
+        # and a 402 must not end the hop while a free model is still standing.
+        # Small open weights on public inference are served without credits, so
+        # they run ahead of the gated ones. This is the "keep going, take it
+        # where it is free" rule applied to the fallback list itself.
         "model": os.environ.get("FREE_LLM_HF_MODEL", ""),
         "model_candidates": (
-            "meta-llama/Llama-3.1-8B-Instruct",
-            "Qwen/Qwen2.5-7B-Instruct",
-            "mistralai/Mistral-7B-Instruct-v0.3",
             "HuggingFaceTB/SmolLM3-3B",
             "google/gemma-2-2b-it",
             "microsoft/Phi-3.5-mini-instruct",
+            "Qwen/Qwen2.5-7B-Instruct",
+            "mistralai/Mistral-7B-Instruct-v0.3",
+            "meta-llama/Llama-3.1-8B-Instruct",
         ),
         "url": "https://router.huggingface.co/v1/chat/completions",
         "credit_url": "https://huggingface.co/settings/tokens",
@@ -153,8 +160,14 @@ def provider_states() -> list[dict[str, Any]]:
 
 def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
     body = json.dumps(payload).encode("utf-8")
+    # Groq sits behind Cloudflare, which answers Error 1010 ("Access denied")
+    # to urllib's default Python-urllib/3.x signature before the request ever
+    # reaches the API. That is a browser check, not a key check: the same key
+    # works from a normal client. A plain product User-Agent is what the edge
+    # expects. It identifies no secret and changes no permission.
     request = urllib.request.Request(url, data=body, method="POST", headers={
-        "Content-Type": "application/json", "Accept": "application/json", **headers})
+        "Content-Type": "application/json", "Accept": "application/json",
+        "User-Agent": USER_AGENT, **headers})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
             raw = response.read().decode("utf-8", "replace")
@@ -231,7 +244,11 @@ def _call_openai_style(provider: dict[str, Any], key: str, prompt: str, system: 
             text = _extract_openai(
                 _post_json(provider["url"], payload, {"Authorization": "Bearer " + key}))
         except (OSError, ValueError) as exc:
-            attempts.append(f"{name}: {exc}")
+            detail = str(exc)
+            if "http_402" in detail or "pre-paid credits" in detail:
+                # Billing wall, not a dead model: say so, then keep walking.
+                detail = "billing_wall_402 (free tier exhausted, model skipped): " + detail[:160]
+            attempts.append(f"{name}: {detail}")
             last = attempts[-1]
             continue
         if text.strip():

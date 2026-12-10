@@ -132,3 +132,9 @@ designed — control paths move only through an owner-authorized bootstrap. PR
 owner-authorized bootstrap, or automatically the first time
 `ch3_asset_render_engine.py` renders for real — that engine owns the file and
 rewrites it from the actual render result.
+
+## Verification trail
+
+Each owner authorization here names the commit the owner actually signed. A later
+commit on the same branch is only accepted when every signed commit is an ancestor
+of it, proven from that branch's own paginated history — never from another branch.

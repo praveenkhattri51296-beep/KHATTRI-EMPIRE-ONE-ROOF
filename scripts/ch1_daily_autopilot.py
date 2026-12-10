@@ -370,6 +370,12 @@ def produce(
         # every ch1 fingerprint identical and blocked the second render).
         scene_prompts = assembly.get("scene_image_prompts") if isinstance(assembly, dict) else None
         scene_hashes = assembly.get("scene_image_sha256s") if isinstance(assembly, dict) else None
+        # The publish gate reads voice_id from this sidecar and refuses any
+        # render whose take it cannot find. So the voice must land on disk
+        # whenever the render reports one -- the scene-prompts upgrade below is
+        # a bonus, not a precondition. Before this, a render without scene
+        # prompts kept the first draft's voice-less sidecar and was refused as
+        # "(unrecorded)" even though a real, owner-picked take had narrated it.
         if isinstance(scene_prompts, list) and scene_prompts:
             draft_qc_path.write_text(
                 json.dumps(
@@ -393,6 +399,18 @@ def produce(
                     indent=2,
                 )
             )
+        elif actual_voice_id:
+            # No scene prompts this cycle: keep everything the first draft had
+            # and add only the take that actually narrated it.
+            try:
+                prior = json.loads(draft_qc_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                prior = {}
+            if not isinstance(prior, dict):
+                prior = {}
+            prior["voice_id"] = actual_voice_id
+            prior["narration_text"] = script["narration_text"]
+            draft_qc_path.write_text(json.dumps(prior, indent=2) + "\n", encoding="utf-8")
 
         if video_path.is_file() and video_path.stat().st_size >= 1024 and video_path.read_bytes()[:4] != b"FAKE":
             # Ask the render what shape it is instead of trusting the job label.

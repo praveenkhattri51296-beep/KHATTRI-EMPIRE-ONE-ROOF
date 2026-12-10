@@ -285,7 +285,20 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
     if _bucket is not None:
         narrated_with = ""
         narrated_text = ""
-        for candidate in (video_path.with_suffix(".draft.json"), video_path.with_suffix(".json")):
+        # The producer writes "<stem>-draft.json" into runtime/ch1-autopilot/
+        # while the video lands in runtime/ch1-autopilot/video/, so the sidecar
+        # is one directory ABOVE the file it describes. An older layout put a
+        # "<stem>.draft.json" beside the video. Both are read, because reading
+        # only the beside-the-video names made every real render look
+        # "(unrecorded)" and refused every upload while the producer was
+        # healthy -- a silent, total publishing stop.
+        draft_siblings = (
+            video_path.parent.parent / f"{video_path.stem}-draft.json",
+            video_path.with_name(f"{video_path.stem}-draft.json"),
+            video_path.with_suffix(".draft.json"),
+            video_path.with_suffix(".json"),
+        )
+        for candidate in draft_siblings:
             try:
                 sidecar = json.loads(candidate.read_text(encoding="utf-8"))
             except (OSError, ValueError):

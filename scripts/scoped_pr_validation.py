@@ -166,7 +166,9 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'tests/test_owner_validation_authorization.py',
     'tests/test_ci_checkout_scope.py',
     '.github/workflows/ch1-daily-produce.yml',
+    '.github/workflows/empire-ai-brain-proof.yml',
     '.github/workflows/control-plane.yml',
+    '.github/workflows/empire-ai-brain-proof.yml',
     'channel-kits/ch2/kit.json',
     'config/operator-command-contract.json',
     'config/owner-voice-theme-preferences.json',
@@ -212,10 +214,13 @@ MAX_HISTORY_PAGES = 10
 # bootstrap; the normal pull_request_target lane requires controls to match
 # trusted main.
 SCOPED_PATHS = frozenset({
-    # Named ordinary scoped sources. These two lived only in the read-only test
+    # Named ordinary scoped sources. These lived only in the read-only test
     # support catalog, which made them control-pinned by inheritance and therefore
     # impossible to change from a normal pull request. The bootstrap that edits
-    # them names them here instead, so CONTROL_PATHS no longer inherits them.
+    # them names them here instead, so CONTROL_PATHS no longer inherits them. The
+    # brain-proof workflow is only renamed here, so it is a display change and not
+    # a new control.
+    '.github/workflows/empire-ai-brain-proof.yml',
     'channel-kits/ch2/kit.json',
     'kit-source-v11.23/app/config/operator-command-contract.json',
     'tests/test_free_tool_fallback_chains.py',

@@ -1,4 +1,4 @@
-name: Empire — AI brain proof (no new secret)
+name: Empire — Khattri Brain proof (no new secret)
 
 # Proves the AI chain works using only GITHUB_TOKEN + GitHub Models, which the
 # free tier already includes. Writes what actually answered to tracked state.
@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   prove:
-    name: Ask the AI chain a real question
+    name: Ask the Khattri Brain a real question
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

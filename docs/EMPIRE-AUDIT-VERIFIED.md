@@ -608,3 +608,178 @@ from **4250 passed / 104 skipped** to **4341 passed / 89 skipped**, and gave the
 sandbox a working `ffmpeg` 9.0.2. `ffprobe` is a separate binary and is **still
 absent**; anything that probes via `ffprobe` directly still cannot run here, and
 those tests are not counted as passing.
+
+---
+
+# OWNER STANDING DIRECTION — reusable record
+
+**This section is the owner's standing direction, recorded once so that every
+future agent session reads the same rules instead of being told again. It is
+binding. It supersedes any earlier chat instruction that contradicts it.**
+
+Recorded 2026-12-10. Owner: `praveenkhattri51296-beep`.
+
+## 1. The goal
+
+A whole Empire that is genuinely ready, secure and operational — so the owner
+does not have to sit in chat for it to work.
+
+## 2. Find and preserve before building
+
+Before writing anything, audit what already exists: the Brain, the agents and
+their hierarchy and roles, the workflows, the tools, the files, the channel
+setups, the Trading roadmap and the **170 vault layers**. Three things must be
+told apart at all times:
+
+| category | meaning |
+|---|---|
+| **planned** | written down, nothing runs |
+| **built** | code exists, is never invoked |
+| **running** | actually executes on a clock, without a human |
+
+Preserve useful work. Connect it safely. **Build new only when nothing existing
+can do the job.** This repository already contains far more finished machinery
+than it contains finished output, and the standing failure mode of this project
+has been adding a fourth copy of something instead of switching on the third.
+
+## 3. The work must run itself
+
+- Independent tasks run in **parallel**, inside safe boundaries.
+- The Arena agent and the Empire share **one task list and one progress record**
+  so the two never collide. Today that record is
+  `config/safe-improvement-queue.json` (42 tasks) plus
+  `config/ultimate-master-workboard.json`; a dedicated shared ledger is
+  **pending** — see the open items below.
+- Failures are diagnosed and fixed safely, never hidden.
+- Work **resumes after interruption** rather than restarting.
+- Maximum practical automation from existing infrastructure, so that authorised
+  work continues while the Arena agent is offline.
+- **Never claim 24/7 without real verification.** A cron line is not uptime; a
+  green run that did nothing is not uptime.
+
+## 4. Quality and safety — hard rules
+
+- Real outputs, tests and security checks are run and read by the agent itself.
+- **No bypass. No fake green. No skipped required check. No weakened security.**
+- Merge or deploy only when the required checks are **genuinely** green and the
+  security review is clear.
+- Anything not verified is reported as **pending**. Not as done, not as likely.
+- Do not repeat unnecessary scans or snapshots. Before any cleanup, confirm the
+  useful work is safe.
+
+## 5. Boundaries between lanes
+
+- YouTube channels, Instagram, Facebook and Trading are **kept separate**.
+- **CH2**: the 43 images are **references only, not a slideshow requirement**.
+  The goal is a premium, smooth, **7–8 minute animation** with **CH2-only
+  voices**.
+- **Instagram Veloce Desk content is cancelled.** A new direction is pending; do
+  not resurrect it.
+- **Trading**: prepare it and test it. **Never** promise profitability, and never
+  promise zero loss.
+
+## 6. Free and minimum manual
+
+- **Free resources only.** No charge and no subscription without the owner's
+  explicit permission.
+- Routine decisions are the agent's to make. Ask the owner **only** for a
+  genuinely owner-only action or decision.
+- Free limits and blockers are stated **honestly**, including when the honest
+  answer is "this is not available free at 24/7".
+
+## 7. Hard hold — not inferable, not delegable
+
+> **No public publishing until the whole Empire is ready and verified. Even
+> then, publishing waits for the owner's separate, explicit Publish GO.**
+>
+> **Real-money trading orders require the owner's separate, explicit GO.**
+
+Neither permission may be inferred from general autonomy, from the Brain GO, or
+from any earlier approval. They are separate switches and they stay off.
+
+## 8. Reporting
+
+- Small, simple progress summaries.
+- **No unsupported percentages, completion dates, or "100%" claims.** Every
+  number quoted must come from a script that ran in the same session, and must
+  name the script.
+
+## 9. Priority order for continuous work
+
+1. Switch on what is built but not running.
+2. Make every published number honest.
+3. Connect the shared task ledger so both parties can work in parallel safely.
+4. Prepare and test Trading; publish nothing.
+5. Only then: any new build.
+
+---
+
+## MEASURED STATE AT THE TIME THIS WAS RECORDED — 2026-12-10T18:48Z
+
+Every figure below is the output of `scripts/overall_empire_score.py`, executed
+in this session. None is estimated.
+
+```
+OVERALL          46.2%
+  content        47.6%   (70% weight — finished, published work)
+  platform       42.9%   (30% weight — machine health)
+
+CH1  85.7   CH2  57.1   CH3  28.6
+Instagram 71.4   Facebook 28.6   Trading 14.3
+```
+
+`platform_detail` from the same run: `tests_green: false`,
+`gate_pass_rate: 83.8`, `agents_defined: true`, `treasury_audited: true`,
+`watchdog_healthy: false`, `cloud_attested: true`, `secrets_present: false`.
+
+**The 170 vault layers are real and already measured.** `docs/ONE-ROOF-TRUTH.md`
+holds the six-pillar table:
+
+| pillar | layers | score |
+|---|---|---|
+| treasury_and_hisaab | 100 | 100.0% |
+| ip_and_creative_assets | 12 | 100.0% |
+| channels_and_self_improve | 26 | 50.0% |
+| cloud_sync_drive_dropbox | 10 | 50.0% |
+| ai_army_and_hiring | 10 | 50.0% |
+| cloud_infra_and_auto_heal | 12 | 50.0% |
+| **total** | **170** | **66.7% mean** |
+
+Two pillars perfect, four exactly half, none below half. The machinery is
+two-thirds done and the finished output is the part that is missing — which is
+exactly what this standing direction is telling the next agent to fix first.
+
+### Trading, honestly
+
+**There is no Trading roadmap document and no Trading script in this repository.**
+`ls docs | grep -i trad` returns nothing; `find -iname '*trad*'` returns nothing
+outside `.git`. The only trace of Trading anywhere is the single line in
+`scripts/overall_empire_score.py` that scores the lane at **14.3%**.
+
+The standing direction says "prepare and test Trading" and "check the Trading
+roadmap". **The roadmap it refers to is not in this checkout.** That is a real
+gap, not a thing this document can invent. What exists today is a score of 14.3
+with no code behind it, and stating that plainly is the only honest option.
+
+`state/env-status.json` still reads:
+
+```json
+{ "YT_CREDENTIALS": "MISSING", "YT_TOKENS_MAIN": "MISSING", "DROPBOX_TOKEN": "MISSING" }
+```
+
+So the YouTube publishing credentials and the Dropbox token are **not present in
+the repo's own tracked environment record**. This does not contradict the
+Actions variables being set — a different set of names — but it does mean the
+repo cannot currently assert secret presence, and `secrets_present: false`
+above is the honest consequence.
+
+### Open items this direction creates
+
+| item | state |
+|---|---|
+| A dedicated **shared task ledger** for Arena agent + Empire | **pending** — files that could hold it are outside the scoped allowlist |
+| **Trading roadmap + test harness** | **pending** — nothing exists; needs owner direction on scope before any code |
+| **`test_build_ultimate_workboard` rewrites production files** | **pending** — fix built and verified, cannot land through the scoped gate |
+| **Scheduled CH1 produce success** | **pending** — every success so far is `workflow_dispatch`; the publish poller therefore has no manifest to act on |
+| **Publish GO** | **held by owner, explicitly** |
+| **Real-money trading GO** | **held by owner, explicitly** |

@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -125,3 +126,54 @@ class ConsentHandoffTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScopeWidenTests(unittest.TestCase):
+    """A lane may ask for one extra scope; it may never lose one it already had.
+
+    CH2 needs youtube.readonly for channels.list, but its token is also its
+    upload token. If asking for the extra scope silently replaced the pair, the
+    re-consent would fix analytics and break uploads -- a strictly worse trade
+    made invisibly.
+    """
+
+    def test_extra_scope_is_added_to_the_pair(self) -> None:
+        url = handoff.build_consent_url(
+            "cid.apps.googleusercontent.com",
+            scope="https://www.googleapis.com/auth/youtube.readonly")
+        granted = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["scope"][0].split()
+        self.assertIn("https://www.googleapis.com/auth/youtube.readonly", granted)
+        self.assertIn("https://www.googleapis.com/auth/youtube.upload", granted)
+        self.assertIn("https://www.googleapis.com/auth/youtube.force-ssl", granted)
+
+    def test_asking_for_nothing_keeps_the_exact_ch1_pair(self) -> None:
+        url = handoff.build_consent_url("cid.apps.googleusercontent.com")
+        granted = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["scope"][0].split()
+        self.assertEqual(granted, list(handoff.SCOPES))
+
+    def test_a_duplicate_scope_is_not_repeated(self) -> None:
+        url = handoff.build_consent_url(
+            "cid.apps.googleusercontent.com",
+            scope="https://www.googleapis.com/auth/youtube.upload")
+        granted = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["scope"][0].split()
+        self.assertEqual(granted.count("https://www.googleapis.com/auth/youtube.upload"), 1)
+
+    def test_delete_scope_cannot_be_requested_through_the_parameter(self) -> None:
+        # The pair is a floor, so the only risk is a caller adding something
+        # dangerous. This pins that the helper has no such exception today: a
+        # destructive scope is refused rather than forwarded.
+        with self.assertRaises(ValueError):
+            handoff.build_consent_url(
+                "cid.apps.googleusercontent.com",
+                scope="https://www.googleapis.com/auth/youtube")
+
+    def test_creds_env_is_selectable_and_named_in_the_error(self) -> None:
+        import os
+        old = os.environ.pop("YT_CREDENTIALS", None)
+        try:
+            with self.assertRaises(SystemExit) as caught:
+                handoff._creds_parts("CH2_YT_CREDENTIALS")
+            self.assertIn("CH2_YT_CREDENTIALS", str(caught.exception))
+        finally:
+            if old is not None:
+                os.environ["YT_CREDENTIALS"] = old

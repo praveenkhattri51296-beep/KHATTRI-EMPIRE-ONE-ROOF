@@ -797,6 +797,33 @@ def publish_approved() -> dict[str, Any]:
     }
 
 
+def _emit_verdict_annotation(result: dict[str, Any]) -> None:
+    """Surface the publish verdict as a GitHub Actions annotation.
+
+    The job log for this lane is served from a blob host that some clients
+    cannot reach, so an operator could see step 7 fail but not WHY. Actions
+    workflow commands are printed to stdout and turned into annotations by the
+    runner itself -- no token, no HTTP call, nothing that can fail. Outside
+    Actions the ::-syntax is just inert text.
+    """
+    reason = str(result.get("reason", "unknown"))
+    level = "notice" if result.get("ok") else "error"
+    parts = [
+        "reason=%s" % reason,
+        "ok=%s" % result.get("ok"),
+        "published=%d" % len(result.get("published") or []),
+        "still_pending=%d" % len(result.get("still_pending") or []),
+        "quota_deferred=%d" % len(result.get("quota_deferred") or []),
+        "already_published=%d" % len(result.get("already_published") or []),
+        "failed=%d" % len(result.get("failed") or []),
+    ]
+    failures = result.get("failed") or []
+    if failures and isinstance(failures[0], dict):
+        parts.append("first_failure=%s" % str(failures[0].get("reason", ""))[:180])
+    message = " ".join(parts).replace("\n", " ").replace("\r", " ")
+    print("::%s title=CH1 PUBLISH %s::%s" % (level, reason, message))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -819,6 +846,12 @@ def main(argv: list[str] | None = None) -> int:
         result = publish_approved()
 
     print(json.dumps(result, default=str))
+    # Emit the verdict as a check-run annotation as well as stdout. The job log
+    # for this lane is downloaded from a blob host that several clients cannot
+    # reach, so an operator (or an agent) could see that step 7 failed but not
+    # WHY. The annotation travels over the API and is readable, which turns a
+    # bare "exit code 1" into the actual reason and counts.
+    _emit_verdict_annotation(result)
     return 0 if result.get("ok") else 1
 
 

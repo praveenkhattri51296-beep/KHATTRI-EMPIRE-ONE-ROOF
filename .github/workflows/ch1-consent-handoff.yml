@@ -1,0 +1,123 @@
+name: CH1 YouTube consent - phone handoff (one-time)
+
+# The owner has no laptop and no agent may click Google's Allow button for
+# them. This runs in two manual steps, both from a phone browser:
+#
+#   1. Run with mode=print-url. The run summary shows a Google consent link.
+#      Open it, sign in as the "Unfortunately Human" channel, tap Allow.
+#   2. The browser lands on 127.0.0.1:8743 and fails to connect. From the
+#      address bar, copy the `code=` value (up to the first &). Run again with
+#      mode=exchange and paste it.
+#
+# Nothing secret is ever printed: the URL carries only the public client id,
+# and the resulting refresh token goes straight into Actions secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: print-url = get the link, exchange = paste the code
+        required: true
+        default: print-url
+        type: choice
+        options:
+          - print-url
+          - exchange
+      code:
+        description: Only for mode=exchange. The code= value from the address bar.
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch1-youtube-consent-handoff
+  cancel-in-progress: false
+
+jobs:
+  handoff:
+    name: CH1 consent handoff
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Refuse a non-main ref
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo '::error::This one-time owner action only runs from main.'
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install PyNaCl for the encrypted secret write
+        if: ${{ inputs.mode == 'exchange' }}
+        run: |
+          python -m pip install --disable-pip-version-check --no-cache-dir \
+            --only-binary=:all: PyNaCl==1.5.0
+
+      - name: Step 1 - print the Google consent link
+        if: ${{ inputs.mode == 'print-url' }}
+        env:
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import sys
+          sys.path.insert(0, "scripts")
+          import ch1_youtube_consent_handoff as handoff
+          cid, _ = handoff._creds_parts()
+          url = handoff.build_consent_url(cid)
+          print("### Step 1 - open this on your phone")
+          print()
+          print("```")
+          print(url)
+          print("```")
+          print()
+          print("Allow dabao. Phir run again with **mode = exchange**.")
+          print("Code address bar se: `code=XXXX` ka value copy karo (`&` se pehle tak).")
+          PY
+
+      - name: Step 2 - exchange the code and store the refresh token
+        if: ${{ inputs.mode == 'exchange' }}
+        env:
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          GH_SECRETS_SYNC_TOKEN: ${{ secrets.GH_SECRETS_SYNC_TOKEN }}
+          CH1_CONSENT_CODE: ${{ inputs.code }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          import ch1_youtube_consent_handoff as handoff
+          code = os.environ.get("CH1_CONSENT_CODE", "").strip()
+          if not code:
+              print("BLOCKED=no code passed")
+              raise SystemExit(1)
+          token, diag = handoff.exchange_code(code)
+          if not token:
+              print(json.dumps({"ok": False, **diag}, indent=2))
+              raise SystemExit(1)
+          stored = handoff.store_refresh_token(token)
+          # The token itself is never printed, only whether the write landed.
+          print(json.dumps({
+              "ok": stored,
+              "mode": "STORED" if stored else "EXCHANGED_BUT_NOT_STORED",
+              "secret": handoff.SECRET_NAME,
+          }, indent=2))
+          raise SystemExit(0 if stored else 1)
+          PY
+
+      - name: Note how the write is confirmed
+        if: ${{ inputs.mode == 'exchange' }}
+        run: |
+          # Secrets read in a run are frozen at run start, so a token written a
+          # second ago cannot be re-tested here. The real confirmation is the
+          # next scheduled token-lifecycle run, which must show CH1 as
+          # ACTIVE_REFRESHED instead of HTTP_400.
+          echo 'Token write is confirmed by the next empire-token-lifecycle run.'

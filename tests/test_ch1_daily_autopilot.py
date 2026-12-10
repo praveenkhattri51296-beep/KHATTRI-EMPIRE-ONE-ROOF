@@ -755,3 +755,46 @@ class RendererTakeTests(unittest.TestCase):
                 voice_theme_heal.write_voice_render_receipt(
                     "CH1", video, foreign, root=self.root,
                 )
+
+
+class PublishApprovedMustNotReportSilentSuccessTests(unittest.TestCase):
+    """The silent-success regression.
+
+    `ok: not failed` was vacuously true whenever the pending-video manifest was
+    missing or empty, so a publish poll that had nothing to work with reported a
+    green step while uploading nothing. A real run (`48601844641`) reported every
+    step successful and published zero videos while 25 approvals sat unconsumed.
+    These tests pin the honest states so that can never pass silently again.
+    """
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        self._td = tempfile.TemporaryDirectory()
+        self._orig = autopilot.MANIFEST_PATH
+        autopilot.MANIFEST_PATH = Path(self._td.name) / "pending-videos.json"
+
+    def tearDown(self):
+        autopilot.MANIFEST_PATH = self._orig
+        self._td.cleanup()
+
+    def test_a_missing_manifest_is_a_failure_not_a_pass(self):
+        result = autopilot.publish_approved()
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "no_pending_videos_manifest")
+        self.assertTrue(result["nothing_to_do"])
+        self.assertEqual(result["published"], [])
+
+    def test_an_empty_manifest_is_still_a_failure(self):
+        autopilot.MANIFEST_PATH.write_text('{"pending": {}}', encoding="utf-8")
+        result = autopilot.publish_approved()
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "no_pending_videos_manifest")
+
+    def test_the_verdict_names_its_reason(self):
+        # A caller must be able to tell "nothing was visible" apart from
+        # "everything succeeded" without re-deriving it from four lists.
+        result = autopilot.publish_approved()
+        for key in ("ok", "reason", "nothing_to_do", "published",
+                    "still_pending", "quota_deferred", "already_published", "failed"):
+            self.assertIn(key, result)

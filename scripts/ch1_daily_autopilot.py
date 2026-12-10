@@ -70,6 +70,30 @@ def _save_manifest(manifest: dict[str, Any]) -> None:
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def _render_orientation(render_qc: object, video_path: Path) -> str | None:
+    """'landscape' / 'vertical' from the file's own frame; None when unknowable."""
+    probe_fn = getattr(render_qc, "_run_ffprobe", None)
+    if not callable(probe_fn):
+        return None
+    try:
+        probe = probe_fn(video_path)
+    except Exception:  # noqa: BLE001 - never let a probe failure break produce
+        return None
+    if not isinstance(probe, dict) or "ffprobe_error" in probe:
+        return None
+    for stream in probe.get("streams") or []:
+        if isinstance(stream, dict) and stream.get("codec_type") == "video":
+            try:
+                width = int(stream.get("width") or 0)
+                height = int(stream.get("height") or 0)
+            except (TypeError, ValueError):
+                return None
+            if width <= 0 or height <= 0:
+                return None
+            return "vertical" if height > width else "landscape"
+    return None
+
+
 def _render_ch1_locked(
     voiceover_module,
     video_assembler_module,
@@ -371,9 +395,16 @@ def produce(
             )
 
         if video_path.is_file() and video_path.stat().st_size >= 1024 and video_path.read_bytes()[:4] != b"FAKE":
+            # Ask the render what shape it is instead of trusting the job label.
+            # `kind` says which script produced the file; it does not prove the
+            # assembler honoured the size it was handed. When those two disagreed
+            # a 1080x1920 short was measured against the 1280x720 landscape floor
+            # and refused as resolution_below_minimum. The probe is read-only.
+            detected = _render_orientation(render_qc, video_path) or (
+                "landscape" if kind == "long" else "vertical")
             media_qc = render_qc.evaluate_channel_media_qc(
                 video_path,
-                orientation="landscape" if kind == "long" else "vertical",
+                orientation=detected,
                 min_duration_sec=20.0 if kind == "long" else 10.0,
                 max_duration_sec=1800.0,
             )

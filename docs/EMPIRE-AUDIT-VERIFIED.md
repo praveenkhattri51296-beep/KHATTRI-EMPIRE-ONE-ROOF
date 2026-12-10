@@ -184,3 +184,49 @@ missing API keys, and a dead Render service. Only the wheel is fixable from
 inside a scoped PR, and only via bootstrap. **Do not report these green until the
 underlying cause is actually removed** — a mocked yaml or a hardcoded
 `answered: true` would be the paper evidence this document exists to refute.
+
+## Live cloud re-audit, 2026-12-10 (connected apps, not stored snapshots)
+
+The stored `state/cloud-sync-attestation.json` was two days old, so Drive and
+Dropbox were read live through the connected apps instead of trusted.
+
+**Google Drive: clean.** Root folder `1ps0u7SJSpErgdK3UhVO7trSQ6H3bGS3v` holds
+one file, `tb-s01e01-EP01-PREVIEW-RELEASE.mp4`, 36,629,693 bytes, unchanged since
+2026-12-08T11:39:58Z. `list_permissions` returns exactly one entry: the owner,
+`role: owner`. No `anyoneWithLink`, no second grantee.
+
+**Dropbox: five public links found and revoked.** `list_shared_links` returned
+five links whose `resolved_visibility` and `requested_visibility` were both
+`public` — reachable by anyone holding the URL, with no password and no expiry:
+
+| Path | Kind |
+|---|---|
+| `/ch3-deeptrace/deeptrace-ch3-banner.png` | file |
+| `/ch3-deeptrace/deeptrace-ch3-dp.png` | file |
+| `/ai_youtube_songs_studio/01_fareb_e_dil_2am_mirage` | folder |
+| `/ai_youtube_songs_studio/02_jhol_e_nasha_end_level_v2` | folder |
+| `…/jhol_e_nasha_2am_relight_youtube_1080p.mp4` | file |
+
+All five were revoked via `revoke_shared_link`. Re-listing returns
+`{"links": [], "has_more": false}` across every cursor page, so the account now
+holds **zero** shared links. The folders and files themselves were not moved,
+renamed, or deleted — only the public doors were shut.
+
+**Why this was not a code leak.** None of the five paths, names, or link URLs
+appear anywhere in the repository (`grep` over `*.py`, `*.json`, `*.md`: no
+matches). No rotation was needed and none was performed: a share link is a
+permission, not a credential, and revoking it is the complete fix.
+
+**Owner-requested cleanup, 2026-12-10.** The owner asked for the songs folder to
+go. `/AI_YouTube_Songs_Studio` (13 files, two complete songs: mp3, instrumental,
+1080p, 9x16 Shorts, thumbnail and SEO prompts each) was moved to Dropbox trash,
+so it is recoverable for the retention window and then purged. A re-list of the
+account root confirms it is gone; four folders remain
+(`TRILL-IMMORTAL-ECOSYSTEM-BRAIN`, `OWNER-AUTO-HOME`, `CH3-DeepTrace`,
+`KHATTRI-EMPIRE-ONE-ROOF`). Nothing in the repository referenced these paths, so
+no code path broke.
+
+**Standing note.** `list_shared_folders` is empty and no folder carries a
+`shared_folder_id`, so there is no team sharing to audit. A future render that
+creates a new link must be checked again — this audit proves the state at one
+moment, not that no link will ever be created.

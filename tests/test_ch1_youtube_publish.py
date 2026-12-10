@@ -282,5 +282,82 @@ class DeadRefreshTokenTests(unittest.TestCase):
                 pub._refresh_access_token("cid", "csecret", "rtok")
 
 
+class OrientationFromTheFileTests(unittest.TestCase):
+    """A vertical HD short must not be measured against a landscape floor.
+
+    ch1_youtube_publish.publish() pinned evaluate_channel_media_qc to
+    orientation="landscape". CH1 publishes 1080x1920 shorts through the same
+    function, so every short failed as
+    "resolution_below_minimum:1080x1920<1280x720" -- a correct vertical render
+    reported as a low-quality one, and upload refused.
+    """
+
+    def setUp(self):
+        # ch1_youtube_publish imports the QC module inside the function, so the
+        # test patches the module object rather than an attribute of the caller.
+        from scripts import ch2_render_technical_qc as _qc
+        self.qc = _qc
+
+    def _probe(self, width: int, height: int):
+        return {"streams": [{"codec_type": "video", "width": width, "height": height}]}
+
+    def test_a_tall_frame_reads_as_vertical(self):
+        with mock.patch.object(self.qc, "_run_ffprobe",
+                               return_value=self._probe(1080, 1920)):
+            got = pub._orientation_from_probe(
+                self.qc, Path("x.mp4"))
+        self.assertEqual(got, "vertical")
+
+    def test_a_wide_frame_reads_as_landscape(self):
+        with mock.patch.object(self.qc, "_run_ffprobe",
+                               return_value=self._probe(1920, 1080)):
+            got = pub._orientation_from_probe(
+                self.qc, Path("x.mp4"))
+        self.assertEqual(got, "landscape")
+
+    def test_an_unreadable_probe_keeps_the_stricter_floor(self):
+        """Guessing must never make the gate easier to pass."""
+        for bad in (None, {}, {"ffprobe_error": "boom"},
+                    {"streams": []},
+                    {"streams": [{"codec_type": "audio"}]},
+                    {"streams": [{"codec_type": "video", "width": 0, "height": 0}]},
+                    {"streams": [{"codec_type": "video", "width": "x", "height": 2}]}):
+            with mock.patch.object(self.qc, "_run_ffprobe",
+                                   return_value=bad):
+                got = pub._orientation_from_probe(
+                    self.qc, Path("x.mp4"))
+            self.assertEqual(got, "landscape", f"bad probe {bad!r} should stay strict")
+
+    def test_a_raising_probe_does_not_propagate(self):
+        with mock.patch.object(self.qc, "_run_ffprobe",
+                               side_effect=OSError("ffprobe gone")):
+            got = pub._orientation_from_probe(
+                self.qc, Path("x.mp4"))
+        self.assertEqual(got, "landscape")
+
+    def test_upload_refusal_no_longer_rejects_a_vertical_short_for_its_shape(self):
+        """The exact production message must stop appearing for a vertical render."""
+        calls = {}
+
+        def fake_qc(path, *, orientation="vertical", **_kw):
+            calls["orientation"] = orientation
+            # Fail only on the shape, the way production did.
+            failures = ([] if orientation == "vertical"
+                        else [f"resolution_below_minimum:1080x1920<1280x720"])
+            return {"ok": not failures, "failures": failures, "motion_and_depth": {}}
+
+        with tempfile.TemporaryDirectory() as t:
+            video = Path(t) / "short.mp4"
+            video.write_bytes(b"\x00\x00\x00\x20ftypisom" + b"0" * 2048)
+            with mock.patch.object(self.qc,
+                                   "_run_ffprobe", return_value=self._probe(1080, 1920)), \
+                    mock.patch.object(self.qc,
+                                      "evaluate_channel_media_qc", side_effect=fake_qc):
+                reason = pub.upload_refusal_reason(video)
+
+        self.assertEqual(calls["orientation"], "vertical")
+        self.assertNotIn("resolution_below_minimum", str(reason))
+
+
 if __name__ == "__main__":
     unittest.main()

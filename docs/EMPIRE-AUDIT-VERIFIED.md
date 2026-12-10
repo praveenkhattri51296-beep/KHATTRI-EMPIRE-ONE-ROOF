@@ -1,0 +1,103 @@
+# Empire Audit — verified state
+
+Written after a full sweep on 2026-12-10. **Do not re-scan this ground.** Re-run
+only the commands named at the bottom, and only for lanes that changed.
+
+## The 170 layers
+
+`config/sovereign-empire-master-vault-layers.json` holds exactly **170 layers**
+across 6 pillars, and every pillar names a real enforcer script.
+
+| Pillar | Layers | Enforcer |
+|---|---|---|
+| treasury_and_hisaab | 100 | `scripts/sovereign_treasury_ledger.py` |
+| channels_and_self_improve | 26 | `scripts/video_performance_self_improver.py` |
+| ip_and_creative_assets | 12 | `scripts/ch2_control_gate.py` |
+| cloud_sync_drive_dropbox | 10 | `scripts/one_roof_lane_status.py` |
+| ai_army_and_hiring | 10 | `scripts/agent_hiring_board.py` |
+| cloud_infra_and_auto_heal | 12 | `scripts/empire_24x7_watchdog.py` |
+
+`sovereign_empire_vault_audit.py` → `ok: true`, `all_enforcers_wired: true`,
+`total_defense_layers: 170`.
+
+**Meaning:** these are design layers, not 170 running processes. "Wired" means
+the pillar has a live enforcer that reads it, not that 170 things execute.
+
+## Modules
+
+`full_inventory.py` → 240 modules: **163 live, 77 built-idle, 0 designed-only**.
+Built-idle is the honest category: code exists and is tested, nothing schedules
+it. Do not describe built-idle as broken; it is dormant.
+
+## Workflows — the real gap
+
+30 workflows exist. On first sweep only 15 had ever produced a run.
+
+**Never ran, but are scheduled (fixed this session):**
+- `one-roof-drive-sync.yml` — cron `15 */6`, never fired
+- `one-roof-dropbox-sync.yml` — cron `45 */6`, never fired
+- `facebook-daily-produce.yml` — cron `50 */6`, never fired
+- `instagram-daily-produce.yml` — cron `45 */3`, never fired
+
+All four were dispatch-triggered and all four succeeded. GitHub drops scheduled
+events silently; a workflow with only a cron is not proof that it runs.
+
+**Never ran, and correctly so** (dispatch-only by design, owner-triggered):
+`ch2-master-release`, `ch1-channel-id-lookup`, `ch1-telegram-diagnostic`,
+`ch1-produce-artifact-inspect`, `ch1-produce-diag`, `brain-chain-proof`,
+`empire-ai-brain-proof`, `empire-env-attest`, `empire-lifetime-clone`,
+`supreme-v1-scan`.
+
+**Running on their own schedule:** Creator Control Plane, `empire-auto-update`,
+`empire-token-lifecycle`, `empire-auto-ops`, `empire-24x7-watchdog`,
+`ch1-daily-produce`, `ch1-publish-approved`, `one-roof-live-snapshot`,
+`one-roof-cloud-keepalive`, `channel-readiness-notify`, `ch3-daily-produce`.
+
+## Lanes
+
+| Lane | State | Evidence |
+|---|---|---|
+| CH1 | token `ACTIVE_REFRESHED`, gate `READ_ONLY_VERIFIED` | `state/token-lifecycle-status.json`, receipt+pin secrets stored |
+| CH2 | `OK`, **1564 views** | `state/empire-analytics-summary.json` |
+| CH3 | `YT_API_HTTP_403` | same file — narrow grant, same fix as CH2 |
+| Instagram | `OK`, renders real video | run 48537067157: `bytes=3423665 dur=26.1s tts=True` |
+| Facebook | `OK`, page `Toonbaazi` verified | run 48537053366 |
+| Trading | 14.3% | no production artefacts |
+
+## Agents
+
+`agent_authority_gate.py` → **34 agents, 0 failures**.
+`agent_hiring_board.py` → 34 active + 2 vetted bench = **36 effective**, target
+36, 5 elastic divisions, `SCALE_READY_HIGH_WORKLOAD`.
+
+## The one harmful thing found, and it is now isolated
+
+`revoke()` in the CH1 owner-proof path takes a **grant**, not a token. The same
+OAuth client holds CH1's upload token in `YT_TOKENS_MAIN`, so a second proof run
+revoked the upload grant too. Measured twice:
+
+```
+09:43  CH1 ACTIVE_REFRESHED
+09:5x  owner proof --exchange   (revoke called)
+11:31  CH1 HTTP_400
+```
+
+Fixed in PR #519: the receipt is minted once. If both owner-control secrets
+already exist the exchange reports `ALREADY_PROVEN` and returns before the
+revoke. **Never re-run the owner-proof handoff against a live lane.**
+
+## What is actually pending
+
+1. **CH1 upload token** — needs one owner Allow (grant revoked by the bug above).
+2. **CH3 `YT_API_HTTP_403`** — same narrow-grant fix as CH2, needs a CH3 consent.
+3. **`CH1_OWNER_RECEIPT_JSON` age** — the gate refuses a receipt older than 90
+   days. Written 2026-12-10, so it needs a refresh around 2027-03-10. That
+   refresh will revoke the upload grant again unless a separate OAuth client is
+   used; that is a known, documented trade, not a surprise.
+
+## Do not re-derive
+
+- Layer counts: read the JSON, do not recount by hand.
+- Workflow reality: `actions/runs?per_page=100`, group by name. A workflow with
+  zero runs and only a cron is a gap.
+- Never run `git add -A` here; the tree carries ~170 untracked files.

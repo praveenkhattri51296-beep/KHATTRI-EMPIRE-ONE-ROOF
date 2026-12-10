@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-10T13:13:17+00:00",
+  "updated_at_utc": "2026-12-10T14:13:09+00:00",
   "ok": false,
   "empire_progress": {
     "production_avg_pct": 87,
@@ -12,7 +12,7 @@
   "render_probe": {
     "ok": true,
     "skipped": false,
-    "cloud_percent": 90.0
+    "cloud_percent": 100.0
   },
   "auto_clean": {
     "ok": true,
@@ -38,7 +38,7 @@
   },
   "tight_sync_score": "75/75",
   "allocated_crew_sum": 200,
-  "hygiene_ok": false,
+  "hygiene_ok": true,
   "panel_ok": true,
   "growth_channels_wired": 5,
   "repaired_count": 0,

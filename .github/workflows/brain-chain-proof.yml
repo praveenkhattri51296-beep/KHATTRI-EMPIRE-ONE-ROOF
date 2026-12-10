@@ -144,35 +144,21 @@ jobs:
           summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
           printf '\n### Vetted bench agents (read-only)\n\n' >> "$summary"
           printf '| agent | exit | verdict |\n|---|---|---|\n' >> "$summary"
-
-          run_agent() {
+          report_agent() {
             label="$1"; shift
             out="$RUNNER_TEMP/bench-$label.json"
-            err="$RUNNER_TEMP/bench-$label.err"
             rc=0
-            "$@" > "$out" 2> "$err" || rc=$?
-            verdict="$(python3 -B -c 'import json,sys
-try:
-    d = json.load(open(sys.argv[1], encoding="utf-8"))
-except Exception:
-    print("NO_OUTPUT"); sys.exit(0)
-if not isinstance(d, dict):
-    print("NO_OUTPUT"); sys.exit(0)
-for k in ("ok", "layer_count", "evaluated_count", "fingerprint"):
-    if k in d:
-        sys.stdout.write("%s=%s " % (k, d[k]))
-sys.stdout.write("\n")' "$out" | tr -d '\n')"
+            "$@" > "$out" 2> "$RUNNER_TEMP/bench-$label.err" || rc=$?
+            verdict="$(python3 -B -c 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8")); ks=("ok","layer_count","evaluated_count","fingerprint"); print(" ".join(k+"="+str(d[k]) for k in ks if k in d) or "reported")' "$out" 2>/dev/null || echo NO_OUTPUT)"
             printf '| `%s` | %s | %s |\n' "$label" "$rc" "$verdict" >> "$summary"
             printf '::notice title=BENCH AGENT::%s exit=%s %s\n' "$label" "$rc" "$verdict"
             if [ "$rc" -ne 0 ]; then
               printf '::warning title=BENCH AGENT::%s exited %s\n' "$label" "$rc"
             fi
           }
-
-          run_agent treasury_ledger_auditor python3 -B scripts/sovereign_treasury_ledger.py
-          run_agent video_quality_unlist python3 -B scripts/video_performance_self_improver.py
-          run_agent monetization_rpm python3 -B scripts/empire_24x7_watchdog.py --snapshot --out "$RUNNER_TEMP/watchdog.json"
-
+          report_agent treasury_ledger_auditor python3 -B scripts/sovereign_treasury_ledger.py
+          report_agent video_quality_unlist python3 -B scripts/video_performance_self_improver.py
+          report_agent monetization_rpm python3 -B scripts/empire_24x7_watchdog.py --snapshot --out "$RUNNER_TEMP/watchdog.json"
           printf '\nAll three are read-only. No publish, unlist, transfer, spend or trade authority is created here.\n' >> "$summary"
 
       - name: Print the verdict summary

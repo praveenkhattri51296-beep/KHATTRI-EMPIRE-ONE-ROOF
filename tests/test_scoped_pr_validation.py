@@ -765,6 +765,7 @@ class ScopedMetadataTests(unittest.TestCase):
         # drift into "whatever the branch happens to touch".
         expected_changes |= {
             '.github/workflows/envcheck.yml',
+            'docs/EMPIRE-AUDIT-VERIFIED.md',
             '.github/workflows/ch1-daily-produce.yml',
             '.github/workflows/control-plane.yml',
             'channel-kits/ch2/kit.json',

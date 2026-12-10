@@ -58,6 +58,7 @@ BOOTSTRAP_BASE_CONTROL_BLOBS = {
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     '.github/workflows/envcheck.yml',
+    'docs/EMPIRE-AUDIT-VERIFIED.md',
     'tests/test_free_tool_fallback_chains.py',
     'scripts/free_tool_fallback_chains.py',
     'tests/test_free_llm_adapter.py',

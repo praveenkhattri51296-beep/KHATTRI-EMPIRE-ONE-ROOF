@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-10T09:50:53+00:00",
+  "updated_at_utc": "2026-12-10T11:28:24+00:00",
   "ok": false,
   "empire_progress": {
     "production_avg_pct": 87,
@@ -12,7 +12,7 @@
   "render_probe": {
     "ok": true,
     "skipped": false,
-    "cloud_percent": 90.0
+    "cloud_percent": 100.0
   },
   "auto_clean": {
     "ok": true,
@@ -53,8 +53,8 @@
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 20,
-    "total_video_views": 442
+    "tracked_videos": 18,
+    "total_video_views": 1570
   },
   "live_signal_count": 7,
   "top_live_signals": [
@@ -65,6 +65,10 @@
     {
       "source": "BBC Technology",
       "title": "Nvidia cuts Jensen Huang's pay to $1 and warns of potential fines after alleged China spy scandal"
+    },
+    {
+      "source": "Hacker News",
+      "title": "Cloudflare's forced withdrawal of 1.1.1.1 from Belgium"
     },
     {
       "source": "MIT News AI & Tech",
@@ -81,10 +85,6 @@
     {
       "source": "NASA Breaking",
       "title": "A Wet Turnaround for the Four Corners"
-    },
-    {
-      "source": "BBC Technology",
-      "title": "Ofcom not 'shying away from fight' with tech firms on under-16s social media ban"
     }
   ],
   "honesty_boundaries": {

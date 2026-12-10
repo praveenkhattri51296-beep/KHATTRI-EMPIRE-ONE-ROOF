@@ -358,7 +358,7 @@ jobs:
           # scoped controls and the identity-bearing files listed below.
           BOOTSTRAP_PR = 515
           BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-          BOOTSTRAP_BASE = 'fa57ba568da972bf523a4da87ebd3ec706f62285'
+          BOOTSTRAP_BASE = '97df69b5f53eb7c87701caff9937dfd4958932ac'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
               '.github/workflows/control-plane.yml': ('100644', 'blob', '40b0e789dc10dbfa71eb42257ea692c557d67fda'),
               '.github/workflows/envcheck.yml': ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),

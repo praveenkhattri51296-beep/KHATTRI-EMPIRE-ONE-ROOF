@@ -417,3 +417,59 @@ and needs no change.
   `mark_consumed` was not touched.
 - CH1 voice "unrecorded" no longer applies to *new* renders, but the bucket still
   needs the owner to keep takes A/B/C as the only narrators.
+
+## A slideshow that was really a 0.1% zoom, 2026-12-10
+
+With the sidecar found (#532) and the landscape/vertical guess removed (#533), a
+fresh produce run (`48593097043`) finally got past the two gates that had been
+masking everything. It refused on the third:
+
+```
+{"ok": false, "reason": "ch1_media_qc_failed:short:['low_motion_variance:0.639<0.75']"}
+```
+
+**That refusal is correct and was not touched.** The QC samples two luma frames
+0.45 s apart and demands a mean delta of 0.75 out of 255. A channel whose shots
+do not move is a slideshow, and refusing it is the gate doing its job.
+
+The measure is what found the real defect. `render_ken_burns_frame` pushed
+1.02 → 1.13 across a **whole scene**. A 0.45 s window inside a 30 s scene is 1.5%
+of that ramp, so the sampled travel was about **0.1% of the frame** — 0.639
+against a 0.75 floor. The motion was not missing; it was too small to exist at
+the window the QC actually looks through.
+
+The ramp is now 1.06 → 1.24 with the same cosine easing and the same alternating
+direction, which measures 0.00406 in the same window instead of 0.00248. No
+threshold moved, no check was skipped, and the alternating look of the channel is
+preserved.
+
+Three tests read the zoom expression **out of the real function** rather than
+copying it, so they cannot drift from the renderer:
+
+| test | pins |
+|---|---|
+| `test_the_zoom_ramp_has_real_travel_within_one_sample_window` | fails at 0.00248, passes at 0.00406 |
+| `test_the_ramp_stays_within_cinema_bounds` | always a real push, never past 1.30 |
+| `test_alternating_shots_still_ramp_in_opposite_directions` | the channel's look survives |
+
+### The bigger finding underneath
+
+`state/ch1-publish-approvals.json` records 22 `consumed: true` and 25 pending.
+**Every one of the 22 consumed records has `consumed_at: None`.** The most recent
+`decided_at` anywhere in the file is 2026-12-07T07:30:41Z.
+
+So CH1 has not completed a real upload since 3 December — and the approvals
+ledger never recorded a consumption time for any upload it claims happened. What
+that file asserts and what actually occurred do not match, and this document does
+not claim to know which is right. It is recorded here as an open discrepancy, not
+as a resolved one.
+
+### Still pending
+
+- **Whether a fresh produce run now goes fully green end-to-end. Unproven.** This
+  section describes the third refusal in a chain; there may be a fourth.
+- The 22 `consumed: true` / `consumed_at: None` records are unexplained and were
+  deliberately not rewritten.
+- `state/ch1-publish-quota.json` still reads `date: 2026-12-07`.
+- `scripts/ch1_video_assembler.py` and `scripts/ch2_render_technical_qc.py` are
+  outside the scoped allowlist and were not touched.

@@ -657,7 +657,16 @@ def render_ken_burns_frame(
 
     t = max(0.0, min(1.0, float(progress)))
     ease = 0.5 - 0.5 * math.cos(math.pi * t)
-    zoom = (1.02 + 0.11 * ease) if (shot_index % 2 == 0) else (1.13 - 0.11 * ease)
+    # Travel is what the media QC actually measures. It samples two frames 0.45s
+    # apart and demands a mean luma delta of 0.75, but a whole scene spans one
+    # Ken Burns ramp, so 0.45s of a 1.02->1.13 push is only ~0.1% of the frame --
+    # measured 0.639 against a 0.75 floor, and every CH1 short was refused as
+    # "low_motion_variance" (run 48593097043). The floor is correct: a channel
+    # whose shots do not move is a slideshow. The motion was simply too small to
+    # exist at 0.45s. 1.06->1.24 keeps the same easing and direction alternation
+    # and puts real travel into every sampled window without turning the shot
+    # into a crash zoom. Reverted by restoring the 0.11 span and 1.02/1.13 bases.
+    zoom = (1.06 + 0.18 * ease) if (shot_index % 2 == 0) else (1.24 - 0.18 * ease)
 
     iw, ih = img.size
     crop_w = max(16.0, iw / zoom)

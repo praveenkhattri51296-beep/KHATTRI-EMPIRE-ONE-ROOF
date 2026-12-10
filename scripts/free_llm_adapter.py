@@ -49,7 +49,17 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "id": "gemini",
         "label": "Google AI Studio (Gemini free tier)",
         "env": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-        "model": os.environ.get("FREE_LLM_GEMINI_MODEL", "gemini-2.0-flash"),
+        # gemini-2.0-flash was shut down on 2026-06-01; a call to that ID now
+        # returns 404 regardless of tier. The candidates below are the current
+        # free-tier Flash line, newest first, so the hop survives the next rename.
+        "model": os.environ.get("FREE_LLM_GEMINI_MODEL", ""),
+        "model_candidates": (
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash",
+        ),
+        "use_candidates": True,
         "url": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         "credit_url": "https://aistudio.google.com/apikey",
     },
@@ -57,7 +67,15 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "id": "groq",
         "label": "Groq (free tier)",
         "env": ("GROQ_API_KEY",),
-        "model": os.environ.get("FREE_LLM_GROQ_MODEL", "llama-3.3-70b-versatile"),
+        # llama-3.3-70b-versatile was shut down for free and developer tiers on
+        # 2026-08-16; Groq now names openai/gpt-oss-120b as its replacement.
+        "model": os.environ.get("FREE_LLM_GROQ_MODEL", ""),
+        "model_candidates": (
+            "openai/gpt-oss-120b",
+            "openai/gpt-oss-20b",
+            "qwen/qwen3.8-27b",
+        ),
+        "use_candidates": True,
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "credit_url": "https://console.groq.com/keys",
     },
@@ -169,13 +187,28 @@ def _extract_openai(data: dict[str, Any]) -> str:
 
 
 def _call_gemini(provider: dict[str, Any], key: str, prompt: str, system: str) -> str:
-    url = provider["url"].format(model=provider["model"]) + "?key=" + key
-    payload = {
-        "systemInstruction": {"parts": [{"text": system}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.7, "maxOutputTokens": MAX_TOKENS},
-    }
-    return _extract_gemini(_post_json(url, payload, {}))
+    models = ([provider["model"]] if provider.get("model")
+              else list(provider.get("model_candidates") or ()))
+    if not models:
+        raise ValueError("no_model_configured")
+    attempts: list[str] = []
+    for name in models:
+        url = provider["url"].format(model=name) + "?key=" + key
+        payload = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.7, "maxOutputTokens": MAX_TOKENS},
+        }
+        try:
+            text = _extract_gemini(_post_json(url, payload, {}))
+        except (OSError, ValueError) as exc:
+            attempts.append(f"{name}: {exc}")
+            continue
+        if text.strip():
+            provider["model"] = name
+            return text
+        attempts.append(f"{name}: empty_response")
+    raise ValueError("no_candidate_model_answered: " + " | ".join(attempts)[:400])
 
 
 def _call_openai_style(provider: dict[str, Any], key: str, prompt: str, system: str) -> str:

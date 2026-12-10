@@ -193,6 +193,64 @@ class NoSideEffectTests(unittest.TestCase):
         self.assertEqual(before, after)
 
 
+class RetiredModelIdTests(unittest.TestCase):
+    """A shutdown model ID turns a working key into a 404 that reads like a bad key.
+
+    Both defaults in this file were shut down by their provider while still
+    documented in this repository: gemini-2.0-flash on 2026-06-01 and
+    llama-3.3-70b-versatile on 2026-08-16 for free and developer tiers. The
+    brain proof then reported FAILED with an http_404 per provider, which looks
+    identical to "the owner's key is wrong". Candidates keep the hop alive.
+    """
+
+    RETIRED = frozenset({"gemini-2.0-flash", "gemini-2.0-flash-lite",
+                         "llama-3.3-70b-versatile", "llama-3.1-8b-instant"})
+
+    def test_no_provider_defaults_to_a_retired_model_id(self):
+        for provider in adapter.PROVIDERS:
+            names = set(provider.get("model_candidates") or ())
+            if provider.get("model"):
+                names.add(provider["model"])
+            self.assertFalse(names & self.RETIRED,
+                             f"{provider['id']} still names a shut-down model: {names & self.RETIRED}")
+
+    def test_gemini_and_groq_carry_candidates_so_a_rename_is_one_hop(self):
+        by_id = {p["id"]: p for p in adapter.PROVIDERS}
+        self.assertGreaterEqual(len(by_id["gemini"]["model_candidates"]), 2)
+        self.assertGreaterEqual(len(by_id["groq"]["model_candidates"]), 2)
+        self.assertIn("gemini-3.8-flash", by_id["gemini"]["model_candidates"])
+        self.assertIn("openai/gpt-oss-120b", by_id["groq"]["model_candidates"])
+
+    def test_gemini_falls_through_a_dead_model_and_remembers_the_one_that_answered(self):
+        gemini = next(p for p in adapter.PROVIDERS if p["id"] == "gemini")
+        fresh = dict(gemini, model="", model_candidates=("dead-model", "live-model"))
+        calls = []
+
+        def fake_post(url, payload, headers):
+            calls.append(url)
+            if "dead-model" in url:
+                raise OSError("http_404: model not found")
+            return {"candidates": [{"content": {"parts": [{"text": "  asli jawab  "}]}}]}
+
+        with mock.patch.object(adapter, "_post_json", side_effect=fake_post):
+            text = adapter._call_gemini(fresh, "k", "p", "s")
+
+        self.assertEqual(text.strip(), "asli jawab")
+        self.assertEqual(fresh["model"], "live-model", "the answering model must be remembered")
+        self.assertEqual(len(calls), 2, "the dead model must be tried and left behind")
+
+    def test_gemini_with_every_candidate_dead_names_them_all(self):
+        gemini = dict(next(p for p in adapter.PROVIDERS if p["id"] == "gemini"),
+                      model="", model_candidates=("a", "b"))
+        with mock.patch.object(adapter, "_post_json", side_effect=OSError("http_404: gone")), \
+                self.assertRaises(ValueError) as ctx:
+            adapter._call_gemini(gemini, "k", "p", "s")
+        message = str(ctx.exception)
+        self.assertIn("no_candidate_model_answered", message)
+        self.assertIn("a", message)
+        self.assertIn("b", message)
+
+
 if __name__ == "__main__":
     unittest.main()
 

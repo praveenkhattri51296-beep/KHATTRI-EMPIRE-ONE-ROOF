@@ -829,6 +829,15 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_empire_token_lifecycle.py',
             'tests/test_empire_analytics_sync.py',
         }
+        expected_changes |= {
+            # PR #510: the owner has no laptop, so the one-time consent could not
+            # be run at a desktop. This is the browser-only bridge -- consent in
+            # any browser, exchange in Actions -- with the same narrow scopes and
+            # the same existing secret writer, plus tests that pin both.
+            'scripts/ch1_youtube_consent_handoff.py',
+            'tests/test_ch1_consent_handoff.py',
+            '.github/workflows/ch1-consent-handoff.yml',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

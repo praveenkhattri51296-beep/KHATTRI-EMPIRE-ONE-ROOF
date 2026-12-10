@@ -323,17 +323,40 @@ def assemble_video(
             capture_output=True,
         )
 
+        # The bed used to be one static 55/82/110Hz drone for the whole runtime --
+        # an audible tone under every video rather than a soundtrack. CH2 already
+        # proves a better chain in this same repository: two low sines for warmth,
+        # pink noise low-passed for air, a narrower noise band for rain/room, fades
+        # at both ends and speech compression ahead of the mix. This is that chain,
+        # not a new one, so CH1 audio stops being the weakest of the two channels.
         cmd = [
             exe, "-y",
             "-f", "rawvideo", "-pixel_format", "rgb24",
             "-video_size", f"{width}x{height}", "-framerate", str(fps),
             "-i", "-",
             "-i", str(audio_path),
-            "-i", str(drone_wav),
+            "-f", "lavfi", "-t", f"{max(1.0, duration):.3f}",
+            "-i", "sine=frequency=146.83:sample_rate=48000",
+            "-f", "lavfi", "-t", f"{max(1.0, duration):.3f}",
+            "-i", "sine=frequency=220.00:sample_rate=48000",
+            "-f", "lavfi", "-t", f"{max(1.0, duration):.3f}",
+            "-i", "anoisesrc=color=pink:amplitude=0.05:sample_rate=48000",
+            "-f", "lavfi", "-t", f"{max(1.0, duration):.3f}",
+            "-i", "anoisesrc=color=brown:amplitude=0.05:sample_rate=48000",
             "-filter_complex",
-            "[1:a]loudnorm=I=-14:TP=-1.5:LRA=11[v];"
-            "[2:a]volume=0.045,afade=t=in:st=0:d=0.6[pad];"
-            "[v][pad]amix=inputs=2:duration=first[aout]",
+            # warm low pad: two sines, rolled off, quiet
+            "[2:a][3:a]amix=inputs=2:duration=shortest,lowpass=f=320,volume=0.055[pad];"
+            # room air: pink noise kept well under speech
+            "[4:a]lowpass=f=900,highpass=f=140,volume=0.05[air];"
+            # rain/room bed: brown noise, narrow band, a touch louder
+            "[5:a]lowpass=f=480,highpass=f=90,volume=0.10[rain];"
+            "[pad][air][rain]amix=inputs=3:duration=shortest,"
+            "aformat=sample_rates=48000:channel_layouts=stereo,"
+            f"afade=t=in:st=0:d=0.6,afade=t=out:st={max(0.6, duration - 0.7):.2f}:d=0.7[bed];"
+            # speech: take the peaks down before mixing, then normalise the result
+            "[1:a]acompressor=threshold=-18dB:ratio=3:attack=15:release=180,volume=1.10[vox];"
+            "[vox][bed]amix=inputs=2:duration=first:weights=1.0 0.22:normalize=0,"
+            "loudnorm=I=-14:TP=-1.5:LRA=11[aout]",
             "-map", "0:v", "-map", "[aout]",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
             "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k",

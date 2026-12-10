@@ -517,6 +517,51 @@ class DedupAbsenceIsNotAMatchTests(unittest.TestCase):
         self.assertEqual(verdict["reason"], "same_base_image_reuse_blocked")
 
 
+class Ch1AudioBedTests(unittest.TestCase):
+    """CH1's bed was one static drone for the whole runtime.
+
+    ch2_video_assembler already mixes two low sines, a pink-noise air layer, a
+    brown-noise rain layer, fades at both ends and speech compression. CH1 played
+    a single 55/82/110Hz tone underneath every video. These tests pin CH1 to the
+    same layered chain so the weaker channel does not silently come back.
+
+    ffmpeg is not installed in every environment this suite runs in, so the chain
+    is asserted as source: the full filter renders in CI, and a broken graph
+    there fails the job that matters.
+    """
+
+    SOURCE = (ROOT / "scripts" / "ch1_video_assembler.py").read_text(encoding="utf-8")
+
+    def test_the_bed_is_layered_not_a_single_tone(self):
+        self.assertIn("[pad][air][rain]amix=inputs=3", self.SOURCE,
+                      "the bed must mix more than one layer")
+
+    def test_the_layers_are_still_generated_not_downloaded(self):
+        """No third-party track may enter here: every layer is computed."""
+        self.assertIn("anoisesrc=color=pink", self.SOURCE)
+        self.assertIn("anoisesrc=color=brown", self.SOURCE)
+        self.assertIn("sine=frequency=146.83", self.SOURCE)
+        self.assertIn("sine=frequency=220.00", self.SOURCE)
+
+    def test_ambience_sits_well_under_speech(self):
+        """A bed that competes with narration is a defect, not a soundtrack."""
+        import re
+        weights = re.search(r"weights=1\.0 ([0-9.]+):normalize=0", self.SOURCE)
+        self.assertIsNotNone(weights, "the speech/bed balance must be explicit")
+        self.assertLessEqual(float(weights.group(1)), 0.30,
+                             "the bed must stay well below the voice")
+
+    def test_the_bed_fades_at_both_ends(self):
+        self.assertIn("afade=t=in:st=0", self.SOURCE)
+        self.assertIn("afade=t=out:st=", self.SOURCE)
+
+    def test_the_master_still_hits_the_broadcast_loudness_target(self):
+        self.assertIn("loudnorm=I=-14:TP=-1.5:LRA=11", self.SOURCE)
+
+    def test_speech_is_compressed_before_the_mix(self):
+        self.assertIn("acompressor=threshold=-18dB:ratio=3", self.SOURCE)
+
+
 if __name__ == "__main__":
     unittest.main()
 

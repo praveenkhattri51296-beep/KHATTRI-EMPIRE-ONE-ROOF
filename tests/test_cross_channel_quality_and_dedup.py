@@ -664,3 +664,69 @@ class UnnamedImageDraftTests(unittest.TestCase):
                 clip_approvals_path=tmp / "none.json", record_blocked=False)
         self.assertIs(report["eligible"], False)
         self.assertEqual(report["reason"], "duplicate_script_and_base_image_reuse")
+
+
+class KenBurnsTravelTests(unittest.TestCase):
+    """A shot must actually travel across the window the QC samples.
+
+    The media QC samples two luma frames 0.45s apart and demands a mean delta of
+    0.75. A whole scene spans one Ken Burns ramp, so with a 1.02->1.13 push 0.45s
+    of travel is ~0.1% of the frame: 0.639 measured against a 0.75 floor, and
+    every CH1 short refused as "low_motion_variance" (run 48593097043). These pin
+    the travel, not the pixel values -- ffmpeg is absent here and a render cannot
+    be heard or seen, so the assertion is on the geometry the renderer computes.
+    """
+
+    @staticmethod
+    def _zoom_at(progress, shot_index=0):
+        """The zoom factor render_ken_burns_frame computes, read from its source.
+
+        The formula is read out of the real function rather than copied, so the
+        test cannot drift from the renderer. Only the `zoom = ...` expression is
+        evaluated, in both of its branches.
+        """
+        import ast
+        import inspect
+        import math as _math
+        from scripts import empire_studio_assets as studio
+
+        tree = ast.parse(inspect.getsource(studio.render_ken_burns_frame))
+        assign = next(
+            n for n in ast.walk(tree)
+            if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "zoom"
+        )
+        node = assign.value
+        if isinstance(node, ast.IfExp):
+            even = (shot_index % 2) == 0
+            node = node.body if even else node.orelse
+        ease = 0.5 - 0.5 * _math.cos(_math.pi * progress)
+        return eval(
+            compile(ast.Expression(node), "<zoom>", "eval"),
+            {"math": _math, "ease": ease},
+        )
+
+    def test_the_zoom_ramp_has_real_travel_within_one_sample_window(self):
+        """0.45s of a scene must move the frame by a visible amount."""
+        # A 0.45s window over a 30s scene is 1.5% of the ramp.
+        start, end = 0.40, 0.415
+        travel = abs(self._zoom_at(end) - self._zoom_at(start))
+        # Measured on the two real ramps: the old 1.02->1.13 push gives 0.00248
+        # in this window and was refused at 0.639/255; the 1.06->1.24 ramp gives
+        # 0.00406. 0.0035 sits between them, so this pins the bug rather than
+        # approximately describing it.
+        self.assertGreater(travel, 0.0035,
+                           f"only {travel:.5f} zoom travel in one sampled window")
+
+    def test_the_ramp_stays_within_cinema_bounds(self):
+        """Alternating shots ramp in opposite directions, never past a sane crop."""
+        for shot in (0, 1, 2, 3):
+            for progress in (0.0, 0.5, 1.0):
+                z = self._zoom_at(progress, shot)
+                # Always a real push, never a crash zoom.
+                self.assertGreater(z, 1.0, f"shot {shot} p={progress} zoom {z}")
+                self.assertLessEqual(z, 1.30, f"shot {shot} p={progress} zoom {z}")
+
+    def test_alternating_shots_still_ramp_in_opposite_directions(self):
+        """The direction alternation is the look of the channel, not incidental."""
+        self.assertGreater(self._zoom_at(1.0, 0), self._zoom_at(0.0, 0))
+        self.assertLess(self._zoom_at(1.0, 1), self._zoom_at(0.0, 1))

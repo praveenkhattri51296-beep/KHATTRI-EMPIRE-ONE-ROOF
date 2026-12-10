@@ -66,6 +66,31 @@ def _ch1_scripted() -> bool:
     )
 
 
+def _ch1_audience_observed() -> bool:
+    """True when a live analytics sync actually returned CH1 audience numbers.
+
+    A sync that failed to authenticate is not an observation, and neither is a
+    successful sync reporting zero views. Both are real states and both belong in
+    the record, but only "the API answered with numbers for this channel" is
+    audience evidence. Everything else stays false rather than becoming a guess.
+    """
+    path = ROOT / "state" / "empire-analytics-summary.json"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(doc, dict) or doc.get("mode") != "LIVE_READONLY_SYNC":
+        return False
+    channels = doc.get("channels")
+    if not isinstance(channels, dict):
+        return False
+    row = channels.get("CH1")
+    if not isinstance(row, dict) or row.get("status") != "OK":
+        return False
+    views = row.get("channel_views")
+    return isinstance(views, int) and views > 0
+
+
 def _ch1_published_video_count() -> int:
     """Count CH1 videos a publish receipt proves public, of the right channel.
 
@@ -170,7 +195,7 @@ CHANNELS = {
         # receipt states its own limit: it proves the video is public, not which
         # workflow uploaded it.
         "publish": lambda: _ch1_published_video_count() > 0,
-        "measured_audience": lambda: False,
+        "measured_audience": lambda: _ch1_audience_observed(),
     },
     "CH2": {
         "canon_and_lock": lambda: _exists("toonbaazi/channel-lock.json") or _exists("config/toonbaazi-channel-lock.json"),

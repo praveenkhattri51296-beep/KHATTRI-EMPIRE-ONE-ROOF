@@ -71,7 +71,10 @@ class EmpireScoreTests(unittest.TestCase):
             # now reads that evidence instead of being hard-coded false.
             ("CH2", "publish"), ("CH3", "publish"),
             ("Instagram", "publish"), ("Facebook", "publish"), ("Trading", "publish"),
-            ("CH1", "measured_audience"), ("CH2", "measured_audience"),
+            # CH1's audience cell is no longer hard-coded either: it reads a live
+            # analytics sync and stays false until real views exist. The others
+            # have no analytics lane at all yet.
+            ("CH2", "measured_audience"),
             ("CH3", "measured_audience"), ("Instagram", "measured_audience"),
             ("Facebook", "measured_audience"), ("Trading", "measured_audience"),
             # Trading is canon-locked: every production stage is 0 on purpose.
@@ -180,6 +183,29 @@ class Ch1EvidenceCellTests(unittest.TestCase):
                 with tempfile.TemporaryDirectory() as tmp:
                     with patch.object(self.module, "ROOT", _Path(tmp)):
                         self.assertIs(self.module._ch1_scripted(), False)
+
+    def test_audience_needs_real_numbers_not_a_failed_or_zero_sync(self):
+        """A failed token, or a zero-view sync, is a state, not audience evidence."""
+        import tempfile
+        from pathlib import Path as _Path
+        from unittest.mock import patch
+        cases = {
+            "ok_with_views": ({"status": "OK", "channel_views": 12}, True),
+            "ok_zero_views": ({"status": "OK", "channel_views": 0}, False),
+            "token_failed": ({"status": "TOKEN_REFRESH_FAILED", "channel_views": 0}, False),
+            "forbidden": ({"status": "YT_API_HTTP_403", "channel_views": 5}, False),
+        }
+        for name, (row, expected) in cases.items():
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
+                root = _Path(tmp) / "state"
+                root.mkdir(parents=True)
+                (root / "empire-analytics-summary.json").write_text(json.dumps({
+                    "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
+                    "mode": "LIVE_READONLY_SYNC",
+                    "channels": {"CH1": row},
+                }))
+                with patch.object(self.module, "ROOT", _Path(tmp)):
+                    self.assertIs(self.module._ch1_audience_observed(), expected)
 
 
 if __name__ == "__main__":

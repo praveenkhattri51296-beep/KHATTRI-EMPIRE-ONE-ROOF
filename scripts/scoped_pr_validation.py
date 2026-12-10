@@ -168,6 +168,8 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     '.github/workflows/ch1-daily-produce.yml',
     '.github/workflows/empire-ai-brain-proof.yml',
     'scripts/ch1_workflow_status.py',
+    'scripts/ch2_video_assembler.py',
+    'tests/test_ch2_video_assembler.py',
     'tests/test_ch1_workflow_status.py',
     '.github/workflows/control-plane.yml',
     '.github/workflows/empire-ai-brain-proof.yml',
@@ -224,6 +226,8 @@ SCOPED_PATHS = frozenset({
     # a new control.
     '.github/workflows/empire-ai-brain-proof.yml',
     'scripts/ch1_workflow_status.py',
+    'scripts/ch2_video_assembler.py',
+    'tests/test_ch2_video_assembler.py',
     'tests/test_ch1_workflow_status.py',
     'channel-kits/ch2/kit.json',
     'kit-source-v11.23/app/config/operator-command-contract.json',

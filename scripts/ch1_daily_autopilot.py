@@ -58,11 +58,58 @@ VIDEO_DIR = RUNTIME_DIR / "video"
 PUBLISH_PRIVACY_STATUS = "public"
 
 
+def _manifest_candidates() -> list[Path]:
+    """Every place a restored producer artifact can leave the manifest.
+
+    The publish job downloads the producer's artifact with
+    `path: runtime/ch1-autopilot/`, but upload-artifact archives relative to the
+    workspace root, so the artifact already contains `runtime/ch1-autopilot/`
+    inside it. The restore therefore lands the manifest at
+    `runtime/ch1-autopilot/runtime/ch1-autopilot/pending-videos.json` -- one
+    level deeper than MANIFEST_PATH -- and the single-path reader returned an
+    empty manifest, which is why a green publish run uploaded nothing. Both
+    layouts are accepted rather than betting on which one the restore produces.
+    """
+    seen: list[Path] = []
+    for candidate in (
+        MANIFEST_PATH,
+        RUNTIME_DIR / "runtime" / "ch1-autopilot" / "pending-videos.json",
+        MANIFEST_PATH.parent / MANIFEST_PATH.name,
+    ):
+        if candidate not in seen:
+            seen.append(candidate)
+    return seen
+
+
 def _load_manifest() -> dict[str, Any]:
-    try:
-        return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {"pending": {}}
+    for path in _manifest_candidates():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(data, dict) and isinstance(data.get("pending"), dict):
+            return data
+    return {"pending": {}}
+
+
+def _resolve_artifact_path(rel_path: str) -> Path:
+    """A manifest-relative path resolved against the repo root, or against the
+    doubled prefix a restored artifact lands under. Returns the first that
+    exists so a restore that nests one level deeper still publishes instead of
+    reporting every video missing."""
+    direct = ROOT / rel_path
+    if direct.is_file():
+        return direct
+    nested = RUNTIME_DIR / "runtime" / "ch1-autopilot" / rel_path
+    if nested.is_file():
+        return nested
+    # also try stripping a leading "runtime/ch1-autopilot/" from rel_path
+    prefix = "runtime/ch1-autopilot/"
+    if rel_path.startswith(prefix):
+        retry = RUNTIME_DIR / "runtime" / "ch1-autopilot" / rel_path[len(prefix):]
+        if retry.is_file():
+            return retry
+    return direct
 
 
 def _save_manifest(manifest: dict[str, Any]) -> None:
@@ -626,9 +673,9 @@ def publish_approved() -> dict[str, Any]:
         if approval_gate.is_published(video_sha256):
             already_published.append(video_sha256)
             continue
-        vid_file = ROOT / entry["video_path"]
+        vid_file = _resolve_artifact_path(entry["video_path"])
         draft_qc_rel = entry.get("draft_qc_path")
-        draft_qc_file = (ROOT / draft_qc_rel) if draft_qc_rel else None
+        draft_qc_file = _resolve_artifact_path(draft_qc_rel) if draft_qc_rel else None
         if vid_file.is_file():
             dedup_check = render_dedup.check_render_eligibility(
                 channel="ch1",

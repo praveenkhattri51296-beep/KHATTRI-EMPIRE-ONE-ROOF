@@ -36,14 +36,6 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
             "page_post_hook": "Pehle 3 second me hi twist reveal hota hai.",
             "premium_score": 100,
             "premium_graded": True,
-            "source_scene_image_sha256s": [
-                # A real CH2 render carries one hash per drawn scene (see
-                # ch2_video_assembler's source_variety verdict). A variant that
-                # claims a passing source QC must be able to show the pictures.
-                "a" * 64,
-                "b" * 64,
-                "c" * 64,
-            ],
             "rights_cleared": True,
             "source_qc_state": "pass",
         }

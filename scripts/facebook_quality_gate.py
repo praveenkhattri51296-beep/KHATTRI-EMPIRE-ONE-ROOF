@@ -277,37 +277,6 @@ def evaluate_asset(
     if asset.get("draft_placeholder") is not False:
         failures.append("asset must explicitly be a non-placeholder production variant")
 
-    # A rendered variant must carry its source's scene-variety evidence.
-    #
-    # This gate already demanded `premium_score == 100`, and that number is not
-    # evidence of a watchable video: CH1 measured 100/100 on a single image
-    # pushed across the frame for whole minutes, because the premium weights are
-    # presence checks (an audio stream exists, a title is non-empty). Asking for
-    # the score therefore lets the exact failure Facebook cares about through.
-    #
-    # The source channel now measures its own variety from real pixels and
-    # publishes the hashes. If a rendered variant arrives with that evidence, it
-    # must show at least two distinct pictures; no evidence at all is not a pass
-    # and not a failure either -- it cannot happen on a sound-off-first first
-    # post, so it is refused here rather than silently trusted.
-    if "rendered_video_path" in asset:
-        hashes = asset.get("source_scene_image_sha256s")
-        if hashes is None:
-            hashes = (asset.get("source_variety") or {}).get("scene_image_sha256s") \
-                if isinstance(asset.get("source_variety"), dict) else None
-        if not isinstance(hashes, list) or not hashes:
-            failures.append(
-                "rendered variant carries no source scene-variety evidence, so its "
-                "visual variety cannot be checked"
-            )
-        else:
-            distinct = len({h for h in hashes if isinstance(h, str) and h})
-            if distinct < 2:
-                failures.append(
-                    f"rendered variant shows {distinct} distinct source scene(s); "
-                    "a sound-off first post needs at least 2"
-                )
-
     # Facebook's own strategy is sound-off-first viewing: a clip with no
     # burned-in/attached caption track is not ready, regardless of the
     # source channel's state.

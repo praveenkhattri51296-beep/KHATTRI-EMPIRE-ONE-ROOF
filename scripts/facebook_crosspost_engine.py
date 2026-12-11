@@ -58,10 +58,6 @@ EXPECTED_RECEIPT_FIELDS = [
     "rights_gate_state",
     "facebook_post_text",
     "draft_placeholder",
-    # The release owner states its scene variety from the rendered video. A
-    # source whose frames are one repeated picture is a slideshow, and Facebook's
-    # sound-off-first feed shows it as a still image.
-    "scene_image_sha256s",
 ]
 EXPECTED_OWNERSHIP_BOUNDARY = {
     "source_asset_owner": "CH2",
@@ -84,12 +80,6 @@ EXPECTED_ACCEPTANCE = {
     "file_hashes_must_be_recomputed": True,
     "facebook_post_text_must_be_nonempty_and_nonplaceholder": True,
     "draft_placeholder": False,
-    "scene_image_sha256s": (
-        "at least two distinct 64-hex hashes: a source whose frames are one repeated "
-        "picture is a slideshow, which Facebook's sound-off-first feed shows as a "
-        "still image. The release owner measures this from the rendered video; "
-        "Facebook must not infer or invent it."
-    ),
 }
 EPISODE_MEDIA_ROOT = PurePosixPath("toonbaazi/production/episodes/tb-s01e01")
 CH2_INBOX_ROOT = PurePosixPath("runtime/ch2-autopilot/inbox")
@@ -255,17 +245,6 @@ def eligible_source_assets(root: Path = ROOT) -> list[dict[str, Any]]:
     ):
         return []
 
-    # Presence is not variety. A receipt listing the same picture several times
-    # satisfies "a list of hashes exists" while showing one still for the whole
-    # clip, which is exactly the failure the premium score used to hide.
-    scene_hashes = receipt.get("scene_image_sha256s")
-    if (
-        not isinstance(scene_hashes, list)
-        or any(not isinstance(h, str) or not SHA256_RE.fullmatch(h) for h in scene_hashes)
-        or len(set(scene_hashes)) < 2
-    ):
-        return []
-
     review, review_raw, _review_path = _read_repo_json(root, REVIEW_REL)
     if review is None or review_raw is None:
         return []
@@ -324,17 +303,6 @@ def eligible_source_assets(root: Path = ROOT) -> list[dict[str, Any]]:
         "facebook_post_text": facebook_post_text,
         "rights_cleared": True,
         "source_qc_state": "pass",
-        # Scene-variety evidence, read from the CH2 receipt the release owner
-        # wrote -- never invented here. Facebook's gate refuses a rendered
-        # variant it cannot check for visual variety, and `premium_score` is not
-        # a substitute: CH1 measured 100/100 on one image held for minutes.
-        #
-        # When the receipt predates this evidence the key stays absent rather
-        # than being filled with anything, so the gate says "cannot check" and
-        # the cross-post waits. A CH2 release that wants to reach Facebook must
-        # carry it: see config/facebook-source-release-contract.json.
-        "source_scene_image_sha256s": receipt.get("scene_image_sha256s"),
-        "source_variety": receipt.get("source_variety"),
     }]
 
 

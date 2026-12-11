@@ -620,6 +620,16 @@
       "status": "approved",
       "title": "Confirmation Bias: Why smart people still believe things that are not true."
     },
+    "d7fb365aef58f6710d388a867d8bb15531f0d32dea8ab215ccaf075b0b4a4b39": {
+      "auto_approved": true,
+      "consumed": false,
+      "decided_at": 1797015814,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1797015814,
+      "status": "approved",
+      "title": "Constant Criticism: Why nothing you do is ever finished enough"
+    },
     "dc2c0017d7acdba0be5c974234202c6d101c6b554f42bb16bc7db485333b94fb": {
       "auto_approved": true,
       "consumed": true,

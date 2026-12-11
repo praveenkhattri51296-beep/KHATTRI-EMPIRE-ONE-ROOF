@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-11T21:56:49+00:00",
+  "updated_at_utc": "2026-12-11T22:32:30+00:00",
   "ok": false,
   "empire_progress": {
     "production_avg_pct": 87,
@@ -12,7 +12,7 @@
   "render_probe": {
     "ok": true,
     "skipped": false,
-    "cloud_percent": 100.0,
+    "cloud_percent": 90.0,
     "source": null,
     "evidence_age_hours": null
   },
@@ -56,21 +56,17 @@
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
     "tracked_videos": 35,
-    "total_video_views": 2124
+    "total_video_views": 2143
   },
   "live_signal_count": 7,
   "top_live_signals": [
-    {
-      "source": "NASA Breaking",
-      "title": "Historical Wind Tunnel Gallery"
-    },
     {
       "source": "BBC Technology",
       "title": "Jensen Huang was unsure if he had security clearance. How is that possible?"
     },
     {
       "source": "Hacker News",
-      "title": "GPT-6.3 Astra"
+      "title": "IBM banning communications about HashiCorp incident"
     },
     {
       "source": "MIT News AI & Tech",
@@ -85,8 +81,12 @@
       "title": "AI beats humans at creative writing but has one surprising weakness"
     },
     {
-      "source": "NASA Breaking",
-      "title": "Basic Object Motion"
+      "source": "BBC Technology",
+      "title": "Ryanair reports data breach, affecting half a million passengers"
+    },
+    {
+      "source": "Hacker News",
+      "title": "GPT-6.3 Astra"
     }
   ],
   "honesty_boundaries": {

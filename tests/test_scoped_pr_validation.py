@@ -884,6 +884,12 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_empire_premium_grade_gate.py',
             'tests/test_ch3_live_feed_and_publish.py',
         }
+        expected_changes |= {
+            # The workboard generator wrote only the master board, so the
+            # packaged mirror drifted and the auto-update test sweep stayed red.
+            'scripts/build_ultimate_workboard.py',
+            'tests/test_build_ultimate_workboard.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

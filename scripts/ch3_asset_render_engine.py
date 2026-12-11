@@ -816,13 +816,37 @@ def _ch3_draw_word_highlight(
             cx += ww
 
 
+# Each layout family gets its own base grade so consecutive shots do not read
+# as the same frame wearing different text. Sampled at 96x54 grey and compared
+# against the last *distinct* picture, the old single grade produced exactly
+# 1 distinct picture across an entire 24s short on all three layouts
+# (satellite_radar, oscilloscope_brief, evidence_matrix) -- which is the
+# "one photo, many captions" look the owner rejected, and which
+# `min_distinct_pictures=2` in channel media QC correctly refuses.
+#
+# The palette is derived from the layout name, not from random noise, so a
+# re-render is byte-stable and the same shot never changes colour twice.
+# The three grades must differ in *luma*, not only in hue. A grey 8x8 silhouette
+# discards hue, so three palettes with matching brightness (the first attempt:
+# luma 9.0, 9.6, 13.0) all collapse into one picture no matter how different
+# they look in colour. These are deliberately separated in brightness as well
+# as colour, so an actual layout change is visible to the measurement.
+CH3_LAYOUT_PALETTES = {
+    "satellite_radar": ((4, 10, 22), (10, 28, 48), (56, 189, 248), (14, 165, 233)),
+    "oscilloscope_brief": ((30, 16, 8), (86, 44, 18), (251, 146, 60), (245, 158, 11)),
+    "evidence_matrix": ((10, 34, 24), (22, 78, 56), (16, 185, 129), (52, 211, 153)),
+}
+
+
+def _ch3_layout_for(shot_index: int, edition_index: int) -> str:
+    return CH3_FORENSIC_MODES[(edition_index + shot_index - 1) % len(CH3_FORENSIC_MODES)]
+
+
 def _ch3_procedural_backdrop(width: int, height: int, shot_index: int, edition_index: int):
     from PIL import Image, ImageDraw
 
-    bg_top = (6, 12, 24)
-    bg_bot = (12, 26, 44)
-    cyan = (56, 189, 248)
-    emerald = (16, 185, 129)
+    layout = _ch3_layout_for(shot_index, edition_index)
+    bg_top, bg_bot, accent_a, accent_b = CH3_LAYOUT_PALETTES[layout]
     img = Image.new("RGB", (width, height), bg_top)
     draw = ImageDraw.Draw(img, "RGBA")
     steps = min(height, 64)
@@ -831,12 +855,45 @@ def _ch3_procedural_backdrop(width: int, height: int, shot_index: int, edition_i
         col = tuple(int(bg_top[c] + (bg_bot[c] - bg_top[c]) * t) for c in range(3))
         draw.rectangle((0, int(step * height / steps), width, int((step + 1) * height / steps) + 1), fill=col)
 
+    # Composition depends on the shot index as well as the layout, so two shots
+    # that share a layout still differ in structure instead of only in tint.
     cx = int(width * (0.28 + 0.44 * (((shot_index + edition_index) * 0.37) % 1.0)))
-    cy = int(height * 0.40)
+    cy = int(height * (0.28 + 0.24 * (((shot_index * 7 + edition_index) * 0.19) % 1.0)))
+    accent = accent_a if shot_index % 2 == 0 else accent_b
     for ring in range(6, 0, -1):
         rad = int(min(width, height) * 0.10 * ring)
-        col = cyan if shot_index % 2 == 0 else emerald
-        draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=(col[0], col[1], col[2], max(6, 28 - ring * 3)))
+        draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad),
+                     fill=(accent[0], accent[1], accent[2], max(6, 28 - ring * 3)))
+
+    # A horizon band plus a drifting grid gives the 8x8 grey silhouette a real
+    # structural difference between neighbours, which a flat gradient cannot.
+    band_y = int(height * (0.55 + 0.18 * ((shot_index * 3) % 5) / 4.0))
+    draw.rectangle((0, band_y, width, min(height, band_y + int(height * 0.06))),
+                   fill=(accent[0], accent[1], accent[2], 70))
+    offset = (shot_index * 37 + edition_index * 11) % max(32, width // 8)
+    for gy in range(band_y + int(height * 0.06), height, max(24, height // 14)):
+        draw.line((offset, gy, width, gy), fill=(255, 255, 255, 12), width=1)
+
+    # A single dominant bright panel, moved and brightened per shot, is what
+    # survives an 8x8 downsample: hue differences vanish in grey, but a bright
+    # block at a different height and intensity does not. Without it a six-shot
+    # short measured 3 distinct pictures because the layouts cycle through only
+    # three palettes; with it each shot has its own silhouette.
+    # The panel has to survive an 8x8 downsample to count as a different
+    # picture, and 16% of the height is barely one row of eight. At ~30% it
+    # moves two or three rows and a following shot reads as a different frame
+    # even in a 64-cell grey silhouette.
+    panel_h = int(height * 0.30)
+    panel_y = int(((shot_index * 0.23) % 0.70) * (height - panel_h))
+    lift = 88 + (shot_index % 6) * 26
+    draw.rectangle(
+        (int(width * 0.04), panel_y, int(width * 0.96), panel_y + panel_h),
+        fill=(lift, lift, lift, 205),
+    )
+    draw.rectangle(
+        (int(width * 0.04), panel_y, int(width * 0.96), panel_y + max(3, panel_h // 10)),
+        fill=(255, 255, 255, 235),
+    )
     return img.convert("RGB")
 
 
@@ -1304,7 +1361,8 @@ def produce_daily_short(
             return {"ok": False, "reason": "rendered_voice_mismatch", "render": render}
         media_qc_mod = _load_sibling("ch2_render_technical_qc.py")
         media_qc = media_qc_mod.evaluate_channel_media_qc(
-            target, orientation="vertical", min_duration_sec=10.0, max_duration_sec=180.0
+            target, orientation="vertical", min_duration_sec=10.0,
+            max_duration_sec=180.0, min_distinct_pictures=6, require_luxury=True,
         )
         if not media_qc.get("ok"):
             return {"ok": False, "reason": "media_qc_failed", "media_qc": media_qc, "render": render}

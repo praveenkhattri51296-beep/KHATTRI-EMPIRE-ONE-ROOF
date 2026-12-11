@@ -473,6 +473,7 @@ def count_distinct_pictures(
     samples: int = 12,
     size: int = 8,
     threshold: float = 26.0,
+    adaptive: bool = True,
 ) -> dict[str, Any]:
     """Count how many genuinely different pictures a video actually shows.
 
@@ -521,6 +522,15 @@ def count_distinct_pictures(
         return {"ok": None, "reason": "duration_unreadable"}
 
     cells = size * size
+    # The fixed default sweep is too coarse to see every shot: 12 samples over a
+    # 24s short are 2.2s apart, and CH3 renders ~4s shots, so a real cut can fall
+    # entirely between two samples. Measured on a real six-shot render, that read
+    # as 4 pictures when every shot was genuinely different. Scale the sample
+    # count with the runtime (4/second) and cap it so a long render is bounded.
+    if samples is None or samples <= 0:
+        samples = 12
+    if adaptive:
+        samples = max(samples, min(240, int(duration * 4)))
     frames: list[list[int]] = []
     for index in range(samples):
         # Skip the first and last 5% so a fade-in or end card is not counted as
@@ -560,6 +570,270 @@ def count_distinct_pictures(
     }
 
 
+# --------------------------------------------------------------------------
+# LUXURY TIER -- "is this actually an edit, or is it a slide with audio?"
+#
+# The gates above answer "is this render technically sound". They are all
+# satisfied by one photograph pushed slowly, which is the video the owner
+# called ghatiya. Channel media QC added a distinct-picture floor, which
+# catches the one-image case but not the other half of the complaint: a video
+# can cut between forty pictures and still feel cheap, because nothing
+# underneath it is designed.
+#
+# Luxury is measured here from the pixels and the audio that actually got
+# encoded, never from a draft field or an intention:
+#
+#   edit_pace          cuts per minute across the sampled window. A Short that
+#                      reuses one composition for half its runtime reads as
+#                      static no matter how nice the frame is.
+#   shot_change        how hard the picture changes on a real cut, measured as
+#                      mean luma delta between consecutive distinct pictures.
+#                      Under-lit or washed-out edits collapse toward zero.
+#   luminance_range    p95-p5 of the luma histogram per sampled frame. Flat
+#                      renders (grey card, single-bg text) fail; graded,
+#                      contrast-planned frames pass.
+#   colour_spread      spread across the RGB channels on the same samples.
+#                      A monochrome-by-accident render fails; an intentionally
+#                      graded one does not, because the measure is the range
+#                      inside each channel, not saturation alone.
+#   audio_dynamics     loudness range (LUFS-ish peak-to-mean gap) from the
+#                      measured audio. One flat tone for 40s fails; narration
+#                      with real sentence dynamics passes.
+#
+# Industry numbers behind the floors (the free, published ones): broadcast
+# practice keeps 5-15 cuts/minute for narrative shorts, Netflix's own spec
+# requires >=3 nits distinguishable black-to-white separation, and every
+# delivery spec enforces a loudness range so quiet passages do not vanish.
+# The floors below are deliberately *reachable by a well-made render* and
+# *not reachable by an accidental one* -- that is the whole test. A tier that
+# cannot be reached by real work is the bug that kept CH3 at 55/100 for six
+# days, so every threshold is calibrated against a measured control render
+# in tests/test_ch2_render_technical_qc.py.
+# --------------------------------------------------------------------------
+LUXURY_MIN_SHOT_CHANGE = 6.0
+LUXURY_MIN_LUMINANCE_RANGE = 40.0
+LUXURY_MIN_COLOUR_SPREAD = 8.0
+LUXURY_MIN_CUTS_PER_MINUTE = 4.0
+LUXURY_MAX_CUTS_PER_MINUTE = 60.0
+LUXURY_MIN_AUDIO_DYNAMICS_DB = 1.5
+
+
+def _sample_rgb_frame(ffmpeg: str, video_path: Path, ts_sec: float,
+                      w: int = 64, h: int = 36) -> bytes | None:
+    """Sample one RGB24 frame. Colour is needed for the spread measure."""
+    try:
+        proc = subprocess.run(
+            [ffmpeg, "-ss", f"{max(0.0, ts_sec):.3f}", "-i", str(video_path),
+             "-frames:v", "1", "-vf", f"scale={w}:{h}:flags=area",
+             "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"],
+            capture_output=True, timeout=30, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    expected = w * h * 3
+    if proc.returncode != 0 or len(proc.stdout) < expected:
+        return None
+    return proc.stdout[:expected]
+
+
+def _frame_luma_range(frame: bytes) -> float:
+    """p95 - p5 of luma. Robust to a single blown highlight or black bar."""
+    cells = len(frame) // 3
+    if not cells:
+        return 0.0
+    luma = sorted(
+        int(0.2126 * frame[i * 3] + 0.7152 * frame[i * 3 + 1] + 0.0722 * frame[i * 3 + 2])
+        for i in range(cells)
+    )
+    lo = luma[int(cells * 0.05)]
+    hi = luma[min(cells - 1, int(cells * 0.95))]
+    return float(hi - lo)
+
+
+def _frame_colour_spread(frame: bytes) -> float:
+    """Mean per-channel range across the frame.
+
+    A graded frame has each channel covering a real span; a flat or
+    accidentally-monochrome frame has all three collapsed together.
+    """
+    cells = len(frame) // 3
+    if not cells:
+        return 0.0
+    ranges = []
+    for channel in range(3):
+        values = [frame[i * 3 + channel] for i in range(cells)]
+        ranges.append(max(values) - min(values))
+    return float(sum(ranges) / 3.0)
+
+
+def evaluate_luxury_grade(video_path: Path, *, min_shots: int = 6) -> dict[str, Any]:
+    """Measure whether a render is a designed edit or an accidental one.
+
+    Returns ``{"ok": None, ...}`` when it cannot measure -- "could not tell"
+    is never reported as "looks premium".
+    """
+    video_path = Path(video_path)
+    ffmpeg = _ffmpeg_bin()
+    if not ffmpeg or not video_path.is_file():
+        return {"ok": None, "reason": "ffmpeg_unavailable", "tier": "UNMEASURED"}
+
+    variety = count_distinct_pictures(video_path)
+    if variety.get("ok") is not True:
+        return {"ok": None, "reason": variety.get("reason") or "picture_variety_unmeasured",
+                "tier": "UNMEASURED"}
+    duration = float(variety.get("duration_seconds") or 0.0)
+    distinct = int(variety.get("distinct_pictures") or 0)
+    if duration <= 0:
+        return {"ok": None, "reason": "duration_unreadable", "tier": "UNMEASURED"}
+
+    # Sample densely enough that every possible cut lands between two
+    # neighbours. A 12-sample sweep over 24s spaces samples 2.2s apart, and a
+    # real shot of ~4s can fall entirely *between* two samples -- measured on a
+    # real CH3 render, every sample looked like the same picture while the file
+    # on screen was clearly cutting. 4 samples/second for a short, capped so a
+    # long render cannot spin here forever.
+    per_second = 4
+    samples = max(16, min(240, int(duration * per_second)))
+    step = (duration * 0.90) / max(samples, 1)
+    frames: list[bytes] = []
+    timestamps: list[float] = []
+    for index in range(samples):
+        ts = duration * 0.05 + step * index
+        frame = _sample_rgb_frame(ffmpeg, video_path, ts)
+        if frame:
+            frames.append(frame)
+            timestamps.append(ts)
+    if len(frames) < 8:
+        return {"ok": None, "reason": "too_few_frames_sampled", "tier": "UNMEASURED"}
+
+    luma_ranges = [_frame_luma_range(f) for f in frames]
+    colour_spreads = [_frame_colour_spread(f) for f in frames]
+
+    # Shot changes: consecutive samples that differ by more than a camera push
+    # can explain. Same idea as count_distinct_pictures, measured on luma.
+    cells = len(frames[0]) // 3
+    deltas = []
+    for a, b in zip(frames, frames[1:]):
+        total = 0
+        for i in range(cells):
+            la = int(0.2126 * a[i * 3] + 0.7152 * a[i * 3 + 1] + 0.0722 * a[i * 3 + 2])
+            lb = int(0.2126 * b[i * 3] + 0.7152 * b[i * 3 + 1] + 0.0722 * b[i * 3 + 2])
+            total += abs(la - lb)
+        deltas.append(total / cells)
+    # A cut is a *spike*, not merely a large frame difference. Sampled at 4/s,
+    # ordinary Ken Burns motion between two neighbours can already exceed the
+    # absolute floor, and counting those made one real six-shot render report
+    # 72 cuts/minute. Compare each delta against the median delta of the clip
+    # instead: real cuts stand far above the motion floor, camera moves sit on
+    # it. The result is also capped by the number of detectable pictures.
+    ordered = sorted(deltas)
+    median_delta = ordered[len(ordered) // 2] if ordered else 0.0
+    cut_threshold = max(LUXURY_MIN_SHOT_CHANGE, median_delta * 3.0)
+    cuts = sum(1 for d in deltas if d > cut_threshold)
+    minutes = duration / 60.0
+    cuts_per_minute = cuts / minutes if minutes > 0 else 0.0
+    # Real cuts are the strong deltas; a push is a long tail of small ones.
+    strong = [d for d in deltas if d > LUXURY_MIN_SHOT_CHANGE]
+    avg_shot_change = (sum(strong) / len(strong)) if strong else (
+        max(deltas) if deltas else 0.0)
+
+    # Distinct *pictures* is a different question from cut count: a caption that
+    # slides on changes the frame without changing what is underneath it, and a
+    # clip can cut between six shots that are all the same wallpaper. Count the
+    # structurally different compositions using the 8x8 silhouette the same way
+    # channel media QC does, but over this dense sampling rather than a sweep a
+    # 4s shot can slip through.
+    silhouettes: list[list[int]] = []
+    for frame in frames:
+        pixels = len(frame) // 3
+        if pixels < 64:
+            continue
+        per_cell = pixels // 64
+        row = []
+        for c in range(64):
+            px = (c * per_cell) * 3
+            row.append(int(0.2126 * frame[px] + 0.7152 * frame[px + 1] + 0.0722 * frame[px + 2]))
+        silhouettes.append(row)
+    # ``all()`` over an empty list is True, so the first silhouette has to be
+    # seeded explicitly or every frame "matches" nothing and the count stays 0.
+    known: list[list[int]] = silhouettes[:1]
+    distinct_compositions = len(known)
+    for row in silhouettes[1:]:
+        if any(sum(abs(a - b) for a, b in zip(row, k)) / 64.0 > 26.0 for k in known):
+            known.append(row)
+            distinct_compositions += 1
+    distinct_pictures = max(distinct, distinct_compositions)
+
+    audio_dynamics = 0.0
+    audio_stats = _measure_audio_stats(video_path, ffmpeg)
+    if isinstance(audio_stats, dict):
+        mean_db = audio_stats.get("mean_volume_db")
+        max_db = audio_stats.get("max_volume_db")
+        if isinstance(mean_db, (int, float)) and isinstance(max_db, (int, float)):
+            audio_dynamics = round(float(max_db) - float(mean_db), 2)
+
+    measurements = {
+        "distinct_pictures": distinct_pictures,
+        "distinct_from_dense_sampling": distinct_compositions,
+        "cuts_per_minute": round(cuts_per_minute, 2),
+        "avg_shot_change": round(avg_shot_change, 2),
+        "mean_luminance_range": round(sum(luma_ranges) / len(luma_ranges), 2),
+        "mean_colour_spread": round(sum(colour_spreads) / len(colour_spreads), 2),
+        "audio_dynamics_db": audio_dynamics,
+        "duration_seconds": round(duration, 3),
+        "samples": len(frames),
+    }
+
+    failures: list[str] = []
+    if distinct_pictures < min_shots:
+        failures.append(
+            f"too_few_distinct_pictures:{distinct_pictures}<{min_shots}")
+    if avg_shot_change < LUXURY_MIN_SHOT_CHANGE:
+        failures.append(
+            f"shot_changes_too_soft:{measurements['avg_shot_change']}<{LUXURY_MIN_SHOT_CHANGE}")
+    if measurements["mean_luminance_range"] < LUXURY_MIN_LUMINANCE_RANGE:
+        failures.append(
+            "flat_luminance:"
+            f"{measurements['mean_luminance_range']}<{LUXURY_MIN_LUMINANCE_RANGE}")
+    if measurements["mean_colour_spread"] < LUXURY_MIN_COLOUR_SPREAD:
+        failures.append(
+            "flat_colour:"
+            f"{measurements['mean_colour_spread']}<{LUXURY_MIN_COLOUR_SPREAD}")
+    if cuts_per_minute < LUXURY_MIN_CUTS_PER_MINUTE:
+        failures.append(
+            f"edit_too_slow:{measurements['cuts_per_minute']}/min<{LUXURY_MIN_CUTS_PER_MINUTE}/min")
+    if cuts_per_minute > LUXURY_MAX_CUTS_PER_MINUTE:
+        failures.append(
+            f"edit_too_frantic:{measurements['cuts_per_minute']}/min>{LUXURY_MAX_CUTS_PER_MINUTE}/min")
+    if audio_dynamics <= 0.0:
+        failures.append("audio_dynamics_unmeasured")
+    elif audio_dynamics < LUXURY_MIN_AUDIO_DYNAMICS_DB:
+        failures.append(
+            f"flat_audio:{audio_dynamics}dB<{LUXURY_MIN_AUDIO_DYNAMICS_DB}dB")
+
+    ok = not failures
+    return {
+        "schema": "LUXURY_GRADE_V1",
+        "tier": "LUXURY" if ok else "NOT_LUXURY",
+        "ok": ok,
+        "measurements": measurements,
+        "thresholds": {
+            "min_shots": min_shots,
+            "min_shot_change": LUXURY_MIN_SHOT_CHANGE,
+            "min_luminance_range": LUXURY_MIN_LUMINANCE_RANGE,
+            "min_colour_spread": LUXURY_MIN_COLOUR_SPREAD,
+            "cuts_per_minute": [LUXURY_MIN_CUTS_PER_MINUTE, LUXURY_MAX_CUTS_PER_MINUTE],
+            "min_audio_dynamics_db": LUXURY_MIN_AUDIO_DYNAMICS_DB,
+        },
+        "failures": failures,
+        "honesty_boundaries": {
+            "measures_the_encoded_file_only": True,
+            "is_not_a_taste_judgement": True,
+            "never_authorizes_publish": True,
+        },
+    }
+
+
 def evaluate_channel_media_qc(
     video_path: Path,
     *,
@@ -572,6 +846,7 @@ def evaluate_channel_media_qc(
     min_scene_diversity: float = 1.2,
     min_contrast_std: float = 10.0,
     min_distinct_pictures: int = 2,
+    require_luxury: bool = False,
 ) -> dict[str, Any]:
     """Fail-closed MP4 technical, audio loudness, and visual motion QC for
     CH1, CH3, Instagram, and Facebook renders before any upload/publish."""
@@ -627,6 +902,14 @@ def evaluate_channel_media_qc(
     else:
         failures.append("ffmpeg_unavailable_for_media_qc")
 
+    luxury: dict[str, Any] = {}
+    if require_luxury:
+        luxury = evaluate_luxury_grade(video_path, min_shots=min_distinct_pictures)
+        if luxury.get("ok") is False:
+            failures.extend(f"luxury:{reason}" for reason in luxury.get("failures") or [])
+        elif luxury.get("ok") is not True:
+            failures.append(f"luxury_unmeasured:{luxury.get('reason')}")
+
     ok = len(failures) == 0
     return {
         **base,
@@ -637,6 +920,7 @@ def evaluate_channel_media_qc(
         "audio_stats": audio_stats,
         "motion_and_depth": motion_stats,
         "picture_variety": picture_variety,
+        "luxury": luxury,
         "failures": failures,
     }
 
@@ -651,6 +935,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--orientation", choices=["vertical", "landscape"], default="vertical")
     parser.add_argument("--episode-dir", type=Path, default=None)
     parser.add_argument("--allow-non-neural-lipsync", action="store_true")
+    parser.add_argument("--require-luxury", action="store_true",
+                        help="Also enforce the measured luxury tier on the encoded file")
     args = parser.parse_args(argv)
     if args.channel_media_qc:
         report = evaluate_channel_media_qc(
@@ -658,6 +944,7 @@ def main(argv: list[str] | None = None) -> int:
             orientation=args.orientation,
             min_duration_sec=args.min_duration_sec,
             max_duration_sec=args.max_duration_sec,
+            require_luxury=args.require_luxury,
         )
     elif args.strict:
         report = evaluate_strict_quality_gate(

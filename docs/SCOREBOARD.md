@@ -1,14 +1,14 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-11T14:08:10+00:00`
+Generated: `2026-12-11T15:47:54+00:00`
 
 ## Three numbers, three different questions
 
 | Number | Value | What it answers |
 |---|---|---|
-| 🏗️ Build health | **89%** | code, gates, tests theek hain? |
-| 🎯 Mission | **35%** | business goal pura hua? |
-| ⚡ Live 24/7 | **90.0%** | cloud bina laptop ke chalta hai? |
+| 🏗️ Build health | **100%** | code, gates, tests theek hain? |
+| 🎯 Mission | **45%** | business goal pura hua? |
+| ⚡ Live 24/7 | **100.0%** | cloud bina laptop ke chalta hai? |
 
 Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi karta.
 
@@ -36,8 +36,8 @@ CH2 review: **7/15** checks pass · master videos in repo: **1**
 - container live: `True`
 - contracts valid: `True`
 - state: `ONE_ROOF_CONTRACTS_VALID_NOT_LIVE`
-- observed: `2026-12-11T14:08:09.548074Z`
-- no-laptop checkpoints: `9/10`
+- observed: `2026-12-11T15:47:52.655964Z`
+- no-laptop checkpoints: `10/10`
 
 ## Channels
 
@@ -52,14 +52,13 @@ CH2 review: **7/15** checks pass · master videos in repo: **1**
 
 ## Build checks that are failing
 
-- `safe_mutation_boundaries`
-- `six_hour_backend_audit`
+- none
 
 ## Mission breakdown
 
 | Area | Earned | Possible |
 |---|---|---|
-| backend | 0 | 10 |
+| backend | 10 | 10 |
 | ch1 | 14 | 30 |
 | toonbaazi | 18 | 50 |
 | recovery | 3 | 10 |

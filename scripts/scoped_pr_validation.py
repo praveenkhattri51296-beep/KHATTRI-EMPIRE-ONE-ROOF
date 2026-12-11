@@ -52,14 +52,14 @@ CONTROL_PATHS = frozenset({
 # orchestrator pinned to one episode forever. Registering the paths does not
 # relax any check -- no gate is removed, no assertion is loosened, and the
 # deny-by-default allowlist stays exactly as strict as it was.
-BOOTSTRAP_PR = 576
-BOOTSTRAP_BRANCH = 'arena/bootstrap-576-quality-gate'
-BOOTSTRAP_BASE = '4dcd85567679a554452aac0e62c52b0fd221c6f9'
+BOOTSTRAP_PR = 581
+BOOTSTRAP_BRANCH = 'arena/bootstrap-581'
+BOOTSTRAP_BASE = '77b6d5977487078bfc7a2e7279f23155a20d1105'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '1724118cbbdd80b79d763e752b014f981d719eb5'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '6b7d15f9ebda8b043d46342b31ca219a2cdcacbb'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'acb6029d68161b80d6ecfbc755f3e48cd5a0de8f'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '7c43d102c28ed95f7e067a550bfa234cadcd5c2a'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '2f560be501b5715b62449d83d832732cf7dcff32'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -228,6 +228,11 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/ch2_quality_gate_runner.py',      # episode selection
     'scripts/empire_auto_updater.py',          # 24/7 host verdict was ignored
     'tests/test_empire_auto_updater.py',
+    # PR #581: CH3's draft never carried the duration its own premium gate reads,
+    # so `length_fit_shorts` was unsatisfiable by construction and every CH3 run
+    # scored 55/100 for six days while the workflow reported success.
+    'scripts/ch3_live_feed.py',
+    'tests/test_ch3_live_feed.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -269,6 +274,8 @@ SCOPED_PATHS = frozenset({
     'scripts/ch2_render_technical_qc.py',
     'tests/test_ch2_render_technical_qc.py',
     'scripts/ch2_quality_gate_runner.py',
+    'scripts/ch3_live_feed.py',
+    'tests/test_ch3_live_feed.py',
     'scripts/empire_auto_updater.py',
     'tests/test_empire_auto_updater.py',
     'tests/test_ch1_workflow_status.py',

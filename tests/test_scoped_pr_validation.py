@@ -870,6 +870,12 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/empire_auto_updater.py',
             'tests/test_empire_auto_updater.py',
         }
+        expected_changes |= {
+            # PR #581: CH3's draft never carried the duration its own premium gate
+            # reads, so `length_fit_shorts` was unsatisfiable by construction.
+            'scripts/ch3_live_feed.py',
+            'tests/test_ch3_live_feed.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

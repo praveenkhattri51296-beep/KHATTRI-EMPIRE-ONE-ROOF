@@ -319,6 +319,32 @@ def _legacy_render_frame(
     return img.tobytes()
 
 
+def _plate_fingerprints(plates: dict[int, Any]) -> list[str]:
+    """A cheap content hash of each drawn plate, in shot order.
+
+    The palettes are indexed by `shot_index % len(SCENE_PALETTES)`, so variety is
+    a property of the code rather than something anyone measures -- and a
+    property nobody measures is a property that can silently stop being true
+    (a palette list edited down to one entry, an index passed as a constant).
+    Hashing the actual drawn pixels answers the question the viewer asks:
+    do consecutive shots show different pictures?
+
+    Downsampled to 32x32 first, so this costs milliseconds per plate and is
+    insensitive to encoder noise; the count of distinct hashes is what matters.
+    """
+    import hashlib
+
+    digests: list[str] = []
+    for idx in sorted(plates):
+        try:
+            thumb = plates[idx].convert("RGB").resize((32, 32))
+        except Exception:  # pragma: no cover - defensive only
+            digests.append("")
+            continue
+        digests.append(hashlib.sha256(thumb.tobytes()).hexdigest())
+    return digests
+
+
 def render_shots_video(
     draft: dict[str, Any],
     out_path: Path,
@@ -384,6 +410,8 @@ def render_shots_video(
     pw, ph = width, height
     ss = 2 if (cine is not None and min(width, height) >= 240) else 1
     plates = {idx: _scene_plate(pw, ph, idx) for idx in range(len(captions))}
+    plate_sha256s = _plate_fingerprints(plates)
+    distinct_plates = len(set(d for d in plate_sha256s if d))
     move_label = ""
 
     cmd = [
@@ -484,6 +512,19 @@ def render_shots_video(
         "had_viseme_timing": bool(cues),
         "camera_motion": move_label or "static",
         "plate_scale": plate_scale,
+        # Variety stated as a measured verdict. `scene_diversity` is the ratio of
+        # distinct drawn plates to shots; below half means the same picture is
+        # carrying most of the runtime, which is the slideshow failure CH1 hit.
+        # `scene_image_sha256s` is the evidence itself, so a reader never has to
+        # take this number on trust.
+        "scene_image_sha256s": plate_sha256s,
+        "distinct_scene_images": distinct_plates,
+        "scene_diversity": (
+            round(distinct_plates / len(plate_sha256s), 3) if plate_sha256s else 0.0
+        ),
+        "varied_scenes": bool(
+            len(plate_sha256s) <= 2 or distinct_plates >= max(2, len(plate_sha256s) / 2)
+        ),
     }
 
 

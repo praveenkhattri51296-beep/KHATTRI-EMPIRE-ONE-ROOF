@@ -551,8 +551,17 @@ class SampleSceneVarietyTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         self.assertGreaterEqual(result["distinct_pictures"], 3, result)
 
-    def test_the_old_sample_qc_passes_the_single_picture(self):
-        """Pin the regression: without this, the new gate solves nothing."""
+    def test_channel_media_qc_now_catches_the_single_picture(self):
+        """The shared gate itself must refuse a one-picture video.
+
+        This test used to assert the opposite: that `evaluate_channel_media_qc`
+        passed a single zoomed still, which is why the assembler had to add its
+        own picture count. But that left every *other* caller of the gate -- CH1
+        publish, CH3 publish, Facebook publish -- protected only by whatever their
+        own assembler happened to check. The gate now counts pictures, so the
+        protection sits at the one place every publisher already goes through,
+        and this pins it there.
+        """
         import subprocess
         detail = self.tmp / "regress.png"
         subprocess.run(
@@ -570,7 +579,14 @@ class SampleSceneVarietyTests(unittest.TestCase):
         qc = assembler.render_qc.evaluate_channel_media_qc(
             video, orientation="landscape", min_duration_sec=5.0, max_duration_sec=60.0
         )
-        self.assertTrue(assembler.render_qc.report_is_clean(qc), qc.get("failures"))
+        self.assertFalse(assembler.render_qc.report_is_clean(qc))
+        self.assertTrue(
+            any("single_picture_video" in f for f in qc["failures"]), qc["failures"]
+        )
+        # The old numeric checks still pass on this clip; only the picture count
+        # catches it. If that ever stops being true the failure above gains a
+        # second, cheaper reason and this assertion is what tells us.
+        self.assertTrue(qc["motion_and_depth"]["interframe_motion_variance"] > 0.75)
 
 
 class EditorialFallbackWithoutQueryTests(unittest.TestCase):

@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from scripts import ch2_daily_autopilot as autopilot
+from scripts import ch2_quality_gate_runner as runner
 from scripts import ch2_render_technical_qc as render_qc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +28,33 @@ def _make_valid_mp4(path: Path) -> None:
 def _premium_100_report() -> dict:
     with mock.patch.object(autopilot.premium_gate, "_evaluate_criterion", return_value=True):
         return autopilot.premium_gate.evaluate("CH2")
+
+
+
+def _eligible_dedup_report():
+    """A complete unique-render report.
+
+    `_dedup_report_is_fresh` demands every fingerprint field, so a partial fake
+    would test the shape check instead of the selector.
+    """
+    return {
+        "schema": "TELEGRAM_RENDER_DEDUP_V1",
+        "ok": True,
+        "eligible": True,
+        "reason": "unique_fresh_render",
+        "fingerprints": {
+            "channel": "ch2",
+            "script_id": "tb-s01e02:abc123",
+            "script_sha256": "a" * 64,
+            "base_assets_fingerprint": "b" * 64,
+            "neural_upgrade_fingerprint": "c" * 64,
+            "base_asset_ids": ["one.png"],
+            "base_assets_count": 1,
+            "neural_cues_count": 0,
+            "voice_cues_count": 0,
+            "video_sha256": "",
+        },
+    }
 
 
 class Ch2RenderTechnicalQcTests(unittest.TestCase):
@@ -229,3 +257,182 @@ class Ch2RenderTechnicalQcTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PictureCountIsPartOfTheSharedGateTests(unittest.TestCase):
+    """Every publisher calls this gate, so this is where the check belongs.
+
+    The pictures-not-motion guard shipped only inside ch2_video_assembler, which
+    meant CH1 publish, CH3 publish and Facebook publish were each trusting their
+    own assembler to have run it. Anything reaching a publisher another way had
+    no picture check at all.
+
+    The three numeric checks are all satisfied by a slow push over one still --
+    measured on exactly that clip: interframe_motion 2.921 (floor 0.75),
+    scene_diversity 13.254 (floor 1.2), depth_contrast 50.141 (floor 10). That is
+    the video the owner called ghatiya, passing every gate that existed.
+    """
+
+    def test_the_gate_reports_a_picture_count(self):
+        with tempfile.TemporaryDirectory() as td:
+            video = Path(td) / "v.mp4"
+            _make_valid_mp4(video)
+            report = render_qc.evaluate_channel_media_qc(video)
+        self.assertIn("picture_variety", report)
+
+    def test_a_single_picture_fails_with_an_explicit_reason(self):
+        variants = [
+            {"ok": True, "sampled": 12, "distinct_pictures": 1},
+            {"ok": True, "sampled": 12, "distinct_pictures": 0},
+        ]
+        for variety in variants:
+            with mock.patch.object(render_qc, "count_distinct_pictures", return_value=variety):
+                with tempfile.TemporaryDirectory() as td:
+                    video = Path(td) / "v.mp4"
+                    _make_valid_mp4(video)
+                    report = render_qc.evaluate_channel_media_qc(video)
+            self.assertFalse(report["ok"], variety)
+            self.assertTrue(
+                any(f.startswith("single_picture_video:") for f in report["failures"]),
+                report["failures"],
+            )
+
+    def test_an_unmeasurable_clip_is_not_condemned(self):
+        """"Could not tell" must never be reported as "one picture".
+
+        count_distinct_pictures returns ok=None when it cannot measure. Treating
+        that as zero would fail every clip on a runner without ffmpeg and read as
+        a quality bug rather than an environment one -- and a missing ffmpeg is
+        already refused loudly for its own reasons.
+        """
+        with mock.patch.object(render_qc, "count_distinct_pictures",
+                               return_value={"ok": None, "reason": "ffmpeg_unavailable"}):
+            with tempfile.TemporaryDirectory() as td:
+                video = Path(td) / "v.mp4"
+                _make_valid_mp4(video)
+                report = render_qc.evaluate_channel_media_qc(video)
+        self.assertEqual(report["picture_variety"], {"ok": None, "reason": "ffmpeg_unavailable"})
+
+    def test_a_varied_clip_is_not_refused_for_this_reason(self):
+        with mock.patch.object(render_qc, "count_distinct_pictures",
+                               return_value={"ok": True, "sampled": 12, "distinct_pictures": 7}):
+            with tempfile.TemporaryDirectory() as td:
+                video = Path(td) / "v.mp4"
+                _make_valid_mp4(video)
+                report = render_qc.evaluate_channel_media_qc(video)
+        self.assertFalse(
+            any("single_picture" in f for f in report["failures"]), report["failures"]
+        )
+
+
+class NextEpisodeSelectionTests(unittest.TestCase):
+    """The workflow pinned tb-s01e01 as a literal, forever.
+
+    Once that episode was built the dedup gate refused it on every run --
+    `blocked_before_render: true`, `reason: duplicate_script_and_base_image_reuse`
+    -- and because a safe block returns 0, CH2 was green every day for five days
+    while producing nothing. Eleven more episodes sat in the bank.
+
+    The pin was the bug, not the gate. These pin the selector's honesty instead:
+    it never force-renders, never loosens a dedup rule, and names every episode it
+    passes over rather than stepping silently past it.
+    """
+
+    def _bank(self, root: Path, slugs):
+        bank = root / "bank.json"
+        bank.write_text(json.dumps({
+            "channel": "Toonbaazi", "version": 2,
+            "jobs": [{"slug": s} for s in slugs],
+        }), encoding="utf-8")
+        return bank
+
+    def test_a_missing_bank_is_a_named_failure(self):
+        with tempfile.TemporaryDirectory() as td:
+            res = runner.select_next_episode(bank_path=Path(td) / "nope.json")
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["reason"], "episode_bank_unreadable")
+
+    def test_an_empty_bank_is_a_named_failure(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bank = root / "bank.json"
+            bank.write_text(json.dumps({"jobs": []}), encoding="utf-8")
+            res = runner.select_next_episode(bank_path=bank)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["reason"], "episode_bank_empty")
+
+    def test_episodes_with_no_render_inputs_are_named_not_skipped(self):
+        """The bank lists twelve episodes; only one has a directory on disk.
+
+        Silently stepping over the eleven is how a lane stays green while doing
+        nothing, so each one is reported with the reason it was passed over.
+        """
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bank = self._bank(root, ["tb-s01e01", "tb-s01e02"])
+            episodes = root / "episodes"
+            (episodes / "tb-s01e01").mkdir(parents=True)
+            res = runner.select_next_episode(
+                bank_path=bank, episodes_root=episodes,
+                dedup_state_path=root / "dedup.json",
+            )
+            # tb-s01e01 has a directory and no prior render, so it is legitimately
+            # eligible and wins before the scan reaches tb-s01e02. The point of
+            # this test is the second half: an episode with no render inputs at
+            # all is *named* rather than silently stepped over. Force the scan
+            # past the eligible one while the temp tree still exists.
+            self.assertEqual(res["episode"], "tb-s01e01")
+            with mock.patch.object(runner, "_dedup_report_is_fresh", return_value=False):
+                res2 = runner.select_next_episode(
+                    bank_path=bank, episodes_root=episodes,
+                    dedup_state_path=root / "dedup.json",
+                )
+        self.assertFalse(res2["ok"])
+        reasons = {c["episode"]: c["reason"] for c in res2["considered"]}
+        self.assertEqual(reasons["tb-s01e02"], "episode_dir_missing")
+
+    def test_the_first_eligible_episode_in_bank_order_wins(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bank = self._bank(root, ["tb-s01e01", "tb-s01e02"])
+            episodes = root / "episodes"
+            for slug in ("tb-s01e01", "tb-s01e02"):
+                (episodes / slug).mkdir(parents=True)
+            verdicts = {
+                "tb-s01e01": {"schema": "TELEGRAM_RENDER_DEDUP_V1", "ok": False,
+                              "eligible": False,
+                              "reason": "duplicate_script_and_base_image_reuse"},
+                "tb-s01e02": _eligible_dedup_report(),
+            }
+            with mock.patch.object(runner.render_dedup, "check_render_eligibility",
+                                   side_effect=lambda **kw: verdicts[Path(kw["episode_dir"]).name]):
+                res = runner.select_next_episode(
+                    bank_path=bank, episodes_root=episodes,
+                    dedup_state_path=root / "dedup.json",
+                )
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["episode"], "tb-s01e02")
+        self.assertEqual(res["considered"][0]["episode"], "tb-s01e01")
+        self.assertIn("duplicate", res["considered"][0]["reason"])
+
+    def test_a_broken_episode_does_not_stop_the_scan(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bank = self._bank(root, ["tb-bad", "tb-good"])
+            episodes = root / "episodes"
+            for slug in ("tb-bad", "tb-good"):
+                (episodes / slug).mkdir(parents=True)
+
+            def fake(**kw):
+                if Path(kw["episode_dir"]).name == "tb-bad":
+                    raise OSError("disk went away")
+                return _eligible_dedup_report()
+
+            with mock.patch.object(runner.render_dedup, "check_render_eligibility", side_effect=fake):
+                res = runner.select_next_episode(
+                    bank_path=bank, episodes_root=episodes,
+                    dedup_state_path=root / "dedup.json",
+                )
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["episode"], "tb-good")
+        self.assertIn("dedup_error_OSError", res["considered"][0]["reason"])

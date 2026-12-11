@@ -467,6 +467,99 @@ def evaluate_strict_quality_gate(
     }
 
 
+def count_distinct_pictures(
+    video_path: Path,
+    *,
+    samples: int = 12,
+    size: int = 8,
+    threshold: float = 26.0,
+) -> dict[str, Any]:
+    """Count how many genuinely different pictures a video actually shows.
+
+    This lives here rather than in any one channel's assembler because it is the
+    only measurement in this file that a camera move cannot fake, and every
+    publishing path already goes through ``evaluate_channel_media_qc``.
+
+    Why the existing motion numbers are not enough: they are mean luma
+    differences. A slow push over one photograph changes an enormous number of
+    pixels, so a single still zoomed for fifteen seconds measures *more* motion
+    than a real cut-driven edit. Measured on exactly that clip:
+
+        interframe_motion 2.921 (floor 0.75)   scene_diversity 13.254 (floor 1.2)
+        depth_contrast   50.141 (floor 10)     -> PASS under every gate above
+
+    That is the video the owner called ghatiya. Every number agreed it was good.
+
+    So ask a different question: sample across the runtime, shrink each frame to
+    8x8 greyscale -- which throws away exactly what a camera move changes and
+    keeps the coarse light/dark shape that identifies *which picture* is on
+    screen -- and count the ones that differ from each other by more than a push
+    can account for. Compared against the last *distinct* picture, not the
+    previous sample, or a slow drift accumulates and counts as new on every step.
+
+    Returns ``{"ok": None, ...}`` when it cannot measure, so "could not tell" is
+    never silently reported as "variety was fine".
+    """
+    import subprocess
+
+    ffmpeg = _ffmpeg_bin()
+    if not ffmpeg or not Path(video_path).is_file():
+        return {"ok": None, "reason": "ffmpeg_unavailable"}
+
+    try:
+        err = subprocess.run(
+            [ffmpeg, "-i", str(video_path)],
+            capture_output=True, text=True, timeout=60, check=False,
+        ).stderr
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": None, "reason": "ffprobe_failed"}
+    match = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", err or "")
+    if not match:
+        return {"ok": None, "reason": "duration_unreadable"}
+    duration = int(match.group(1)) * 3600 + int(match.group(2)) * 60 + float(match.group(3))
+    if duration <= 0:
+        return {"ok": None, "reason": "duration_unreadable"}
+
+    cells = size * size
+    frames: list[list[int]] = []
+    for index in range(samples):
+        # Skip the first and last 5% so a fade-in or end card is not counted as
+        # the whole video's variety.
+        ts = duration * 0.05 + (duration * 0.90) * index / max(samples - 1, 1)
+        try:
+            proc = subprocess.run(
+                [ffmpeg, "-ss", f"{ts:.3f}", "-i", str(video_path),
+                 "-frames:v", "1",
+                 "-vf", f"scale={size}:{size},format=gray",
+                 "-f", "rawvideo", "-"],
+                capture_output=True, timeout=60, check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        frame = proc.stdout
+        if len(frame) == cells:
+            frames.append(list(frame))
+
+    if not frames:
+        return {"ok": None, "reason": "no_frames_sampled"}
+
+    distinct: list[list[int]] = [frames[0]]
+    for frame in frames[1:]:
+        closest = min(
+            sum(abs(a - b) for a, b in zip(frame, known)) / cells
+            for known in distinct
+        )
+        if closest > threshold:
+            distinct.append(frame)
+
+    return {
+        "ok": True,
+        "sampled": len(frames),
+        "distinct_pictures": len(distinct),
+        "duration_seconds": round(duration, 3),
+    }
+
+
 def evaluate_channel_media_qc(
     video_path: Path,
     *,
@@ -478,6 +571,7 @@ def evaluate_channel_media_qc(
     min_motion: float = 0.75,
     min_scene_diversity: float = 1.2,
     min_contrast_std: float = 10.0,
+    min_distinct_pictures: int = 2,
 ) -> dict[str, Any]:
     """Fail-closed MP4 technical, audio loudness, and visual motion QC for
     CH1, CH3, Instagram, and Facebook renders before any upload/publish."""
@@ -499,6 +593,9 @@ def evaluate_channel_media_qc(
     ffmpeg = _ffmpeg_bin()
     audio_stats: dict[str, Any] = {}
     motion_stats: dict[str, Any] = {}
+    # Declared before the branch: an ffmpeg-less or unreadable clip must return
+    # "not measured", not a NameError after the other checks have run.
+    picture_variety: dict[str, Any] = {}
     if ffmpeg and video_path.is_file():
         audio_stats = _measure_audio_stats(video_path, ffmpeg)
         if audio_stats["mean_volume_db"] < min_audio_mean_db:
@@ -512,6 +609,21 @@ def evaluate_channel_media_qc(
             failures.append(f"low_scene_diversity:{motion_stats['scene_diversity_variance']}<{min_scene_diversity}")
         if motion_stats["depth_contrast_std"] < min_contrast_std:
             failures.append(f"low_depth_contrast:{motion_stats['depth_contrast_std']}<{min_contrast_std}")
+        # The three checks above are all satisfied by a slow push over one still.
+        # Count the pictures themselves, so a one-image slideshow cannot pass a
+        # gate that exists to stop exactly that video. Fails only on a
+        # measurement actually taken: ok=None means "could not tell".
+        picture_variety = count_distinct_pictures(video_path)
+        if (
+            picture_variety.get("ok") is True
+            and int(picture_variety.get("distinct_pictures") or 0) < min_distinct_pictures
+        ):
+            failures.append(
+                "single_picture_video:"
+                f"{picture_variety.get('distinct_pictures')} distinct picture(s) "
+                f"across {picture_variety.get('sampled')} samples"
+                f"<{min_distinct_pictures}"
+            )
     else:
         failures.append("ffmpeg_unavailable_for_media_qc")
 
@@ -524,6 +636,7 @@ def evaluate_channel_media_qc(
         "verdict": "PASS_CHANNEL_MEDIA_QC" if ok else "FAIL_CHANNEL_MEDIA_QC",
         "audio_stats": audio_stats,
         "motion_and_depth": motion_stats,
+        "picture_variety": picture_variety,
         "failures": failures,
     }
 

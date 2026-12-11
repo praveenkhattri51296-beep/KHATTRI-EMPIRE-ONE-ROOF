@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-10T14:13:09+00:00",
+  "updated_at_utc": "2026-12-10T22:55:07+00:00",
   "ok": false,
   "empire_progress": {
     "production_avg_pct": 87,
@@ -8,11 +8,11 @@
     "overall_pct": 94,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "94% L4 AUTO-PRO \u2022 288 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "94% L4 AUTO-PRO \u2022 296 PASS \u2022 75/75 Sync \u2022 CI 11/11",
   "render_probe": {
     "ok": true,
     "skipped": false,
-    "cloud_percent": 100.0
+    "cloud_percent": 90.0
   },
   "auto_clean": {
     "ok": true,
@@ -22,7 +22,7 @@
   "auto_test": {
     "ok": false,
     "skipped": false,
-    "tests_ran": 288,
+    "tests_ran": 296,
     "returncode": 1
   },
   "ci_contract_audit": {
@@ -53,22 +53,22 @@
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 33,
-    "total_video_views": 2017
+    "tracked_videos": 34,
+    "total_video_views": 1840
   },
   "live_signal_count": 7,
   "top_live_signals": [
     {
       "source": "NASA Breaking",
-      "title": "APOD: 2026 December 10 \u2013 Toward the Galactic Center Roman"
+      "title": "NASA\u2019s Space Station Research Advances Future Moon, Mars Infrastructure"
     },
     {
       "source": "BBC Technology",
-      "title": "Hargreaves Lansdown customers struggle to access checking service after cyber-attack"
+      "title": "ChatGPT spots man is having stroke in chat about tech support"
     },
     {
       "source": "Hacker News",
-      "title": "GitHub Sponsors took a $1k fee on a $1k donation"
+      "title": "Benjamin Netanyahu ousted as Gadi Eisenkot becomes prime minister of Israel"
     },
     {
       "source": "MIT News AI & Tech",
@@ -76,7 +76,7 @@
     },
     {
       "source": "Ars Technica",
-      "title": "Backblaze customer found a tracking pixel that sent user file names to LinkedIn"
+      "title": "Critical Windows vulnerability is under mass exploitation by a hacker free-for-all"
     },
     {
       "source": "ScienceDaily AI",
@@ -84,7 +84,7 @@
     },
     {
       "source": "NASA Breaking",
-      "title": "A Wet Turnaround for the Four Corners"
+      "title": "Replica Spacesuit at Embassy of Italy"
     }
   ],
   "honesty_boundaries": {

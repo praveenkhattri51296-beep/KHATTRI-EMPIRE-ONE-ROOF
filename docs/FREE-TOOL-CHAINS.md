@@ -1,6 +1,6 @@
 # FREE TOOL FALLBACK CHAINS — only what is really wired
 
-Generated `2026-12-10T00:13:47+00:00` · **4/4 chains have a live hop** · **3 failover-tested** · paid service used: **False**
+Generated `2026-12-11T00:34:37+00:00` · **4/4 chains have a live hop** · **3 failover-tested** · paid service used: **False**
 
 | Chain | Live now | Backup | Failover test |
 |---|---|---|---|
@@ -49,7 +49,7 @@ Generated `2026-12-10T00:13:47+00:00` · **4/4 chains have a live hop** · **3 f
 
 ## Lifetime tool pins
 
-**12 tools pinned** · every pin points at a real file: **yes** · card-required tools: **none**
+**14 tools pinned** · every pin points at a real file: **yes** · card-required tools: **none**
 
 Pins live in `config/free-tool-pins.json`. Anything the owner listed but which has no adapter in this repository is recorded there under `not_pinned_because_not_present`, never as coverage.
 

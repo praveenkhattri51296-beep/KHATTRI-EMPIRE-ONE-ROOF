@@ -1,10 +1,10 @@
 {
   "schema": "ONE_ROOF_KEEPALIVE_V1",
-  "observed_at_utc": "2026-12-10T13:16:28.704622+00:00",
+  "observed_at_utc": "2026-12-11T03:49:06.637704+00:00",
   "host": "https://youtube-uploader-qbs4.onrender.com",
   "up": true,
   "answered": {
-    "url": "https://youtube-uploader-qbs4.onrender.com/one-roof",
+    "url": "https://youtube-uploader-qbs4.onrender.com/",
     "ok": true,
     "status": 200,
     "bytes": 2048
@@ -12,9 +12,9 @@
   "http_probes": [
     {
       "url": "https://youtube-uploader-qbs4.onrender.com/one-roof",
-      "ok": true,
-      "status": 200,
-      "bytes": 2048
+      "ok": false,
+      "reason": "TimeoutError",
+      "detail": "The read operation timed out"
     },
     {
       "url": "https://youtube-uploader-qbs4.onrender.com/healthz",

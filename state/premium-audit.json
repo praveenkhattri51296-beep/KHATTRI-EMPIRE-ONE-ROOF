@@ -4,48 +4,6 @@
   {
    "channel": "Facebook",
    "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T14:43:31.400760+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T14:43:31.405486+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
-   "score": 10,
-   "verdict": "NOT_PREMIUM_10",
-   "graded_at_utc": "2026-12-08T14:43:31.409511+00:00",
-   "subject": "FB-DRAFT-001",
-   "failed_criteria": [
-    "base_quality_gate_pass",
-    "muted_autoplay_hook_text",
-    "source_rights_cleared",
-    "ai_disclosure_present"
-   ]
-  },
-  {
-   "channel": "Facebook",
-   "ok": false,
    "score": 70,
    "verdict": "NOT_PREMIUM_70",
    "graded_at_utc": "2026-12-08T14:43:31.414149+00:00",
@@ -2188,7 +2146,34 @@
    "graded_at_utc": "2026-12-10T21:47:11.730501+00:00",
    "subject": "dopamine-debt-short-2",
    "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-10T22:30:59.360792+00:00",
+   "subject": "learned-helplessness-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-10T22:32:04.317799+00:00",
+   "subject": "learned-helplessness-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-10T22:32:58.498197+00:00",
+   "subject": "learned-helplessness-short-2",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-10T21:47:11.730900+00:00"
+ "updated_at_utc": "2026-12-10T22:32:58.498545+00:00"
 }

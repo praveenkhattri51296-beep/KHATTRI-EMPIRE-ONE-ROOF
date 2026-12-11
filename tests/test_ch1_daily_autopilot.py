@@ -1213,3 +1213,37 @@ class LegacyUnprovenRenderIsNotUploadedTests(unittest.TestCase):
         })
         self.assertEqual(len(result["published"]), 1)
         self.assertTrue(publish.called)
+
+
+class DraftSidecarCarriesTheHashesTheGuardReadsTests(unittest.TestCase):
+    """The producer and the guard must agree on the sidecar's shape.
+
+    They did not. The producer wrote each scene hash only as a 16-character
+    prefix inside shots[].image, never as a top-level scene_image_sha256s list,
+    while the source-variety guard reads exactly that top-level list. So every
+    freshly rendered video looked unproven and was deferred -- protection that
+    was actually a blackout, caught only by running it for real (run 48730077527:
+    refused_variety=3, published=0, on renders whose variety was fine).
+    """
+
+    def test_the_producer_writes_the_key_the_reader_reads(self):
+        import inspect
+        source = inspect.getsource(autopilot.produce)
+        self.assertIn('"scene_image_sha256s"', source,
+                      "produce() must write the top-level key _draft_source_variety reads")
+
+    def test_a_sidecar_of_the_producers_shape_is_readable(self):
+        import tempfile
+        handle = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
+        handle.write(json.dumps({
+            "topic_id": "sb",
+            "voice_id": "kokoro_onnx:am_onyx",
+            "scene_image_prompts": ["p1", "p2", "p3"],
+            "scene_image_sha256s": ["a" * 64, "b" * 64, "c" * 64],
+            "shots": [{"shot_id": 1, "image": "scene_0:aaaaaaaaaaaaaaaa"}],
+        }).encode())
+        handle.close()
+        self.addCleanup(Path(handle.name).unlink)
+        variety = autopilot._draft_source_variety(Path(handle.name))
+        self.assertTrue(variety["ok"], variety)
+        self.assertEqual(variety["distinct_source_images"], 3)

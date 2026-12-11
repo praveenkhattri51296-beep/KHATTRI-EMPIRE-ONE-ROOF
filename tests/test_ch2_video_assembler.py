@@ -646,3 +646,81 @@ class EditorialFallbackWithoutQueryTests(unittest.TestCase):
         self.assertIn("chess", phrase)
         for style in ("isolated", "dramatic", "darkness", "mood"):
             self.assertNotIn(style, phrase.split())
+
+
+class CachedImageValidationTests(unittest.TestCase):
+    """A cached frame must be re-checked, not trusted on file size.
+
+    The disk cache short-circuited on `st_size > 10_000` alone. Any plate above
+    10 KB was served forever, so a scene that fell back to a synthetic image
+    once kept it even after the fetch path was fixed -- and the synthetic plates
+    are all comfortably over the limit. Size says nothing about whether the
+    picture is usable.
+
+    These build real PNGs and run the real validator.
+    """
+
+    def setUp(self):
+        from scripts import empire_studio_assets as studio
+        import tempfile
+        self.studio = studio
+        self.tmp = Path(tempfile.mkdtemp(prefix="cache-valid-"))
+
+    def _write(self, name, *, size, colour=None, noise=False):
+        from PIL import Image
+        img = Image.new("RGB", size, colour or (0, 0, 0))
+        if noise:
+            import random
+            rnd = random.Random(1234)
+            px = img.load()
+            for x in range(size[0]):
+                for y in range(size[1]):
+                    v = rnd.randint(0, 255)
+                    px[x, y] = (v, v, v)
+        path = self.tmp / name
+        img.save(path, format="PNG")
+        return path
+
+    def test_a_flat_plate_is_not_reused(self):
+        """No contrast means no photograph, whatever the file size.
+
+        A flat gradient compresses to a small PNG, so this deliberately does not
+        assert on file size -- the point is that the validator asks about the
+        pixels, which is what the old size-only cache check never did.
+        """
+        path = self._write("flat.png", size=(640, 360), colour=(10, 10, 12))
+        self.assertFalse(self.studio._cached_image_is_usable(path))
+
+    def test_a_tiny_image_is_not_reused(self):
+        path = self._write("tiny.png", size=(200, 200), noise=True)
+        self.assertFalse(self.studio._cached_image_is_usable(path))
+
+    def test_a_real_photograph_is_reused(self):
+        path = self._write("real.png", size=(640, 360), noise=True)
+        self.assertTrue(self.studio._cached_image_is_usable(path))
+
+    def test_a_corrupt_file_is_not_reused(self):
+        path = self.tmp / "corrupt.png"
+        path.write_bytes(b"x" * 20_000)
+        self.assertFalse(self.studio._cached_image_is_usable(path))
+
+    def test_fetch_discards_an_unusable_cache_entry_and_fetches_again(self):
+        """End of the old bug: a bad cached plate blocked every future fetch."""
+        bad = self._write("scene.png", size=(640, 360), colour=(10, 10, 12))
+        self.assertTrue(bad.is_file())
+        self.assertFalse(self.studio._cached_image_is_usable(bad))
+        refreshed = self._write("fresh.png", size=(640, 360), noise=True)
+        fetched = []
+
+        def _fake_pollinations(*_a, **_kw):
+            fetched.append(1)
+            return refreshed.read_bytes()
+
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", _fake_pollinations), \
+             mock.patch.object(self.studio, "_fetch_wikimedia_image", return_value=None):
+            result = self.studio.fetch_cinematic_visual("a dark alley", bad)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["source"], "pollinations_flux")
+        self.assertEqual(len(fetched), 1)
+        # and the replacement is a usable image
+        self.assertTrue(self.studio._cached_image_is_usable(bad))

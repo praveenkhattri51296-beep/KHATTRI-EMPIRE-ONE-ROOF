@@ -54,7 +54,7 @@ CONTROL_PATHS = frozenset({
 # deny-by-default allowlist stays exactly as strict as it was.
 BOOTSTRAP_PR = 588
 BOOTSTRAP_BRANCH = 'arena/bootstrap-pyydeps'
-BOOTSTRAP_BASE = '4eedb0ff01170bfe1857a5065b8cee7ab5d5d3cf'
+BOOTSTRAP_BASE = '8dc1148229aaade4253fddcfebf3211522dd5dc7'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
     '.github/workflows/control-plane.yml': ('100644', 'blob', '81126ef6d55e167414636ee5d0c58bd97f2b7cf3'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),

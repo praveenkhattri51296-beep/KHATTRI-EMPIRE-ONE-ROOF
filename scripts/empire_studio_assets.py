@@ -548,6 +548,35 @@ def _fetch_wikimedia_image(query: str, timeout: float = 15.0) -> bytes | None:
     return None
 
 
+# Words that carry no search value: they describe the *treatment* the renderer
+# applies (cinematography, lighting, grading) rather than the subject. Wikimedia
+# matches on subjects, so these actively hurt the query.
+_STYLE_WORDS = frozenset({
+    "cinematic", "cinematography", "chiaroscuro", "noir", "moody", "dramatic",
+    "atmospheric", "shallow", "depth", "field", "color", "colour", "grading",
+    "film", "still", "35mm", "grain", "high-end", "thriller", "photography",
+    "psychology", "psychological", "tension", "metaphor", "dark", "subtle",
+    "sharp", "soft", "lighting", "lit", "rim", "isolated", "minimalist",
+})
+
+
+def _search_phrase_from_prompt(prompt: str, *, max_words: int = 7) -> str:
+    """A plain subject phrase for an image search, from a styled art prompt.
+
+    "lone silhouette standing under flickering streetlight in dark rainy alley,
+    moody noir cinematography, chiaroscuro shadows" becomes
+    "lone silhouette standing under flickering streetlight rainy alley".
+    Keeps the first clause, drops the style vocabulary, caps the length so the
+    search endpoint is not asked to match a paragraph.
+    """
+    head = prompt.split(",")[0] if prompt else ""
+    words = [w for w in re.split(r"[^A-Za-z0-9'-]+", head) if w]
+    kept = [w for w in words if w.lower() not in _STYLE_WORDS]
+    if not kept:
+        kept = words
+    return " ".join(kept[:max_words]).strip()
+
+
 def fetch_cinematic_visual(
     prompt: str,
     out_path: Path,
@@ -569,13 +598,30 @@ def fetch_cinematic_visual(
     if raw and _validate_and_fit_image(raw, out_path, width, height):
         return {"ok": True, "path": str(out_path), "source": "pollinations_flux"}
 
-    # 2. NASA Images API (when editorial_query is space/science/tech)
-    if editorial_query:
-        raw_nasa = _fetch_nasa_image(editorial_query)
+    # 2. Editorial photograph fallbacks.
+    #
+    # These used to run ONLY when the caller passed an explicit editorial_query,
+    # and the CH1 renderer never does -- its specs carry a prompt and a seed,
+    # nothing else. So when Pollinations was unreachable every single scene fell
+    # through to the caller's procedural fallback. That fallback drew one dark
+    # gradient with a jittered spotlight: five scenes hashed as five distinct
+    # images while differing by at most 10.17 on an 8x8 luma comparison, i.e.
+    # the viewer saw one picture and the evidence said five.
+    #
+    # A real photograph is always better than a synthetic plate, so when no
+    # editorial_query was supplied these now derive a search phrase from the
+    # prompt itself. NASA stays gated behind editorial_query because its corpus
+    # is space and earth science and would return nonsense for a noir prompt;
+    # Wikimedia searches anything, so it gets a chance on every scene.
+    query = (editorial_query or "").strip()
+    if query:
+        raw_nasa = _fetch_nasa_image(query)
         if raw_nasa and _validate_and_fit_image(raw_nasa, out_path, width, height):
             return {"ok": True, "path": str(out_path), "source": "nasa_images"}
 
-        raw_wiki = _fetch_wikimedia_image(editorial_query)
+    derived = query or _search_phrase_from_prompt(prompt)
+    if derived:
+        raw_wiki = _fetch_wikimedia_image(derived)
         if raw_wiki and _validate_and_fit_image(raw_wiki, out_path, width, height):
             return {"ok": True, "path": str(out_path), "source": "wikimedia_commons"}
 

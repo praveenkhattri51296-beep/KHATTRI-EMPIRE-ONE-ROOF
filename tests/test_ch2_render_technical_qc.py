@@ -436,3 +436,34 @@ class NextEpisodeSelectionTests(unittest.TestCase):
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["episode"], "tb-good")
         self.assertIn("dedup_error_OSError", res["considered"][0]["reason"])
+
+
+class EpisodeSelectionIsTheDefaultTests(unittest.TestCase):
+    """The CLI default was a literal episode slug, and that was the bug.
+
+    `--episode tb-s01e01` pinned CH2 to one episode. Once it was built the dedup
+    gate refused it on every subsequent run -- correctly -- and the safe-block
+    path returned 0. Five days, green every day, nothing produced, eleven
+    episodes unused in the bank. Selecting is the honest default; the dedup gate
+    still decides what is eligible.
+    """
+
+    def _defaults(self):
+        import inspect
+        src = inspect.getsource(runner.main)
+        return src
+
+    def test_the_episode_default_is_selection_not_a_pin(self):
+        src = self._defaults()
+        self.assertIn('"--episode", default="auto"', src)
+        self.assertNotIn('default="tb-s01e01"', src)
+
+    def test_the_output_name_no_longer_hardcodes_one_episode(self):
+        src = self._defaults()
+        self.assertNotIn('"tb-s01e01.mp4"', src)
+        self.assertIn('"ch2-daily.mp4"', src)
+
+    def test_auto_resolves_through_the_bank_not_a_literal(self):
+        src = self._defaults()
+        self.assertIn("select_next_episode()", src)
+        self.assertIn("episode_selection", src)

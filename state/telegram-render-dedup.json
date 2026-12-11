@@ -447,6 +447,32 @@
       "script_sha256": "dfece633ef21ec74a6c11ec8a969b99fa3d65719c8f1d8d07d0adee41727dbb6",
       "video_sha256": "e4471d614276f0ce5fa94129a5aa270324c4460c511e834c77a0ded6410058f1",
       "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 6,
+      "base_assets_fingerprint": "2f398316470b61d5d9ba2b236da333f170ca63a68f51b19f99c48a22eef272d9",
+      "channel": "ch1",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "ce865765a702d3c854c2253f29a71390f388650a59799859089669508bb5b6c8",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-11T05:55:24.509358+00:00",
+      "script_id": "splitting-long-0:7ffdcea54a5b",
+      "script_sha256": "7ffdcea54a5bddf51a60aec7a41c217d900f1362db1767edc701e039ebb4cae6",
+      "video_sha256": "ab800cacb17c3bb429edbe5638a07a225277b7236484f12195185e4ec856489f",
+      "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 3,
+      "base_assets_fingerprint": "08f54281b7b9d575b2c0825027352e6ddf39e0fca142a1bfeaeaec40369da866",
+      "channel": "ch1",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "ce865765a702d3c854c2253f29a71390f388650a59799859089669508bb5b6c8",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-11T05:55:29.015132+00:00",
+      "script_id": "splitting-short-1:883f13f52066",
+      "script_sha256": "883f13f520668acbfd8a8544bd289f364c8a48c4e8bc2017393098836cba32e8",
+      "video_sha256": "be0ca237aa6ffe03a80e0b07378def6735ca9b6110ee47473980ae59420c1f0d",
+      "voice_cues_count": 0
     }
   ],
   "version": 1

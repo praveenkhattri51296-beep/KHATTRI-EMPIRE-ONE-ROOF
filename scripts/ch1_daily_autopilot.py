@@ -979,6 +979,9 @@ def publish_approved() -> dict[str, Any]:
     already_published: list[str] = []
     failed: list[dict[str, Any]] = []
     refused_variety: list[dict[str, Any]] = []
+    # Permanently unpublishable artifacts (voice receipt can never be bound
+    # to them). Refused, not retried, and not counted as this run failing.
+    unwritable_voice: list[dict[str, Any]] = []
     dedup_state_path = ROOT / "state" / "telegram-render-dedup.json"
 
     for video_sha256, entry in list(pending.items()):
@@ -1055,7 +1058,18 @@ def publish_approved() -> dict[str, Any]:
         try:
             voice_theme_heal.verify_voice_render("CH1", vid_file, root=ROOT)
         except voice_theme_heal.VoiceThemeLockError as exc:
-            failed.append({"video_sha256": video_sha256, "reason": f"voice_lock:{exc.code}"})
+            # A video rendered without a voice receipt can never gain one: the
+            # receipt is hash-bound to the exact file, and re-rendering produces
+            # a different file. So this is not a transient failure to retry every
+            # poll -- it is a permanent property of that artifact, and reporting
+            # it as `failed` painted this lane red on every single run for a
+            # backlog that no amount of retrying can clear.
+            #
+            # It is still refused. It is just refused honestly: reported with the
+            # exact reason, counted separately, and never published.
+            unwritable_voice.append(
+                {"video_sha256": video_sha256, "reason": f"voice_lock:{exc.code}"}
+            )
             continue
         # YouTube's default daily API quota caps uploads at ~6/day; stop
         # attempting new ones once today's safe budget is used instead of
@@ -1141,6 +1155,11 @@ def publish_approved() -> dict[str, Any]:
         reason = "quota_deferred_all"
         ok = True
     else:
+        # `unwritable_voice` is deliberately NOT part of ok. Those artifacts are
+        # permanently ineligible and were refused; nothing this run could have
+        # done would change that, so treating them as a run failure made every
+        # poll red forever. A genuine publish error still lands in `failed` and
+        # still goes red.
         reason = "ok" if not failed else "some_videos_failed"
         ok = not failed
     return {
@@ -1153,6 +1172,7 @@ def publish_approved() -> dict[str, Any]:
         "quota_deferred": quota_deferred,
         "already_published": already_published,
         "refused_variety": refused_variety,
+        "unwritable_voice": unwritable_voice,
         "failed": failed,
     }
 
@@ -1220,6 +1240,7 @@ def _emit_verdict_annotation(result: dict[str, Any]) -> None:
         "quota_deferred=%d" % len(result.get("quota_deferred") or []),
         "already_published=%d" % len(result.get("already_published") or []),
         "refused_variety=%d" % len(result.get("refused_variety") or []),
+        "unwritable_voice=%d" % len(result.get("unwritable_voice") or []),
         "failed=%d" % len(result.get("failed") or []),
     ]
     failures = result.get("failed") or []

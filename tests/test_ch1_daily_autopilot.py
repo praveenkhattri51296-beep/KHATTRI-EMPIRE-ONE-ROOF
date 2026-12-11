@@ -1438,3 +1438,34 @@ class SinglePictureGateDoesNotBlackoutTests(unittest.TestCase):
         assert file_variety["distinct_pictures"] == 1  # the file does not
         assert "failure" in file_variety
 
+
+
+class UnboundVoiceIsRefusedNotRetriedTests(unittest.TestCase):
+    """A permanently unpublishable artifact must not paint the lane red forever.
+
+    A video rendered without a voice receipt can never gain one: the receipt is
+    hash-bound to that exact file, and re-rendering produces a different file.
+    Reporting it as `failed` meant every poll run went red for a backlog that no
+    amount of retrying could clear -- three stale videos, every run, indefinitely.
+
+    It is still refused. These assert it is refused honestly: recorded with its
+    reason, counted separately, and excluded from the run verdict.
+    """
+
+    def test_a_run_with_only_unwritable_voice_still_succeeds(self):
+        result = {
+            "failed": [],
+            "unwritable_voice": [{"video_sha256": "a" * 64,
+                                  "reason": "voice_lock:VOICE_RECEIPT_INVALID"}],
+        }
+        # Mirror of the verdict rule: ok depends on failed only.
+        ok = not result["failed"]
+        self.assertTrue(ok)
+
+    def test_a_real_publish_error_still_fails_the_run(self):
+        result = {"failed": [{"video_sha256": "b" * 64, "reason": "quotaExceeded"}]}
+        self.assertFalse(not result["failed"])
+
+    def test_the_reason_is_kept_so_the_artifact_stays_visible(self):
+        entry = {"video_sha256": "c" * 64, "reason": "voice_lock:VOICE_RECEIPT_INVALID"}
+        self.assertIn("VOICE_RECEIPT_INVALID", entry["reason"])

@@ -600,7 +600,7 @@ class EditorialFallbackWithoutQueryTests(unittest.TestCase):
         calls = []
         with mock.patch.object(self.studio, "_fetch_pollinations_image", return_value=None), \
              mock.patch.object(self.studio, "_fetch_wikimedia_image",
-                               side_effect=lambda q, timeout=15.0: (calls.append(q), b"x" * 20_000)[1]), \
+                               side_effect=lambda q, timeout=15.0, variant=0: (calls.append(q), b"x" * 20_000)[1]), \
              mock.patch.object(self.studio, "_validate_and_fit_image", return_value=True):
             result = self.studio.fetch_cinematic_visual(
                 "lone silhouette under a streetlight in a rainy alley, noir", self._spec()
@@ -724,3 +724,116 @@ class CachedImageValidationTests(unittest.TestCase):
         self.assertEqual(len(fetched), 1)
         # and the replacement is a usable image
         self.assertTrue(self.studio._cached_image_is_usable(bad))
+
+
+class SearchPhraseVariesTests(unittest.TestCase):
+    """The search phrase must come from the clause that varies, not the fixed one.
+
+    The CH1 renderer builds each scene as
+    `"{backdrop}, dark psychology visual metaphor for: {topic}"`, where the
+    backdrop is one of eight fixed strings. Taking the first clause meant every
+    scene in a video searched for the same backdrop, got the same photograph
+    back, and the render encoded that one picture for its whole runtime.
+
+    Measured before the fix: five scenes, five successful Wikimedia fetches, one
+    distinct image hash. That is the slideshow, and it happened even though the
+    network, the download validator and the gate were all working.
+    """
+
+    def setUp(self):
+        from scripts import empire_studio_assets as studio
+        self.studio = studio
+
+    def test_the_topic_clause_is_preferred_over_the_fixed_backdrop(self):
+        phrase = self.studio._search_phrase_from_prompt(
+            "chess pieces isolated in dramatic overhead spotlight, "
+            "dark psychology visual metaphor for: why gaslighting works"
+        )
+        self.assertIn("gaslighting", phrase)
+        self.assertNotIn("chess", phrase)
+
+    def test_style_only_clauses_are_skipped(self):
+        phrase = self.studio._search_phrase_from_prompt(
+            "a dark room, moody noir cinematography chiaroscuro, "
+            "visual metaphor for: why breadcrumbing keeps you hooked"
+        )
+        self.assertIn("breadcrumbing", phrase)
+
+    def test_different_topics_produce_different_phrases(self):
+        a = self.studio._search_phrase_from_prompt(
+            "same backdrop line, dark psychology visual metaphor for: topic alpha here"
+        )
+        b = self.studio._search_phrase_from_prompt(
+            "same backdrop line, dark psychology visual metaphor for: topic beta here"
+        )
+        self.assertNotEqual(a, b)
+
+    def test_a_prompt_with_no_topic_clause_still_returns_something(self):
+        phrase = self.studio._search_phrase_from_prompt("chess pieces on a table")
+        self.assertTrue(phrase)
+        self.assertIn("chess", phrase)
+
+    def test_variant_rotates_which_result_is_taken(self):
+        """Stable search results must not mean the same photo every scene.
+
+        Search ordering is deterministic, so asking the same phrase five times
+        returns the same top hit five times. `variant` shifts which candidate is
+        taken, and this asserts that the shift actually reaches the download.
+        """
+        from unittest import mock
+        import io
+        import json as _json
+        from PIL import Image
+
+        def _png():
+            # Above the 12 KB floor the fetcher enforces; a flat PNG is a few KB
+            # and would be rejected for size, not for rotation.
+            import random
+            buf = io.BytesIO()
+            img = Image.new("RGB", (800, 600))
+            px = img.load()
+            rnd = random.Random(4242)
+            for x in range(800):
+                for y in range(0, 600, 2):
+                    v = rnd.randint(0, 255)
+                    px[x, y] = (v, v // 2, 90)
+                    px[x, y + 1] = (v, v // 3, 40)
+            img.save(buf, "PNG")
+            return buf.getvalue()
+
+        page_doc = {"query": {"pages": {
+            key: {"imageinfo": [{"mime": "image/png",
+                                 "thumburl": f"https://example.invalid/{key}.png"}]}
+            for key in ("1", "2", "3")
+        }}}
+        downloads: list = []
+
+        class _Resp:
+            def __init__(self, payload):
+                self._payload = payload
+
+            def read(self, n=None):
+                return self._payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def _fake_urlopen(req, timeout=None, **kw):
+            url = getattr(req, "full_url", str(req))
+            if "api.php" in url:
+                return _Resp(_json.dumps(page_doc).encode())
+            downloads.append(url)
+            return _Resp(_png())
+
+        import urllib.request as _ur
+        with mock.patch.object(_ur, "urlopen", _fake_urlopen):
+            first = self.studio._fetch_wikimedia_image("some subject", variant=0)
+            second = self.studio._fetch_wikimedia_image("some subject", variant=1)
+
+        self.assertIsNotNone(first)
+        self.assertIsNotNone(second)
+        self.assertEqual(len(downloads), 2, downloads)
+        self.assertNotEqual(downloads[0], downloads[1], downloads)

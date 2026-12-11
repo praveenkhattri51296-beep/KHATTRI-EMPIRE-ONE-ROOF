@@ -467,3 +467,33 @@ class EpisodeSelectionIsTheDefaultTests(unittest.TestCase):
         src = self._defaults()
         self.assertIn("select_next_episode()", src)
         self.assertIn("episode_selection", src)
+
+
+class ARequestedEpisodeIsAdvisoryTests(unittest.TestCase):
+    """Honouring a stale request literally is what kept the lane green and empty.
+
+    The workflow still passes an explicit slug. While that slug is the episode it
+    already built, the dedup gate refuses it every run -- so a runner that obeyed
+    the request ended up re-asking the same question forever. The request is now
+    advisory: if it is eligible it is honoured, otherwise the runner selects.
+    """
+
+    def _main_src(self):
+        import inspect
+        return inspect.getsource(runner.main)
+
+    def test_an_ineligible_request_falls_through_to_selection(self):
+        src = self._main_src()
+        self.assertIn("is not eligible", src)
+        self.assertIn("selecting the next eligible episode instead", src)
+
+    def test_an_eligible_request_is_still_honoured(self):
+        src = self._main_src()
+        self.assertIn("eligible: honour the request as-is", src)
+
+    def test_the_request_is_still_checked_by_the_dedup_gate(self):
+        # The advisory path must not become a way to bypass dedup: it asks the
+        # same gate, with record_blocked=False so a probe does not poison state.
+        src = self._main_src()
+        self.assertIn("check_render_eligibility", src)
+        self.assertIn("record_blocked=False", src)

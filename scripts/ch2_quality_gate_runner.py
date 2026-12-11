@@ -762,6 +762,32 @@ def main(argv: list[str] | None = None) -> int:
     # `--episode auto` resolves through the bank instead of a pinned literal.
     # A literal is only safe while that episode is unbuilt; once it is built the
     # dedup gate refuses it forever and the lane goes green and empty.
+    # A requested episode is advisory, not a command. The workflow still passes
+    # an explicit slug, and while that slug is the episode it already built the
+    # dedup gate refuses it on every run -- so honouring the request literally is
+    # what kept this lane green and empty for five days. If the request is not
+    # eligible, fall through to selection and say so, instead of asking the same
+    # question again tomorrow.
+    requested = args.episode
+    if args.episode != "auto":
+        requested_dir = ROOT / "toonbaazi" / "production" / "episodes" / args.episode
+        if requested_dir.is_dir():
+            try:
+                requested_verdict = render_dedup.check_render_eligibility(
+                    channel="ch2", episode_dir=requested_dir,
+                    state_path=render_dedup.DEFAULT_STATE_PATH, record_blocked=False,
+                )
+            except Exception:  # noqa: BLE001 - fall through to selection
+                requested_verdict = None
+            if _dedup_report_is_fresh(requested_verdict):
+                requested = None  # eligible: honour the request as-is
+        if requested is not None:
+            print(
+                f"episode_selection: requested {requested} is not eligible; "
+                "selecting the next eligible episode instead"
+            )
+            args.episode = "auto"
+
     if args.episode == "auto":
         picked = select_next_episode()
         if not picked.get("ok"):

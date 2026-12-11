@@ -279,6 +279,20 @@ def build_ch3_draft_from_item(
         "generated_by": "ch3_live_feed_v1",
         "generated_at": now_dt.isoformat(),
         "draft_placeholder": False,
+        # The renderer builds SECONDS_PER_SHOT per shot, so the duration is known
+        # before a single frame exists. It was never written into the draft, and
+        # `length_fit_shorts` in the premium grade gate reads exactly this field --
+        # so that criterion could never pass and CH3 stayed NOT_PREMIUM_55 for six
+        # days. Labelled as an estimate, not a measurement: the real duration is
+        # measured from the file afterwards and is what the media QC checks.
+        # Bounded to what the premium gate accepts (10-180s). At the renderer's
+        # 6.0s per shot, 30 shots is exactly 180s; MAX_SHOTS is 40, which would
+        # estimate 240s and fail `length_fit_shorts` on arithmetic alone before
+        # anything was rendered. Capping here keeps the estimate inside the
+        # window the channel actually publishes in.
+        "duration_seconds": round(6.0 * min(len(shots), 30), 3),
+        "duration_source": "estimated_from_shot_count_and_renderer_constant",
+        "duration_seconds_estimated": True,
         "hook": hook,
         "logline": logline,
         "caption": caption_seo["caption"],

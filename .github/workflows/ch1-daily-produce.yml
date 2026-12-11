@@ -96,6 +96,39 @@ jobs:
           except Exception as exc:
               results["wikimedia"] = f"fail:{type(exc).__name__}"
           print("::notice::visual_sources " + json.dumps(results))
+
+          # Whether a source answers is only half the question. A source can
+          # return bytes that the download validator then refuses, and the run
+          # looks identical either way from the outside. Run the real validator
+          # on a real download and say what it decided.
+          try:
+              from scripts import empire_studio_assets as studio
+              import tempfile, pathlib
+              phrase = studio._search_phrase_from_prompt(
+                  "lone silhouette under a streetlight in a rainy alley, noir"
+              )
+              raw = studio._fetch_wikimedia_image(phrase)
+              verdict = {"bytes": len(raw) if raw else 0}
+              if raw:
+                  target = pathlib.Path(tempfile.mkdtemp()) / "probe.png"
+                  verdict["accepted"] = studio._validate_and_fit_image(
+                      raw, target, 1920, 1080
+                  )
+                  verdict["out_bytes"] = (
+                      target.stat().st_size if target.is_file() else 0
+                  )
+                  if raw:
+                      import io
+                      from PIL import Image, ImageStat
+                      with Image.open(io.BytesIO(raw)) as im:
+                          rgb = im.convert("RGB")
+                          verdict["src_size"] = list(rgb.size)
+                          verdict["src_stddev"] = round(
+                              float(ImageStat.Stat(rgb.convert("L")).stddev[0]), 2
+                          )
+              print("::notice::visual_validate " + json.dumps(verdict))
+          except Exception as exc:
+              print("::notice::visual_validate fail:" + type(exc).__name__)
           PROBE
 
       - name: Produce today's 1 long + 2 shorts and request Telegram approval (with self-heal retry)

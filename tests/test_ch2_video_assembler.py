@@ -571,3 +571,78 @@ class SampleSceneVarietyTests(unittest.TestCase):
             video, orientation="landscape", min_duration_sec=5.0, max_duration_sec=60.0
         )
         self.assertTrue(assembler.render_qc.report_is_clean(qc), qc.get("failures"))
+
+
+class EditorialFallbackWithoutQueryTests(unittest.TestCase):
+    """A scene with no editorial_query must still get a real photograph.
+
+    NASA/Wikimedia used to run only when the caller passed editorial_query, and
+    the CH1 renderer never does -- its specs carry a prompt and a seed. So when
+    Pollinations was unreachable, every scene fell through to a procedural plate
+    that drew one dark gradient with a jittered spotlight: five scenes hashed as
+    five distinct images while differing by at most 10.17 on an 8x8 luma
+    comparison. The viewer saw one picture; the evidence said five.
+
+    These tests use the real fetch function with the network stubbed, so the
+    routing decision is exercised without depending on any remote host.
+    """
+
+    def setUp(self):
+        from scripts import empire_studio_assets as studio
+        import tempfile
+        self.studio = studio
+        self.tmp = Path(tempfile.mkdtemp(prefix="editorial-fallback-"))
+
+    def _spec(self):
+        return self.tmp / "scene.png"
+
+    def test_a_real_photo_is_used_when_pollinations_fails(self):
+        calls = []
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", return_value=None), \
+             mock.patch.object(self.studio, "_fetch_wikimedia_image",
+                               side_effect=lambda q, timeout=15.0: (calls.append(q), b"x" * 20_000)[1]), \
+             mock.patch.object(self.studio, "_validate_and_fit_image", return_value=True):
+            result = self.studio.fetch_cinematic_visual(
+                "lone silhouette under a streetlight in a rainy alley, noir", self._spec()
+            )
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["source"], "wikimedia_commons")
+        self.assertEqual(len(calls), 1)
+        # The query must be a subject phrase, not the styling vocabulary.
+        self.assertIn("silhouette", calls[0])
+        self.assertNotIn("noir", calls[0])
+
+    def test_nasa_is_not_asked_without_an_editorial_query(self):
+        """NASA's corpus is space science; a noir prompt would return nonsense."""
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", return_value=None), \
+             mock.patch.object(self.studio, "_fetch_nasa_image") as nasa, \
+             mock.patch.object(self.studio, "_fetch_wikimedia_image", return_value=None), \
+             mock.patch.object(self.studio, "_validate_and_fit_image", return_value=True):
+            self.studio.fetch_cinematic_visual("a dark alley at night", self._spec())
+        nasa.assert_not_called()
+
+    def test_an_explicit_editorial_query_is_still_honoured_and_nasa_first(self):
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", return_value=None), \
+             mock.patch.object(self.studio, "_fetch_nasa_image", return_value=b"x" * 20_000) as nasa, \
+             mock.patch.object(self.studio, "_validate_and_fit_image", return_value=True):
+            result = self.studio.fetch_cinematic_visual(
+                "nebula", self._spec(), editorial_query="orion nebula"
+            )
+        self.assertEqual(result["source"], "nasa_images")
+        nasa.assert_called_once_with("orion nebula")
+
+    def test_everything_failing_still_reports_honestly(self):
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", return_value=None), \
+             mock.patch.object(self.studio, "_fetch_wikimedia_image", return_value=None):
+            result = self.studio.fetch_cinematic_visual("dark alley", self._spec())
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "remote_visual_unavailable")
+
+    def test_the_search_phrase_drops_style_words_and_keeps_the_subject(self):
+        phrase = self.studio._search_phrase_from_prompt(
+            "chess pieces isolated in dramatic overhead spotlight surrounded by "
+            "darkness, strategic manipulation mood"
+        )
+        self.assertIn("chess", phrase)
+        for style in ("isolated", "dramatic", "darkness", "mood"):
+            self.assertNotIn(style, phrase.split())

@@ -381,7 +381,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # premium-audit.json, ch1-voice-rotation.json, ch1-published-takes.json
+          # and voice-theme-heal-log.json are ALREADY in the persist step above.
+          # Listing them in two sequential push steps on the same branch is a
+          # race: the second push is computed from a checkout that predates the
+          # first, so whichever runs second can drop the other's commit. That is
+          # how the Dec-11 run published three videos and left
+          # state/ch1-publish-quota.json dated Dec-10 -- the quota guard never
+          # learned about the uploads, so the next run would not know the daily
+          # cap had been reached. Persist only what the step above does not.
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
             --message "CH1 autopilot: persist premium audit [skip ci]" \
-            --files state/premium-audit.json state/voice-theme-heal-log.json state/ch1-voice-rotation.json state/ch1-published-takes.json
+            --files state/premium-audit.json

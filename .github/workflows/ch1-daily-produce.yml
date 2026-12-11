@@ -273,8 +273,18 @@ jobs:
             exit "$RC"
           fi
 
-      - name: Publish any already-approved videos (never skips the Telegram approval check)
-        if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+      # Safety net, NOT a second attempt. These two steps used to be byte-for-byte
+      # identical -- same script, same arguments, same environment -- run back to
+      # back against the same manifest, so whenever the first one succeeded the
+      # second re-read a manifest the first had already emptied and failed with
+      # no_pending_videos_manifest. That is what turned a fully successful run
+      # (three videos published) into a red "Pipeline Error" email: the duplicate
+      # step's failure was the only thing anyone saw. Multiplied risk, too: had
+      # the first step died midway, the second would have re-attempted videos the
+      # first had already uploaded. Only run this when the step above actually
+      # failed, where it is a genuine retry for videos a partial run left behind.
+      - name: Retry publishing only if the step above failed (never skips the approval check)
+        if: ${{ failure() && vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

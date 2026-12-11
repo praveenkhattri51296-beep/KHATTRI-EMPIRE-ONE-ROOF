@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-11T15:15:37+00:00",
+  "updated_at_utc": "2026-12-11T21:56:49+00:00",
   "ok": false,
   "empire_progress": {
     "production_avg_pct": 87,
@@ -12,7 +12,9 @@
   "render_probe": {
     "ok": true,
     "skipped": false,
-    "cloud_percent": 90.0
+    "cloud_percent": 100.0,
+    "source": null,
+    "evidence_age_hours": null
   },
   "auto_clean": {
     "ok": true,
@@ -54,21 +56,21 @@
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
     "tracked_videos": 35,
-    "total_video_views": 1937
+    "total_video_views": 2124
   },
   "live_signal_count": 7,
   "top_live_signals": [
     {
       "source": "NASA Breaking",
-      "title": "Forces on a Rocket"
+      "title": "Historical Wind Tunnel Gallery"
     },
     {
       "source": "BBC Technology",
-      "title": "Oil price falls to lowest since August on US-Iran war peace hopes"
+      "title": "Jensen Huang was unsure if he had security clearance. How is that possible?"
     },
     {
       "source": "Hacker News",
-      "title": "Anthropic CEO Dario Amodei wants to destroy open LLMs through the TRACE Act"
+      "title": "GPT-6.3 Astra"
     },
     {
       "source": "MIT News AI & Tech",
@@ -76,7 +78,7 @@
     },
     {
       "source": "Ars Technica",
-      "title": "Critical Windows vulnerability is under mass exploitation by a hacker free-for-all"
+      "title": "VMware now requires \u201centitlement-verified logins\u201d to access support articles"
     },
     {
       "source": "ScienceDaily AI",
@@ -84,7 +86,7 @@
     },
     {
       "source": "NASA Breaking",
-      "title": "Rocket Weight"
+      "title": "Basic Object Motion"
     }
   ],
   "honesty_boundaries": {

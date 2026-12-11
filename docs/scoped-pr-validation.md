@@ -110,6 +110,29 @@ delete operation; its default is network-free dry-run, and writes require a
 private Telegram owner-chat callback bound to the exact action's SHA-256,
 followed by an ETag-bound read-before/write/read-after sequence.
 
+## Bootstrap #582 — CH3 draft surface
+
+CH3's draft never carried `duration_seconds`, and the premium grade gate's
+`length_fit_shorts` criterion requires `10.0 <= duration_seconds <= 180.0`. The
+criterion was therefore unsatisfiable by construction: every CH3 run scored
+55/100, `ready_to_render` came out false, the render step was skipped, and the
+workflow reported success. Six days of entries in `state/premium-audit.json`
+read `NOT_PREMIUM_55`.
+
+Pinned to PR #582, branch `arena/bootstrap-581`, exact base `77b6d597`. Two
+paths:
+
+- `scripts/ch3_live_feed.py` — the draft now carries the duration, computed from
+  the renderer's own `SECONDS_PER_SHOT` constant, bounded to the publishable
+  window, and explicitly labelled `duration_source:
+  estimated_from_shot_count_and_renderer_constant` / `duration_seconds_estimated:
+  true`. It is an estimate, not a measurement; the real duration is measured from
+  the rendered file and is what the media QC checks.
+- `tests/test_ch3_live_feed.py` — pins that the estimate is inside the gate
+  window at every allowed shot count, and that it is labelled as an estimate.
+
+The base control blobs are re-pinned to `77b6d597`. No gate is relaxed.
+
 ## Bootstrap #576 — quality-gate surface
 
 Ten fixes were written, tested and then refused by this lane with `changed path

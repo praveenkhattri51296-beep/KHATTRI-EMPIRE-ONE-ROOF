@@ -1,49 +1,50 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-11T22:33:44+00:00",
+  "updated_at_utc": "2026-12-11T22:32:25+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 0,
-  "total_video_views": 0,
-  "total_likes": 0,
+  "tracked_videos": 35,
+  "total_video_views": 2143,
+  "total_likes": 23,
   "channels": {
     "CH1": {
-      "status": "NOT_CONFIGURED",
-      "tracked_videos": 0,
-      "channel_views": 0,
-      "subscribers": 0,
-      "top_video_title": null,
-      "top_video_views": 0
+      "status": "OK",
+      "tracked_videos": 15,
+      "channel_views": 4200,
+      "subscribers": 27,
+      "top_video_title": "Trauma Bonding: The unpredictability keeps attention locked on the other person's mood #shorts",
+      "top_video_views": 171
     },
     "CH2": {
-      "status": "NOT_CONFIGURED",
-      "tracked_videos": 0,
-      "channel_views": 0,
-      "subscribers": 0,
-      "top_video_title": null,
-      "top_video_views": 0
+      "status": "OK",
+      "tracked_videos": 13,
+      "channel_views": 1564,
+      "subscribers": 2,
+      "top_video_title": "Exam Me Top Kaise Kare — Mummy Ka Belan Ready 😂 #Ep54 #Shorts",
+      "top_video_views": 796
     },
     "CH3": {
-      "status": "NOT_CONFIGURED",
+      "status": "YT_API_HTTP_403",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0
+      "top_video_views": 0,
+      "scope_note": "token_refreshed_upload_scope_only"
     },
     "Instagram": {
-      "status": "NOT_CONFIGURED",
-      "tracked_videos": 0,
+      "status": "OK",
+      "tracked_videos": 7,
       "channel_views": 0,
       "subscribers": 0,
-      "top_video_title": null,
+      "top_video_title": "Why dedicated sound design, typography, and color DNA build unmistakable short-form brands",
       "top_video_views": 0
     }
   },
   "self_improve": {
-    "evaluated_count": 0,
+    "evaluated_count": 35,
     "masterpieces": 0,
-    "underperformer_unlist_candidates": 0,
+    "underperformer_unlist_candidates": 6,
     "measured_for_quorum": 0,
     "quorum_unlist_candidates": 0,
     "would_unlist_in_dry_run": 0,

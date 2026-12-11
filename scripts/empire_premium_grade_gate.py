@@ -447,6 +447,40 @@ def _check_rights_originality(draft: dict[str, Any] | None, extra: dict[str, Any
     )
 
 
+CH3_VOICE_IDENTITY_REL = Path("config") / "ch3-voice-identity.json"
+
+
+def _load_ch3_voice_identity(root: Path = ROOT) -> dict[str, Any] | None:
+    """Load CH3's locked voice identity exactly as the CH3 CLI does.
+
+    ``ch3_quality_gate.evaluate_asset`` only reaches its identity checks when a
+    ``voice_identity`` document is supplied; called without one it reports
+    "voice identity is missing or invalid" no matter how valid the on-disk
+    config is. The CLI loads the config itself, so grading CH3 through the
+    library must load the same file or the base-gate criterion is
+    unsatisfiable by construction.
+
+    Reads are confined to the repository: any symlink on the path, or a
+    resolved target outside ``root``, returns ``None`` (fail closed) instead of
+    following it.
+    """
+    root = Path(root)
+    try:
+        cursor = root
+        for part in CH3_VOICE_IDENTITY_REL.parts:
+            cursor = cursor / part
+            if cursor.is_symlink():
+                return None
+        resolved_root = root.resolve()
+        resolved = (root / CH3_VOICE_IDENTITY_REL).resolve(strict=True)
+        if not resolved.is_relative_to(resolved_root) or not resolved.is_file():
+            return None
+        value = json.loads(resolved.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RuntimeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
 def _check_base_gate(draft: dict[str, Any] | None, extra: dict[str, Any], channel: str) -> bool:
     try:
         if channel == "CH3":
@@ -464,11 +498,12 @@ def _check_base_gate(draft: dict[str, Any] | None, extra: dict[str, Any], channe
     if not isinstance(draft, dict):
         return False
     try:
-        report = (
-            base.evaluate_asset(draft, require_premium_grade=False)
-            if channel == "Facebook"
-            else base.evaluate_asset(draft)
-        )
+        if channel == "CH3":
+            report = base.evaluate_asset(draft, _load_ch3_voice_identity())
+        elif channel == "Facebook":
+            report = base.evaluate_asset(draft, require_premium_grade=False)
+        else:
+            report = base.evaluate_asset(draft)
     except Exception:
         return False
     return bool(report.get("ok"))
@@ -518,8 +553,21 @@ def _check_hook_cta(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool
 
 
 def _check_length_fit(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:
+    """Duration must be inside the Shorts window.
+
+    Producers legitimately write the duration in two places: ``extra`` (the
+    render report / media probe that measured the real file) and the draft
+    itself (the pre-render estimate that ``build_ch3_draft_from_item`` derives
+    from the renderer's per-shot constant). A measured value always wins; the
+    draft estimate is only a fallback so a draft that has not rendered yet is
+    still gradeable. Missing in both places = fail.
+    """
     seconds = extra.get("duration_seconds")
-    return isinstance(seconds, (int, float)) and 10.0 <= float(seconds) <= 180.0
+    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool):
+        seconds = (draft or {}).get("duration_seconds")
+    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool):
+        return False
+    return 10.0 <= float(seconds) <= 180.0
 
 
 def _check_vertical(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:

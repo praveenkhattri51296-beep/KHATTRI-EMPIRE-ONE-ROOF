@@ -72,7 +72,18 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             citation = next(row for row in premium["breakdown"] if row["criterion"] == "source_citations_present")
             self.assertTrue(citation["passed"], citation)
             self.assertEqual(citation["weight"], 20)
-            self.assertFalse(premium["ok"], "citation coverage alone must not satisfy every premium gate")
+            # A complete, honestly-produced CH3 draft must be gradeable at 100.
+            # It scores 100 because every criterion has real evidence, not
+            # because citations alone are treated as sufficient.
+            self.assertTrue(premium["ok"], premium)
+            self.assertEqual(premium["score"], 100)
+            citations_only = empire_premium_grade_gate.evaluate(
+                "CH3", draft={"source_evidence": draft1["source_evidence"]}
+            )
+            self.assertFalse(
+                citations_only["ok"],
+                "citation coverage alone must not satisfy every premium gate",
+            )
             vi = json.loads((root / "config" / "ch3-voice-identity.json").read_text(encoding="utf-8"))
             qg = ch3_quality_gate.evaluate_asset(draft1, voice_identity=vi, root=root)
             self.assertTrue(qg["ok"], qg)

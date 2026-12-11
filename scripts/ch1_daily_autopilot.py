@@ -514,6 +514,16 @@ def produce(
                         "caption": meta["description"],
                         "narration_text": script["narration_text"],
                         "voice_id": actual_voice_id,
+                        # The per-scene source-image hashes, at the top level.
+                        # They were only ever embedded as a 16-char prefix inside
+                        # shots[].image, so nothing that reads draft["scene_image_
+                        # sha256s"] could find them -- which is exactly what the
+                        # source-variety guard reads. Without this the guard saw
+                        # every fresh render as unproven and deferred all of them,
+                        # which looks like protection but is a blackout.
+                        "scene_image_prompts": list(scene_prompts),
+                        "scene_image_sha256s": (list(scene_hashes)
+                                                if isinstance(scene_hashes, list) else []),
                         "shots": [
                             {
                                 "shot_id": i + 1,

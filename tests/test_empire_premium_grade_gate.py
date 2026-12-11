@@ -277,6 +277,82 @@ class PremiumGradeGateTests(unittest.TestCase):
         self.assertEqual(citation["weight"], 20)
         self.assertFalse(report["ok"])
 
+    def test_ch3_draft_from_live_feed_scores_100_end_to_end(self):
+        """The real CH3 producer and the premium gate must agree.
+
+        Regression: this gate graded CH3's base quality criterion by calling
+        ``ch3_quality_gate.evaluate_asset(draft)`` with no voice identity, so
+        the criterion always failed with "voice identity is missing or invalid"
+        even though config/ch3-voice-identity.json is valid and the CLI loads
+        it. Every CH3 run therefore capped at 55/100 and the workflow skipped
+        rendering while still reporting success.
+        """
+        from scripts import ch3_live_feed as lf
+
+        item = {
+            "title": "Researchers map ancient groundwater beneath the Sahara",
+            "url": "https://example.test/ancient-water",
+            "source_name": "Example Research Desk",
+            "summary": (
+                "A survey team mapped deep groundwater across the eastern Sahara. "
+                "The dataset came from satellite radar and field sampling. "
+                "Analysts say the finding changes how recharge is modelled. "
+                "Further drilling is planned next season."
+            ),
+        }
+        draft = lf.build_ch3_draft_from_item(item)
+        report = pg.evaluate("CH3", draft=draft)
+        failures = [row["criterion"] for row in report["breakdown"] if not row["passed"]]
+        self.assertEqual(failures, [], failures)
+        self.assertEqual(report["score"], 100)
+        self.assertTrue(report["ok"])
+
+    def test_ch3_base_gate_still_fails_without_a_loadable_identity(self):
+        """The loader must be load-bearing, not a free pass."""
+        from scripts import ch3_live_feed as lf
+
+        draft = lf.build_ch3_draft_from_item({
+            "title": "Researchers map ancient groundwater beneath the Sahara",
+            "url": "https://example.test/ancient-water",
+            "source_name": "Example Research Desk",
+            "summary": "A survey team mapped deep groundwater across the Sahara.",
+        })
+        with mock.patch.object(pg, "_load_ch3_voice_identity", return_value=None):
+            report = pg.evaluate("CH3", draft=draft)
+        base = next(row for row in report["breakdown"] if row["criterion"] == "base_quality_gate_pass")
+        self.assertFalse(base["passed"])
+        self.assertFalse(report["ok"])
+
+    def test_ch3_voice_identity_loader_refuses_symlinks_and_escapes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            real = root / "outside.json"
+            real.write_text(json.dumps({"host_name": "x", "voice_id": "y"}), encoding="utf-8")
+            link = root / "config" / "ch3-voice-identity.json"
+            link.symlink_to(real)
+            self.assertIsNone(pg._load_ch3_voice_identity(root))
+            self.assertIsNone(pg._load_ch3_voice_identity(root / "missing-root"))
+
+    def test_ch3_voice_identity_loader_reads_the_repository_config(self):
+        identity = pg._load_ch3_voice_identity()
+        self.assertIsInstance(identity, dict)
+        self.assertTrue(str(identity.get("voice_id") or "").strip())
+
+    def test_length_fit_prefers_measured_duration_over_draft_estimate(self):
+        # Measured render duration in extra wins even when the draft disagrees.
+        self.assertTrue(pg._check_length_fit({"duration_seconds": 400.0},
+                                             {"duration_seconds": 45.0}))
+        self.assertFalse(pg._check_length_fit({"duration_seconds": 45.0},
+                                              {"duration_seconds": 400.0}))
+        # Draft estimate is the fallback before a render exists.
+        self.assertTrue(pg._check_length_fit({"duration_seconds": 36.0}, {}))
+        # Booleans are not durations, and out-of-window values still fail.
+        self.assertFalse(pg._check_length_fit({"duration_seconds": True}, {}))
+        self.assertFalse(pg._check_length_fit({}, {}))
+        self.assertFalse(pg._check_length_fit({"duration_seconds": 240.0}, {}))
+        self.assertFalse(pg._check_length_fit({"duration_seconds": 4.0}, {}))
+
     def test_ch1_full_evidence_scores_100(self):
         # Build a tiny synthetic video pass via monkeypatched checks: use extra evidence
         # and patch the two file-based checks to simulate a valid master render.

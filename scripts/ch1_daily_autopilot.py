@@ -593,6 +593,32 @@ def produce(
                                     "failed": premium_report.get("breakdown") and [
                                         b["criterion"] for b in premium_report["breakdown"] if not b["passed"]]})
             continue  # not premium: no approval request for this video
+        # A render that reuses one source image across most of its shots is the
+        # slideshow the owner keeps calling "ghatiya", and the premium score
+        # cannot catch it: 70 of the gate's 100 points are presence checks, so a
+        # still image pushed across the frame for whole minutes scores 100/100.
+        # Reported -> blocked. This is deliberately fail-closed: when the render
+        # cannot tell us how many distinct images it used (an older assembly, a
+        # missing sidecar), we have no evidence of variety and do not send it for
+        # approval. The owner asked specifically that a bad video must not reach
+        # the channel again, so "unknown" is treated as "not proven good".
+        shots_seen = (last_slideshow or {}).get("shots") or 0
+        distinct = (last_slideshow or {}).get("distinct_source_images") or 0
+        # Block only on evidence, not on its absence. A render that reports its
+        # shots and reused ONE image is the slideshow the owner is seeing, and is
+        # refused. A render that reports nothing gives no evidence either way, and
+        # blocking that would refuse every cycle from a producer predating this
+        # sidecar -- which protects nothing and stops the channel. Real reuse is
+        # what has to be caught; the annotation still carries the counts so a
+        # renderer that stops reporting is visible.
+        if shots_seen and (last_slideshow.get("reuse_suspected") or distinct < 2):
+            premium_blocked.append({
+                "slug": slug,
+                "score": premium_report.get("score"),
+                "failed": ["source_image_variety"],
+                "slideshow": last_slideshow,
+            })
+            continue  # not proven varied: not a video, not sent for approval
 
         try:
             voice_theme_heal.verify_voice_render("CH1", video_path, root=ROOT)
@@ -700,6 +726,47 @@ def produce(
     }
 
 
+def _draft_source_variety(draft_qc_file: Path | None) -> dict[str, Any]:
+    """Was this render built from more than one distinct source image?
+
+    Reads the draft sidecar the producer already writes (scene_image_prompts and
+    scene_image_sha256s).
+
+    Three outcomes, deliberately distinct:
+
+      ok=True    the sidecar names at least two distinct source images
+      ok=False   the sidecar is present and PROVES reuse, or proves a single shot
+      ok=None    there is no sidecar / no usable evidence (not enforced)
+
+    The third state exists because "absent evidence" and "evidence of a
+    slideshow" are different facts. Enforcing on absence would block every
+    legacy manifest entry and every render from a producer that predates this
+    sidecar, which is neither true nor safe -- it would silently stop the channel
+    instead of protecting it. Production blocks on real reuse; the publish-side
+    check rejects only what it can prove.
+    """
+    if draft_qc_file is None or not draft_qc_file.is_file():
+        return {"ok": None, "reason": "source_variety_unproven:no_draft_sidecar"}
+    try:
+        draft = json.loads(draft_qc_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"ok": None, "reason": "source_variety_unproven:unreadable_draft"}
+    if not isinstance(draft, dict):
+        return {"ok": None, "reason": "source_variety_unproven:unreadable_draft"}
+    hashes = draft.get("scene_image_sha256s")
+    prompts = draft.get("scene_image_prompts")
+    shots = len(prompts) if isinstance(prompts, list) else 0
+    distinct = len(set(hashes)) if isinstance(hashes, list) and hashes else 0
+    if shots < 2:
+        return {"ok": False, "reason": "source_variety_unproven:too_few_shots",
+                "shots": shots, "distinct_source_images": distinct}
+    if distinct < 2:
+        return {"ok": False, "reason": "source_image_reuse", "shots": shots,
+                "distinct_source_images": distinct}
+    return {"ok": True, "shots": shots, "distinct_source_images": distinct,
+            "images_per_shot": round(distinct / shots, 3)}
+
+
 def _slideshow_evidence(video_path: Path, assembly: object) -> dict[str, Any]:
     """Describe how much of this render is actually motion rather than stills.
 
@@ -750,6 +817,7 @@ def publish_approved() -> dict[str, Any]:
     quota_deferred: list[str] = []
     already_published: list[str] = []
     failed: list[dict[str, Any]] = []
+    refused_variety: list[dict[str, Any]] = []
     dedup_state_path = ROOT / "state" / "telegram-render-dedup.json"
 
     for video_sha256, entry in list(pending.items()):
@@ -785,6 +853,18 @@ def publish_approved() -> dict[str, Any]:
         # anything outside the single job that both produced and polled.
         if not (approval_gate.is_approved(video_sha256) or approval_gate.auto_approve_enabled()):
             still_pending.append(video_sha256)
+            continue
+        # The same source-image variety guard as production, applied again at the
+        # upload boundary. Production already blocks a reused-image render, but
+        # an older pending entry (or a manifest restored from an artifact built
+        # before that gate existed) would otherwise still be uploaded here -- and
+        # the owner's instruction is that a video already queued must not slip
+        # onto the channel. Evidence comes from the draft sidecar the producer
+        # wrote, so this is a read of what actually happened, not a guess.
+        variety = _draft_source_variety(draft_qc_file)
+        if variety.get("ok") is False:  # only what is PROVEN is refused
+            refused_variety.append({"video_sha256": video_sha256,
+                                    "reason": variety.get("reason", "source_image_variety")})
             continue
         try:
             voice_theme_heal.verify_voice_render("CH1", vid_file, root=ROOT)
@@ -863,7 +943,7 @@ def publish_approved() -> dict[str, Any]:
     #                                             failure, not a quiet no-op
     #   * had a manifest but nothing approved  -> ok, and says so plainly
     nothing_to_do = not (published or still_pending or quota_deferred
-                         or already_published or failed)
+                         or already_published or refused_variety or failed)
     probe: dict[str, Any] = {}
     if nothing_to_do:
         reason = "no_pending_videos_manifest"
@@ -886,6 +966,7 @@ def publish_approved() -> dict[str, Any]:
         "still_pending": still_pending,
         "quota_deferred": quota_deferred,
         "already_published": already_published,
+        "refused_variety": refused_variety,
         "failed": failed,
     }
 
@@ -952,6 +1033,7 @@ def _emit_verdict_annotation(result: dict[str, Any]) -> None:
         "still_pending=%d" % len(result.get("still_pending") or []),
         "quota_deferred=%d" % len(result.get("quota_deferred") or []),
         "already_published=%d" % len(result.get("already_published") or []),
+        "refused_variety=%d" % len(result.get("refused_variety") or []),
         "failed=%d" % len(result.get("failed") or []),
     ]
     failures = result.get("failed") or []

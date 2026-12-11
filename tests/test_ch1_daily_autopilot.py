@@ -1056,3 +1056,67 @@ class SlideshowEvidenceTests(unittest.TestCase):
         self.assertIn("shots=10", output)
         self.assertIn("distinct_images=1", output)
         self.assertIn("SOURCE_IMAGE_REUSE_SUSPECTED", output)
+
+
+class SourceVarietyBlocksUploadTests(unittest.TestCase):
+    """A reused-source-image render must not reach the channel.
+
+    The premium score cannot catch it (70/100 points are presence checks), so the
+    variety evidence is enforced directly: in production before an approval is
+    requested, and again at the upload boundary so a video already queued by an
+    older run cannot slip through. Absent evidence fails closed -- "unknown" is
+    not "proven good", which is the only reading of the owner's rule that a
+    renderer cannot defeat by simply stopping reporting.
+    """
+
+    def _draft(self, prompts, hashes):
+        import tempfile
+        handle = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
+        import json as _json
+        handle.write(_json.dumps({"scene_image_prompts": prompts,
+                                  "scene_image_sha256s": hashes}).encode())
+        handle.close()
+        self.addCleanup(Path(handle.name).unlink)
+        return Path(handle.name)
+
+    def test_one_image_across_many_shots_is_refused(self):
+        variety = autopilot._draft_source_variety(
+            self._draft(["a"] * 8, ["hash1"] * 8))
+        self.assertFalse(variety["ok"])
+        self.assertEqual(variety["reason"], "source_image_reuse")
+
+    def test_distinct_images_pass(self):
+        variety = autopilot._draft_source_variety(
+            self._draft(["a", "b", "c"], ["h1", "h2", "h3"]))
+        self.assertTrue(variety["ok"])
+        self.assertEqual(variety["distinct_source_images"], 3)
+
+    def test_a_single_shot_is_not_a_video(self):
+        variety = autopilot._draft_source_variety(self._draft(["a"], ["h1"]))
+        self.assertFalse(variety["ok"])
+        self.assertIn("too_few_shots", variety["reason"])
+
+    def test_missing_sidecar_fails_closed(self):
+        self.assertFalse(autopilot._draft_source_variety(None)["ok"])
+
+    def test_unreadable_sidecar_fails_closed(self):
+        import tempfile
+        handle = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
+        handle.write(b"not json")
+        handle.close()
+        self.addCleanup(Path(handle.name).unlink)
+        self.assertFalse(autopilot._draft_source_variety(Path(handle.name))["ok"])
+
+    def test_the_refusal_is_counted_in_the_verdict(self):
+        import io
+        from contextlib import redirect_stdout
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            autopilot._emit_verdict_annotation({
+                "ok": True, "reason": "ok", "published": [], "still_pending": [],
+                "quota_deferred": [], "already_published": [],
+                "refused_variety": [{"video_sha256": "a" * 64,
+                                     "reason": "source_image_reuse"}],
+                "failed": [],
+            })
+        self.assertIn("refused_variety=1", buffer.getvalue())

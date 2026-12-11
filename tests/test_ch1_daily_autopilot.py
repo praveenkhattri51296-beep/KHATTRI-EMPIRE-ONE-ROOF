@@ -472,10 +472,21 @@ class PublishApprovedTests(unittest.TestCase):
         voice_theme_heal.write_voice_render_receipt(
             "CH1", self.video_path, "kokoro_onnx:am_onyx", root=self.root
         )
+        # A real draft sidecar, because publish_approved() now refuses to upload a
+        # render whose source-image variety it cannot verify. The fixture has to
+        # carry the same evidence a real producer writes, otherwise these tests
+        # would assert that an unverifiable render gets published -- the opposite
+        # of the rule they exist to protect.
+        draft_path = self.root / "video-draft.json"
+        draft_path.write_text(json.dumps({
+            "scene_image_prompts": ["a", "b", "c", "d"],
+            "scene_image_sha256s": ["h1", "h2", "h3", "h4"],
+        }), encoding="utf-8")
         manifest = {
             "pending": {
                 "abc123": {
                     "video_path": "video.mp4",
+                    "draft_qc_path": "video-draft.json",
                     "title": "T",
                     "description": "D",
                     "tags": ["t"],
@@ -614,8 +625,16 @@ class PublishApprovedTests(unittest.TestCase):
         the exact sha first, so the untouched publisher-side gate passes and
         the run goes green without any bypass of the gate itself."""
         video_sha = hashlib.sha256(b"fake video bytes").hexdigest()
+        # Real variety evidence, same as the shared fixture: publish_approved()
+        # refuses a render whose source-image variety it cannot verify.
+        draft_path = self.root / "video-draft.json"
+        draft_path.write_text(json.dumps({
+            "scene_image_prompts": ["a", "b", "c", "d"],
+            "scene_image_sha256s": ["h1", "h2", "h3", "h4"],
+        }), encoding="utf-8")
         manifest = {"pending": {video_sha: {
-            "video_path": "video.mp4", "title": "T", "description": "D",
+            "video_path": "video.mp4", "draft_qc_path": "video-draft.json",
+            "title": "T", "description": "D",
             "tags": ["t"], "kind": "long", "topic_id": "sample"}}}
         self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         gate_state = self.root / "state" / "ch1-publish-approvals.json"
@@ -1120,3 +1139,77 @@ class SourceVarietyBlocksUploadTests(unittest.TestCase):
                 "failed": [],
             })
         self.assertIn("refused_variety=1", buffer.getvalue())
+
+
+class LegacyUnprovenRenderIsNotUploadedTests(unittest.TestCase):
+    """The 30-video backlog must not upload just because evidence is missing.
+
+    Every approval currently queued was rendered by the old pipeline -- the one
+    producing the slideshow the owner is complaining about -- and none of them
+    carries the source-image evidence this guard reads. Treating "no evidence" as
+    a pass would upload exactly that backlog, which is the opposite of the
+    instruction. They are deferred (kept, visible as unproven_source_variety), not
+    deleted and not approved-by-default.
+    """
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self._root = Path(self._td.name)
+        self._saved = (autopilot.ROOT, autopilot.MANIFEST_PATH, autopilot.QUOTA_STATE_PATH)
+        autopilot.ROOT = self._root
+        autopilot.MANIFEST_PATH = self._root / "pending-videos.json"
+        autopilot.QUOTA_STATE_PATH = self._root / "quota.json"
+        self._root.mkdir(parents=True, exist_ok=True)
+
+    def tearDown(self):
+        autopilot.ROOT, autopilot.MANIFEST_PATH, autopilot.QUOTA_STATE_PATH = self._saved
+        self._td.cleanup()
+
+    def _run(self, entry):
+        video = self._root / "video.mp4"
+        video.write_bytes(b"x" * 2048)
+        self.manifest = {"pending": {"ab" * 32: entry}}
+        autopilot.MANIFEST_PATH.write_text(json.dumps(self.manifest), encoding="utf-8")
+        with mock.patch.dict("os.environ", {"CH1_AUTOPILOT_AUTO_APPROVE": "true",
+                                            "TELEGRAM_BOT_TOKEN": "",
+                                            "TELEGRAM_CHAT_ID": ""}), \
+                mock.patch.object(autopilot.approval_gate, "is_published", return_value=False), \
+                mock.patch.object(autopilot.approval_gate, "auto_approve_enabled", return_value=True), \
+                mock.patch.object(autopilot.approval_gate, "record_auto_approval", return_value=True), \
+                mock.patch.object(autopilot.render_dedup, "check_render_eligibility",
+                                  return_value={"ok": True}), \
+                mock.patch.object(autopilot.voice_theme_heal, "verify_voice_render",
+                                  return_value=None), \
+                mock.patch.object(autopilot.publish_quota, "remaining_today", return_value=5), \
+                mock.patch.object(autopilot.publisher, "publish") as publish:
+            result = autopilot.publish_approved()
+        return result, publish
+
+    def test_an_entry_with_no_draft_sidecar_is_deferred_not_uploaded(self):
+        result, publish = self._run({
+            "video_path": "video.mp4", "title": "T", "description": "D",
+            "tags": ["t"], "kind": "long", "topic_id": "old",
+        })
+        self.assertEqual(result["published"], [])
+        self.assertFalse(publish.called, "an unverifiable legacy render must not upload")
+        self.assertEqual(len(result["refused_variety"]), 1)
+        self.assertEqual(result["refused_variety"][0]["reason"], "unproven_source_variety")
+
+    def test_the_deferred_video_stays_in_the_manifest(self):
+        self._run({"video_path": "video.mp4", "title": "T", "description": "D",
+                   "tags": ["t"], "kind": "long", "topic_id": "old"})
+        leftover = json.loads(autopilot.MANIFEST_PATH.read_text(encoding="utf-8"))
+        self.assertIn("ab" * 32, leftover["pending"], "deferred, not deleted")
+
+    def test_a_proven_render_still_uploads(self):
+        draft = self._root / "video-draft.json"
+        draft.write_text(json.dumps({"scene_image_prompts": ["a", "b"],
+                                     "scene_image_sha256s": ["h1", "h2"]}),
+                         encoding="utf-8")
+        result, publish = self._run({
+            "video_path": "video.mp4", "draft_qc_path": "video-draft.json",
+            "title": "T", "description": "D", "tags": ["t"],
+            "kind": "long", "topic_id": "new",
+        })
+        self.assertEqual(len(result["published"]), 1)
+        self.assertTrue(publish.called)

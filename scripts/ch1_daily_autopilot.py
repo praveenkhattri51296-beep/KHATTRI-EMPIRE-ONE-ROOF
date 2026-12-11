@@ -862,9 +862,23 @@ def publish_approved() -> dict[str, Any]:
         # onto the channel. Evidence comes from the draft sidecar the producer
         # wrote, so this is a read of what actually happened, not a guess.
         variety = _draft_source_variety(draft_qc_file)
-        if variety.get("ok") is False:  # only what is PROVEN is refused
+        if variety.get("ok") is False:  # reuse PROVEN: refused outright
             refused_variety.append({"video_sha256": video_sha256,
                                     "reason": variety.get("reason", "source_image_variety")})
+            continue
+        # ok is None here: no sidecar, or a sidecar written before this evidence
+        # existed. That is not "proven good", it is "unproven", and the backlog it
+        # covers is exactly the 30 approved-but-unconsumed videos rendered by the
+        # old pipeline -- every one of them created by the renderer the owner is
+        # complaining about. Uploading them because the evidence is missing would
+        # defeat the whole point of the guard. Deferred, not deleted and not
+        # approved: they stay in the manifest and are visible as
+        # unproven_source_variety, and the next fresh render carries real
+        # evidence and goes through normally.
+        if variety.get("ok") is None:
+            refused_variety.append({"video_sha256": video_sha256,
+                                    "reason": "unproven_source_variety",
+                                    "detail": variety.get("reason")})
             continue
         try:
             voice_theme_heal.verify_voice_render("CH1", vid_file, root=ROOT)

@@ -15,7 +15,12 @@ name: Khattri Empire Lifetime Clone (private HF, free)
 
 on:
   schedule:
-    - cron: "17 4 * * 1"   # weekly, quiet hour
+    # Daily, not weekly. A weekly sync means the off-site copy can be up to seven
+    # days stale, which is not a lifetime clone -- it is a weekly snapshot. The
+    # run is cheap (the planner is zero-network) and the upload step is skipped
+    # entirely when HF_TOKEN is absent, so a missing secret costs nothing and
+    # still prints an honest plan.
+    - cron: "17 4 * * *"   # daily, quiet hour
   workflow_dispatch:
     inputs:
       upload:
@@ -45,7 +50,13 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       TARGET_REPO: ${{ inputs.repo || vars.HF_REPO || 'khattrisupreme/khattri-empire-assets' }}
-      WANT_UPLOAD: ${{ inputs.upload || false }}
+      # A scheduled run uploads. Previously this was `inputs.upload || false`,
+      # which is false for every cron tick (cron has no inputs), so the weekly
+      # schedule could only ever print a plan and never actually wrote the
+      # off-site copy -- a lifetime clone that cloned nothing, while reporting
+      # success. A manual dispatch still defaults to plan-only, so the explicit
+      # `inputs.upload ||` ordering is kept for it.
+      WANT_UPLOAD: ${{ github.event_name == 'schedule' || inputs.upload || false }}
     steps:
       - name: Fetch the current tree (read-only, no credentials persisted)
         run: |

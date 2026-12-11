@@ -52,14 +52,14 @@ CONTROL_PATHS = frozenset({
 # orchestrator pinned to one episode forever. Registering the paths does not
 # relax any check -- no gate is removed, no assertion is loosened, and the
 # deny-by-default allowlist stays exactly as strict as it was.
-BOOTSTRAP_PR = 581
-BOOTSTRAP_BRANCH = 'arena/bootstrap-581'
-BOOTSTRAP_BASE = '77b6d5977487078bfc7a2e7279f23155a20d1105'
+BOOTSTRAP_PR = 583
+BOOTSTRAP_BRANCH = 'arena/bootstrap-583'
+BOOTSTRAP_BASE = '9e6e5d3a9099dc7415fb7ce8331b6d424b5ba1f1'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '6b7d15f9ebda8b043d46342b31ca219a2cdcacbb'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', 'aeb45392f252c30396ca7058dcc48ada4424f7d1'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '7c43d102c28ed95f7e067a550bfa234cadcd5c2a'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '95f6c1cbb714bf6bbd570608883e4b3f6a0969f7'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '2f560be501b5715b62449d83d832732cf7dcff32'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -233,6 +233,11 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     # scored 55/100 for six days while the workflow reported success.
     'scripts/ch3_live_feed.py',
     'tests/test_ch3_live_feed.py',
+    # PR #583: the premium gate graded CH3's base criterion without the
+    # voice identity the CLI loads, and read duration only from extra.
+    'scripts/empire_premium_grade_gate.py',
+    'tests/test_empire_premium_grade_gate.py',
+    'tests/test_ch3_live_feed_and_publish.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -276,6 +281,9 @@ SCOPED_PATHS = frozenset({
     'scripts/ch2_quality_gate_runner.py',
     'scripts/ch3_live_feed.py',
     'tests/test_ch3_live_feed.py',
+    'scripts/empire_premium_grade_gate.py',
+    'tests/test_empire_premium_grade_gate.py',
+    'tests/test_ch3_live_feed_and_publish.py',
     'scripts/empire_auto_updater.py',
     'tests/test_empire_auto_updater.py',
     'tests/test_ch1_workflow_status.py',

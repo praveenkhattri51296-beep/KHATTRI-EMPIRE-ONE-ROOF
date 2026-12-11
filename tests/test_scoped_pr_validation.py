@@ -876,6 +876,14 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/ch3_live_feed.py',
             'tests/test_ch3_live_feed.py',
         }
+        expected_changes |= {
+            # PR #583: the premium gate graded CH3's base criterion without the
+            # voice identity the CLI loads, and read the duration only from
+            # extra. Registering the paths does not relax any check.
+            'scripts/empire_premium_grade_gate.py',
+            'tests/test_empire_premium_grade_gate.py',
+            'tests/test_ch3_live_feed_and_publish.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

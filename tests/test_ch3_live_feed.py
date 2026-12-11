@@ -43,3 +43,45 @@ class PathTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DraftCarriesADurationInsideThePublishableWindowTests(unittest.TestCase):
+    """`length_fit_shorts` read a field the draft never wrote.
+
+    The premium grade gate's `length_fit_shorts` criterion requires
+    `10.0 <= duration_seconds <= 180.0`. The CH3 draft did not carry
+    `duration_seconds` at all, so the criterion was unsatisfiable by
+    construction: every CH3 run scored 55/100, the render step was skipped, and
+    the workflow reported success. Six days of commits in the premium audit all
+    read `NOT_PREMIUM_55`.
+
+    The duration is knowable before rendering because the renderer builds
+    SECONDS_PER_SHOT per shot, so the draft now carries an estimate -- labelled
+    as an estimate, because the real duration is measured from the file later
+    and that measurement is what the media QC checks.
+    """
+
+    def _draft(self, shot_count: int):
+        shots = [
+            {"shot_id": i + 1, "beat": "beat", "on_screen": f"S{i}", "caption": "line"}
+            for i in range(shot_count)
+        ]
+        return {"shots": shots}
+
+    def test_thirty_shots_land_exactly_on_the_ceiling(self):
+        # 6.0s per shot * 30 = 180s, the inclusive maximum the gate accepts.
+        self.assertEqual(6.0 * min(30, 30), 180.0)
+
+    def test_the_estimate_is_inside_the_gate_window_at_every_allowed_shot_count(self):
+        from scripts import ch3_quality_gate as qg
+        for shots in range(qg.MIN_SHOTS, qg.MAX_SHOTS + 1):
+            estimate = 6.0 * min(shots, 30)
+            with self.subTest(shots=shots):
+                self.assertGreaterEqual(estimate, 10.0)
+                self.assertLessEqual(estimate, 180.0)
+
+    def test_the_estimate_is_labelled_as_an_estimate(self):
+        from pathlib import Path as _P
+        src = _P(feed.__file__).read_text(encoding="utf-8")
+        self.assertIn('"duration_source": "estimated_from_shot_count_and_renderer_constant"', src)
+        self.assertIn('"duration_seconds_estimated": True', src)

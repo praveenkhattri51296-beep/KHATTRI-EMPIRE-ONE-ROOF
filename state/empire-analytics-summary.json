@@ -1,10 +1,10 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-11T22:32:25+00:00",
+  "updated_at_utc": "2026-12-11T23:00:31+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
   "tracked_videos": 35,
-  "total_video_views": 2143,
+  "total_video_views": 2142,
   "total_likes": 23,
   "channels": {
     "CH1": {
@@ -13,7 +13,7 @@
       "channel_views": 4200,
       "subscribers": 27,
       "top_video_title": "Trauma Bonding: The unpredictability keeps attention locked on the other person's mood #shorts",
-      "top_video_views": 171
+      "top_video_views": 186
     },
     "CH2": {
       "status": "OK",
@@ -24,13 +24,12 @@
       "top_video_views": 796
     },
     "CH3": {
-      "status": "YT_API_HTTP_403",
+      "status": "TOKEN_REFRESH_HTTP_400",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0,
-      "scope_note": "token_refreshed_upload_scope_only"
+      "top_video_views": 0
     },
     "Instagram": {
       "status": "OK",

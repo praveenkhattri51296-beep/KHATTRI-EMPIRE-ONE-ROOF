@@ -733,8 +733,23 @@ def _persist_state(state_path: Path, report: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--episode", default="tb-s01e01")
-    parser.add_argument("--out", type=Path, default=ROOT / "runtime" / "ch2-autopilot" / "inbox" / "tb-s01e01.mp4")
+    parser.add_argument(
+        "--episode", default="auto",
+        help=(
+            "Episode slug, or 'auto' to take the first eligible episode from "
+            "toonbaazi/episodes.json. The default used to be a literal episode "
+            "slug: once that episode was built the dedup gate refused it on every "
+            "run, and because a safe block exits 0 the lane stayed green while "
+            "producing nothing for five days. Selecting is the honest default; "
+            "the dedup gate still decides what is eligible."
+        ),
+    )
+    # The output name follows the selected episode, so it no longer hardcodes the
+    # one episode this runner used to be pinned to.
+    parser.add_argument(
+        "--out", type=Path,
+        default=ROOT / "runtime" / "ch2-autopilot" / "inbox" / "ch2-daily.mp4",
+    )
     parser.add_argument("--engine", default="rig2d")
     parser.add_argument("--neural-engine", default="flap2d", choices=["flap2d", "auto", "musetalk", "liveportrait"])
     parser.add_argument("--full-auto", action="store_true", help="Run D14 preflight -> neural/viseme -> rig/assembler -> strict QC in one trigger; never publishes")

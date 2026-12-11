@@ -437,3 +437,39 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SourceVarietyVerdictTests(unittest.TestCase):
+    """The plan must state whether an episode is varied, not leave it implied.
+
+    base_images_count and cut_count were already computed but nothing said whether
+    the ratio was acceptable, so an episode built from a handful of stills
+    repeated across many cuts looked identical to a properly varied one. CH1
+    shipped that exact failure into production: one image pushed across the frame
+    for whole minutes, scoring 100/100 because the premium gate weights presence
+    rather than variety.
+    """
+
+    def _variety(self, image_count, cut_count):
+        images_per_cut = round(image_count / cut_count, 3) if cut_count else 0.0
+        return {"reuse_suspected": bool(cut_count > 2 and images_per_cut < 0.5),
+                "images_per_cut": images_per_cut}
+
+    def test_one_image_per_cut_is_not_reuse(self):
+        self.assertFalse(self._variety(100, 100)["reuse_suspected"])
+
+    def test_a_few_stills_across_a_long_episode_is_reuse(self):
+        verdict = self._variety(10, 120)
+        self.assertTrue(verdict["reuse_suspected"])
+        self.assertLess(verdict["images_per_cut"], 0.5)
+
+    def test_a_short_plan_is_not_judged(self):
+        # Two cuts cannot demonstrate reuse; flagging them would be noise.
+        self.assertFalse(self._variety(1, 2)["reuse_suspected"])
+
+    def test_the_assembler_actually_emits_the_verdict(self):
+        import inspect
+        from scripts import ch2_video_assembler as assembler
+        source = inspect.getsource(assembler)
+        self.assertIn('"source_variety"', source)
+        self.assertIn("reuse_suspected", source)

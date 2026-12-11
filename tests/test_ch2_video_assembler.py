@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -473,3 +474,100 @@ class SourceVarietyVerdictTests(unittest.TestCase):
         source = inspect.getsource(assembler)
         self.assertIn('"source_variety"', source)
         self.assertIn("reuse_suspected", source)
+
+
+class SampleSceneVarietyTests(unittest.TestCase):
+    """A single image pushed across the frame must not pass CH2's sample QC.
+
+    `evaluate_channel_media_qc` compares mean luma difference between frames.
+    A slow camera push over one photograph changes a great many pixels, so it
+    measures *better* motion than a real cut-driven edit. Measured on a
+    15-second clip of one still with only a Ken Burns push: motion 2.921
+    (floor 0.75), scene_diversity 13.254 (floor 1.2), depth_contrast 50.141
+    (floor 10) -- a clean pass for a slideshow.
+
+    This pins the replacement question against real encoded frames.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        import imageio_ffmpeg
+        cls.ff = imageio_ffmpeg.get_ffmpeg_exe()
+        cls.tmp = Path(tempfile.mkdtemp(prefix="ch2-scene-variety-"))
+        assembler.render_qc._ffmpeg_bin = lambda: cls.ff
+
+    def _encode(self, name, *, source, vf, seconds=12):
+        import subprocess
+        out = self.tmp / name
+        subprocess.run(
+            [self.ff, "-y", *source,
+             "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}",
+             "-t", str(seconds), "-vf", vf,
+             "-c:v", "libx264", "-crf", "23", "-c:a", "aac", "-shortest", str(out)],
+            capture_output=True, check=True, timeout=300,
+        )
+        return out
+
+    def _still(self, name, colour):
+        import subprocess
+        path = self.tmp / name
+        subprocess.run(
+            [self.ff, "-y", "-f", "lavfi", "-i", f"color=c={colour}:s=1080x1920:d=1",
+             "-frames:v", "1", str(path)],
+            capture_output=True, check=True, timeout=120,
+        )
+        return path
+
+    def test_one_picture_zoomed_for_the_whole_clip_is_one_picture(self):
+        import subprocess
+        detail = self.tmp / "detail.png"
+        subprocess.run(
+            [self.ff, "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920",
+             "-frames:v", "1", str(detail)],
+            capture_output=True, check=True, timeout=120,
+        )
+        video = self._encode(
+            "single.mp4", source=["-loop", "1", "-i", str(detail)],
+            vf="scale=720:1280,zoompan=z='1.0+0.10*on/145':d=1:s=720x1280:fps=12",
+        )
+        result = assembler._distinct_pictures(video)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["distinct_pictures"], 1, result)
+
+    def test_several_pictures_clear_the_gate(self):
+        colours = ["0x2a4a6a", "0x8a2a2a", "0xd8d0b0", "0x103040", "0xa86a1a"]
+        stills = [self._still(f"c{i}.png", c) for i, c in enumerate(colours)]
+        listing = self.tmp / "list.txt"
+        listing.write_text(
+            "".join(f"file '{s}'\nduration 2.4\n" for s in stills) + f"file '{stills[-1]}'\n",
+            encoding="utf-8",
+        )
+        video = self._encode(
+            "five.mp4",
+            source=["-f", "concat", "-safe", "0", "-i", str(listing)],
+            vf="scale=720:1280,fps=12",
+        )
+        result = assembler._distinct_pictures(video)
+        self.assertTrue(result["ok"], result)
+        self.assertGreaterEqual(result["distinct_pictures"], 3, result)
+
+    def test_the_old_sample_qc_passes_the_single_picture(self):
+        """Pin the regression: without this, the new gate solves nothing."""
+        import subprocess
+        detail = self.tmp / "regress.png"
+        subprocess.run(
+            [self.ff, "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920",
+             "-frames:v", "1", str(detail)],
+            capture_output=True, check=True, timeout=120,
+        )
+        # Landscape 1280x720 so the resolution floor is not what fails: the
+        # point of this test is that the *motion* checks pass a single picture.
+        video = self._encode(
+            "regress.mp4", source=["-loop", "1", "-i", str(detail)],
+            vf="scale=1280:720,zoompan=z='1.0+0.10*on/145':d=1:s=1280x720:fps=12",
+            seconds=10,
+        )
+        qc = assembler.render_qc.evaluate_channel_media_qc(
+            video, orientation="landscape", min_duration_sec=5.0, max_duration_sec=60.0
+        )
+        self.assertTrue(assembler.render_qc.report_is_clean(qc), qc.get("failures"))

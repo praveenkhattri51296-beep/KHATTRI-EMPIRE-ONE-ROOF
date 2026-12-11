@@ -461,7 +461,6 @@
       "status": "LIVE",
       "tests": [
         "test_build_ultimate_workboard.py",
-        "test_scoped_pr_validation.py",
         "test_ultimate_workboard.py"
       ]
     },
@@ -516,8 +515,8 @@
       "status": "LIVE",
       "tests": [
         "test_ch1_control_gate.py",
-        "test_ch1_owner_receipt_gate.py",
-        "test_ch1_youtube_publish.py"
+        "test_ch1_youtube_publish.py",
+        "test_one_roof_lane_status.py"
       ]
     },
     {
@@ -622,7 +621,6 @@
     {
       "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
       "executed_by": [
-        "ch1-daily-produce.yml",
         "ch1-publish-approved.yml"
       ],
       "executed_indirectly": false,
@@ -630,13 +628,11 @@
       "module": "ch1_materialize_owner_state.py",
       "purpose": "Materialize the CH1 owner-control state files from GitHub Actions secrets.",
       "scheduled_by": [
-        "ch1-daily-produce.yml",
         "ch1-publish-approved.yml"
       ],
       "status": "LIVE",
       "tests": [
-        "test_ch1_materialize_owner_state.py",
-        "test_ch1_owner_receipt_gate.py"
+        "test_ch1_materialize_owner_state.py"
       ]
     },
     {
@@ -657,20 +653,6 @@
     },
     {
       "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
-      "executed_by": [],
-      "executed_indirectly": false,
-      "imported_by": [],
-      "module": "ch1_owner_control_handoff.py",
-      "purpose": "Phone handoff for the one-time CH1 owner-control proof.",
-      "scheduled_by": [],
-      "status": "BUILT-IDLE",
-      "tests": [
-        "test_ch1_owner_control_handoff.py",
-        "test_scoped_pr_validation.py"
-      ]
-    },
-    {
-      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
       "executed_by": [
         "control-plane.yml"
       ],
@@ -684,8 +666,8 @@
       "status": "LIVE",
       "tests": [
         "test_ch1_control_gate.py",
-        "test_ch1_owner_control_handoff.py",
-        "test_ch1_owner_receipt_gate.py"
+        "test_ch1_owner_receipt_gate.py",
+        "test_ch1_receipt_path_safety.py"
       ]
     },
     {
@@ -881,17 +863,16 @@
       "executed_by": [],
       "executed_indirectly": true,
       "imported_by": [
-        "ch1_daily_autopilot.py",
-        "ch1_youtube_publish.py"
+        "ch1_daily_autopilot.py"
       ],
       "module": "ch1_voiceover.py",
       "purpose": "CH1 voiceover synthesis -- narration_text -> studio-mastered mp3.",
       "scheduled_by": [],
       "status": "LIVE",
       "tests": [
-        "test_ch1_daily_autopilot.py",
         "test_ch1_voiceover.py",
-        "test_ch1_youtube_publish.py"
+        "test_cross_channel_quality_and_dedup.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -914,26 +895,11 @@
       "executed_by": [],
       "executed_indirectly": false,
       "imported_by": [],
-      "module": "ch1_youtube_consent_handoff.py",
-      "purpose": "Phone handoff for the one-time CH1 YouTube consent.",
-      "scheduled_by": [],
-      "status": "BUILT-IDLE",
-      "tests": [
-        "test_ch1_consent_handoff.py",
-        "test_scoped_pr_validation.py"
-      ]
-    },
-    {
-      "category": "CH1 \u00b7 Unfortunately Human (YouTube)",
-      "executed_by": [],
-      "executed_indirectly": false,
-      "imported_by": [],
       "module": "ch1_youtube_oauth_consent.py",
       "purpose": "One-time, owner-run helper to get a YouTube upload refresh token --",
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_ch1_consent_handoff.py",
         "test_ch1_youtube_oauth_consent.py",
         "test_scoped_pr_validation.py"
       ]
@@ -1175,7 +1141,6 @@
       "executed_indirectly": false,
       "imported_by": [
         "ch1_daily_autopilot.py",
-        "ch1_youtube_publish.py",
         "ch2_daily_autopilot.py",
         "ch2_quality_gate_runner.py",
         "ch2_telegram_clip_gate.py",
@@ -1193,9 +1158,9 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_ch1_daily_autopilot.py",
-        "test_ch1_youtube_publish.py",
-        "test_ch2_autonomy_dedup_and_strict_qc.py"
+        "test_ch2_autonomy_dedup_and_strict_qc.py",
+        "test_ch2_render_technical_qc.py",
+        "test_cross_channel_quality_and_dedup.py"
       ]
     },
     {
@@ -1292,7 +1257,7 @@
       "tests": [
         "test_ch2_autonomy_dedup_and_strict_qc.py",
         "test_ch2_flap2d_lipsync.py",
-        "test_ch2_render_technical_qc.py"
+        "test_ch2_video_assembler.py"
       ]
     },
     {
@@ -1330,7 +1295,7 @@
       "tests": [
         "test_ch3_asset_render_engine.py",
         "test_ch3_asset_render_integration.py",
-        "test_ch3_cinematic_motion.py"
+        "test_ch3_live_feed_and_publish.py"
       ]
     },
     {
@@ -1433,8 +1398,8 @@
       "status": "LIVE",
       "tests": [
         "test_ch3_asset_render_engine.py",
-        "test_ch3_live_feed.py",
-        "test_ch3_live_feed_and_publish.py"
+        "test_ch3_live_feed_and_publish.py",
+        "test_ch3_quality_gate.py"
       ]
     },
     {
@@ -1454,8 +1419,7 @@
       "status": "LIVE",
       "tests": [
         "test_ch3_live_feed_and_publish.py",
-        "test_ch3_readiness_gate.py",
-        "test_scoped_pr_validation.py"
+        "test_ch3_readiness_gate.py"
       ]
     },
     {
@@ -1569,22 +1533,6 @@
       "status": "LIVE",
       "tests": [
         "test_ci_digest_evidence.py"
-      ]
-    },
-    {
-      "category": "Backend \u00b7 safety, owner control, gates, evidence",
-      "executed_by": [],
-      "executed_indirectly": true,
-      "imported_by": [
-        "ch3_asset_render_engine.py"
-      ],
-      "module": "cinematic_scene_engine.py",
-      "purpose": "Shared cinematic scene layer -- real camera motion over real stills.",
-      "scheduled_by": [],
-      "status": "LIVE",
-      "tests": [
-        "test_ch3_cinematic_motion.py",
-        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -1706,7 +1654,6 @@
     {
       "category": "Empire-wide orchestration + One Roof",
       "executed_by": [
-        "brain-chain-proof.yml",
         "empire-24x7-watchdog.yml"
       ],
       "executed_indirectly": false,
@@ -1718,7 +1665,6 @@
       "module": "empire_24x7_watchdog.py",
       "purpose": "Khattri Empire 24/7 Auto-Heal Watchdog & Sci-Fi Sovereign HUD Notifier.",
       "scheduled_by": [
-        "brain-chain-proof.yml",
         "empire-24x7-watchdog.yml"
       ],
       "status": "LIVE",
@@ -1755,8 +1701,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_empire_analytics_sync.py",
-        "test_scoped_pr_validation.py"
+        "test_empire_analytics_sync.py"
       ]
     },
     {
@@ -1822,8 +1767,7 @@
       "status": "LIVE",
       "tests": [
         "test_ch2_autonomy_dedup_and_strict_qc.py",
-        "test_empire_auto_updater.py",
-        "test_scoped_pr_validation.py"
+        "test_empire_auto_updater.py"
       ]
     },
     {
@@ -1958,8 +1902,8 @@
       "status": "LIVE",
       "tests": [
         "test_ch1_daily_autopilot.py",
-        "test_ch1_youtube_publish.py",
-        "test_ch2_video_assembler.py"
+        "test_ch2_video_assembler.py",
+        "test_ch3_live_feed_and_publish.py"
       ]
     },
     {
@@ -1977,9 +1921,9 @@
       "scheduled_by": [],
       "status": "LIVE",
       "tests": [
-        "test_ch1_daily_autopilot.py",
-        "test_ch1_voiceover.py",
-        "test_ch2_video_assembler.py"
+        "test_cross_channel_quality_and_dedup.py",
+        "test_owner_voice_theme_heal.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -2013,8 +1957,6 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_ch1_consent_handoff.py",
-        "test_ch1_owner_control_handoff.py",
         "test_empire_token_lifecycle.py"
       ]
     },
@@ -2357,8 +2299,7 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_git_transport_preflight.py",
-        "test_scoped_pr_validation.py"
+        "test_git_transport_preflight.py"
       ]
     },
     {
@@ -2520,8 +2461,7 @@
       "status": "LIVE",
       "tests": [
         "test_instagram_cinema_and_resumable.py",
-        "test_instagram_readiness_gate.py",
-        "test_scoped_pr_validation.py"
+        "test_instagram_readiness_gate.py"
       ]
     },
     {
@@ -2761,9 +2701,7 @@
         "one-roof-live-snapshot.yml"
       ],
       "executed_indirectly": false,
-      "imported_by": [
-        "empire_auto_updater.py"
-      ],
+      "imported_by": [],
       "module": "one_roof_live_snapshot.py",
       "purpose": "Write the single owner-facing truth file from the live One Roof probe.",
       "scheduled_by": [
@@ -2771,7 +2709,6 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_empire_auto_updater.py",
         "test_one_roof_live_snapshot.py",
         "test_scoped_pr_validation.py"
       ]
@@ -2854,7 +2791,6 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_ch1_workflow_status.py",
         "test_overall_empire_score.py",
         "test_overall_empire_score_wiring.py"
       ]
@@ -3583,17 +3519,13 @@
     },
     {
       "category": "Empire-wide orchestration + One Roof",
-      "executed_by": [
-        "brain-chain-proof.yml"
-      ],
+      "executed_by": [],
       "executed_indirectly": false,
       "imported_by": [],
       "module": "sovereign_treasury_ledger.py",
       "purpose": "100-Layer Sovereign Treasury Vault Verifier & Hash-Chained Hisaab-Kitaab Ledger.",
-      "scheduled_by": [
-        "brain-chain-proof.yml"
-      ],
-      "status": "LIVE",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
       "tests": [
         "test_sovereign_treasury_ledger.py",
         "test_treasury_and_self_improver.py"
@@ -3928,7 +3860,6 @@
       "scheduled_by": [],
       "status": "BUILT-IDLE",
       "tests": [
-        "test_scoped_pr_validation.py",
         "test_v1_delete_audit.py",
         "test_v1_release_evidence.py"
       ]
@@ -4006,17 +3937,13 @@
     },
     {
       "category": "Analytics + self-improvement",
-      "executed_by": [
-        "brain-chain-proof.yml"
-      ],
+      "executed_by": [],
       "executed_indirectly": false,
       "imported_by": [],
       "module": "video_performance_self_improver.py",
       "purpose": "Video Performance Self-Improvement Grader & Underperformer Unlist-Staging Gate.",
-      "scheduled_by": [
-        "brain-chain-proof.yml"
-      ],
-      "status": "LIVE",
+      "scheduled_by": [],
+      "status": "BUILT-IDLE",
       "tests": [
         "test_treasury_and_self_improver.py",
         "test_video_performance_self_improver.py"
@@ -4137,9 +4064,9 @@
   "totals": {
     "built_idle": 75,
     "designed": 0,
-    "live": 165,
-    "modules": 240,
-    "workflows": 34
+    "live": 162,
+    "modules": 237,
+    "workflows": 31
   },
   "workflows": {
     "brain-chain-proof.yml": {
@@ -4152,20 +4079,10 @@
       "has_dispatch": true,
       "scheduled": false
     },
-    "ch1-consent-handoff.yml": {
-      "cron": null,
-      "has_dispatch": true,
-      "scheduled": false
-    },
     "ch1-daily-produce.yml": {
       "cron": "0 */6 * * *",
       "has_dispatch": true,
       "scheduled": true
-    },
-    "ch1-owner-control-handoff.yml": {
-      "cron": null,
-      "has_dispatch": true,
-      "scheduled": false
     },
     "ch1-produce-artifact-inspect.yml": {
       "cron": null,
@@ -4193,11 +4110,6 @@
       "scheduled": true
     },
     "ch2-master-release.yml": {
-      "cron": null,
-      "has_dispatch": true,
-      "scheduled": false
-    },
-    "ch2-scope-widen.yml": {
       "cron": null,
       "has_dispatch": true,
       "scheduled": false
@@ -4243,7 +4155,7 @@
       "scheduled": true
     },
     "empire-lifetime-clone.yml": {
-      "cron": "17 4 * * *",
+      "cron": "17 4 * * 1",
       "has_dispatch": true,
       "scheduled": true
     },

@@ -53,7 +53,7 @@ CONTROL_PATHS = frozenset({
 # relax any check -- no gate is removed, no assertion is loosened, and the
 # deny-by-default allowlist stays exactly as strict as it was.
 BOOTSTRAP_PR = 576
-BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
+BOOTSTRAP_BRANCH = 'arena/bootstrap-576-quality-gate'
 BOOTSTRAP_BASE = '4dcd85567679a554452aac0e62c52b0fd221c6f9'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
     '.github/workflows/control-plane.yml': ('100644', 'blob', '1724118cbbdd80b79d763e752b014f981d719eb5'),

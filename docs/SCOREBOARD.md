@@ -1,6 +1,6 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-11T00:34:37+00:00`
+Generated: `2026-12-11T15:47:54+00:00`
 
 ## Three numbers, three different questions
 
@@ -36,19 +36,19 @@ CH2 review: **7/15** checks pass · master videos in repo: **1**
 - container live: `True`
 - contracts valid: `True`
 - state: `ONE_ROOF_CONTRACTS_VALID_NOT_LIVE`
-- observed: `2026-12-11T00:34:36.226891Z`
+- observed: `2026-12-11T15:47:52.655964Z`
 - no-laptop checkpoints: `10/10`
 
 ## Channels
 
 | Channel | Live state | Reason if blocked | Evidence |
 |---|---|---|---|
-| YouTube — unfortunately human | `OWNER_PROTECTED_STATUS_ONLY` | — | approved=55 pending=0 rejected=0 |
+| YouTube — unfortunately human | `OWNER_PROTECTED_STATUS_ONLY` | — | approved=74 pending=0 rejected=0 |
 | YouTube — Toonbaazi | `BLOCKED_OPERATIONAL` | duplicate_script_and_base_image_reuse | stage=render_dedup at 2026-12-06T14:45:03.222554+00:00 |
 | YouTube — CH3 shorts | `BLOCKED_OPERATIONAL` | — | status=CH3_TOPIC_ROTATION_V1 |
 | Facebook | `BLOCKED_OPERATIONAL` | — | status=ARMED_24X7_FAIL_CLOSED |
 | Instagram | `BLOCKED_OPERATIONAL` | — | status=INSTAGRAM_TOPIC_ROTATION_V1 |
-| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-10T12:45:39+00:00 |
+| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-11T06:05:31+00:00 |
 
 ## Build checks that are failing
 

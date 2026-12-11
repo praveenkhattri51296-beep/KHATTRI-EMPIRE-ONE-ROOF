@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-10T22:55:07+00:00",
+  "updated_at_utc": "2026-12-11T15:15:37+00:00",
   "ok": false,
   "empire_progress": {
     "production_avg_pct": 87,
@@ -53,22 +53,22 @@
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 34,
-    "total_video_views": 1840
+    "tracked_videos": 35,
+    "total_video_views": 1937
   },
   "live_signal_count": 7,
   "top_live_signals": [
     {
       "source": "NASA Breaking",
-      "title": "NASA\u2019s Space Station Research Advances Future Moon, Mars Infrastructure"
+      "title": "Forces on a Rocket"
     },
     {
       "source": "BBC Technology",
-      "title": "ChatGPT spots man is having stroke in chat about tech support"
+      "title": "Oil price falls to lowest since August on US-Iran war peace hopes"
     },
     {
       "source": "Hacker News",
-      "title": "Benjamin Netanyahu ousted as Gadi Eisenkot becomes prime minister of Israel"
+      "title": "Anthropic CEO Dario Amodei wants to destroy open LLMs through the TRACE Act"
     },
     {
       "source": "MIT News AI & Tech",
@@ -80,11 +80,11 @@
     },
     {
       "source": "ScienceDaily AI",
-      "title": "AI reveals a hidden weakness in the deadliest form of brain cancer"
+      "title": "AI beats humans at creative writing but has one surprising weakness"
     },
     {
       "source": "NASA Breaking",
-      "title": "Replica Spacesuit at Embassy of Italy"
+      "title": "Rocket Weight"
     }
   ],
   "honesty_boundaries": {

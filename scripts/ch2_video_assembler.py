@@ -873,11 +873,31 @@ def plan_expanded_cuts(
     )
     total_dur = round(sum(float(u["duration_seconds"]) for u in units), 2)
     unique_images = {str(u["image"]) for u in units if u.get("image")}
+    # Source-image variety, stated as a verdict rather than left for the reader to
+    # derive. The counts were already here (base_images_count, cut_count) but
+    # nothing said whether the ratio was acceptable, so an episode built from a
+    # handful of stills repeated across many cuts looked exactly like a properly
+    # varied one in the plan. CH1 shipped that exact failure -- a single image
+    # pushed across the frame for whole minutes scoring 100/100, because the
+    # premium gate weights presence, not variety.
+    #
+    # One distinct image per cut is the honest target: every cut shows something
+    # the previous cut did not. Below half that, the same picture is carrying most
+    # of the runtime, which is what a viewer calls a slideshow.
+    cut_count = len(units)
+    image_count = len(unique_images)
+    images_per_cut = round(image_count / cut_count, 3) if cut_count else 0.0
     return {
         "schema": "CH2_FULL_EPISODE_EXPANDED_FLOW_V1",
         "episode": full_plan["episode"],
-        "base_images_count": len(unique_images),
-        "cut_count": len(units),
+        "base_images_count": image_count,
+        "cut_count": cut_count,
+        "source_variety": {
+            "distinct_source_images": image_count,
+            "cuts": cut_count,
+            "images_per_cut": images_per_cut,
+            "reuse_suspected": bool(cut_count > 2 and images_per_cut < 0.5),
+        },
         "meets_100_plus_cuts": len(units) >= FULL_EPISODE_MIN_CUTS,
         "total_duration_seconds": total_dur,
         "within_7_to_8_min_target": min_total <= total_dur <= max_total,

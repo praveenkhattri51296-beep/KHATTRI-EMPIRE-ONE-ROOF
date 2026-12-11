@@ -1,14 +1,14 @@
 # Scoreboard — one page, no black boxes
 
-Generated: `2026-12-11T00:34:37+00:00`
+Generated: `2026-12-11T14:08:10+00:00`
 
 ## Three numbers, three different questions
 
 | Number | Value | What it answers |
 |---|---|---|
-| 🏗️ Build health | **100%** | code, gates, tests theek hain? |
-| 🎯 Mission | **45%** | business goal pura hua? |
-| ⚡ Live 24/7 | **100.0%** | cloud bina laptop ke chalta hai? |
+| 🏗️ Build health | **89%** | code, gates, tests theek hain? |
+| 🎯 Mission | **35%** | business goal pura hua? |
+| ⚡ Live 24/7 | **90.0%** | cloud bina laptop ke chalta hai? |
 
 Numbers alag hain kyunki sawaal alag hain. Koi bhi number doosre ko replace nahi karta.
 
@@ -36,29 +36,30 @@ CH2 review: **7/15** checks pass · master videos in repo: **1**
 - container live: `True`
 - contracts valid: `True`
 - state: `ONE_ROOF_CONTRACTS_VALID_NOT_LIVE`
-- observed: `2026-12-11T00:34:36.226891Z`
-- no-laptop checkpoints: `10/10`
+- observed: `2026-12-11T14:08:09.548074Z`
+- no-laptop checkpoints: `9/10`
 
 ## Channels
 
 | Channel | Live state | Reason if blocked | Evidence |
 |---|---|---|---|
-| YouTube — unfortunately human | `OWNER_PROTECTED_STATUS_ONLY` | — | approved=55 pending=0 rejected=0 |
+| YouTube — unfortunately human | `OWNER_PROTECTED_STATUS_ONLY` | — | approved=74 pending=0 rejected=0 |
 | YouTube — Toonbaazi | `BLOCKED_OPERATIONAL` | duplicate_script_and_base_image_reuse | stage=render_dedup at 2026-12-06T14:45:03.222554+00:00 |
 | YouTube — CH3 shorts | `BLOCKED_OPERATIONAL` | — | status=CH3_TOPIC_ROTATION_V1 |
 | Facebook | `BLOCKED_OPERATIONAL` | — | status=ARMED_24X7_FAIL_CLOSED |
 | Instagram | `BLOCKED_OPERATIONAL` | — | status=INSTAGRAM_TOPIC_ROTATION_V1 |
-| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-10T12:45:39+00:00 |
+| Telegram approval gate | `GATE_TOKEN_ALIVE` | — | token=BOT_ALIVE at 2026-12-11T06:05:31+00:00 |
 
 ## Build checks that are failing
 
-- none
+- `safe_mutation_boundaries`
+- `six_hour_backend_audit`
 
 ## Mission breakdown
 
 | Area | Earned | Possible |
 |---|---|---|
-| backend | 10 | 10 |
+| backend | 0 | 10 |
 | ch1 | 14 | 30 |
 | toonbaazi | 18 | 50 |
 | recovery | 3 | 10 |

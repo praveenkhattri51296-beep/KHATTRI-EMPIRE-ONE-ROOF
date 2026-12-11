@@ -577,6 +577,30 @@ def _search_phrase_from_prompt(prompt: str, *, max_words: int = 7) -> str:
     return " ".join(kept[:max_words]).strip()
 
 
+def _cached_image_is_usable(path: Path) -> bool:
+    """Is a cached frame worth reusing, or should it be fetched again?
+
+    Same two questions `_validate_and_fit_image` asks of a fresh download, asked
+    of the cache: does it decode to a real size, and does it have enough
+    luminance spread to be a photograph rather than a flat plate? Keeping the
+    rules identical means the cache cannot hold something a download would have
+    been rejected for.
+    """
+    import io
+
+    from PIL import Image, ImageStat
+
+    try:
+        raw = Path(path).read_bytes()
+        with Image.open(io.BytesIO(raw)) as img:
+            rgb = img.convert("RGB")
+            if min(rgb.size) < 320:
+                return False
+            return float(ImageStat.Stat(rgb.convert("L")).stddev[0]) >= 12.0
+    except Exception:
+        return False
+
+
 def fetch_cinematic_visual(
     prompt: str,
     out_path: Path,
@@ -588,8 +612,22 @@ def fetch_cinematic_visual(
 ) -> dict[str, Any]:
     """Fetch & cache a crisp real AI or editorial photograph at out_path."""
     out_path = Path(out_path)
+    # The disk cache used to short-circuit on file size alone. That is how a bad
+    # image becomes permanent: any cached plate above 10 KB was served forever,
+    # so a scene that fell back once kept its synthetic plate even after the
+    # fetch path was fixed. Worse, size says nothing about whether the picture
+    # is usable -- the procedural fallbacks are all comfortably over the limit.
+    #
+    # A cached frame is now re-checked for the same two properties the download
+    # validator enforces: real dimensions and real luminance spread. A flat or
+    # tiny cached image is discarded and re-fetched instead of being trusted.
     if out_path.is_file() and out_path.stat().st_size > 10_000:
-        return {"ok": True, "path": str(out_path), "source": "cached_disk"}
+        if _cached_image_is_usable(out_path):
+            return {"ok": True, "path": str(out_path), "source": "cached_disk"}
+        try:
+            out_path.unlink()
+        except OSError:
+            pass
 
     seed_int = seed if seed > 0 else int(hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:8], 16)
 

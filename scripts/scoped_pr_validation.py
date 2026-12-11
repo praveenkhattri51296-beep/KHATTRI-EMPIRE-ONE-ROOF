@@ -52,7 +52,7 @@ CONTROL_PATHS = frozenset({
 # orchestrator pinned to one episode forever. Registering the paths does not
 # relax any check -- no gate is removed, no assertion is loosened, and the
 # deny-by-default allowlist stays exactly as strict as it was.
-BOOTSTRAP_PR = 0
+BOOTSTRAP_PR = 586
 BOOTSTRAP_BRANCH = 'arena/bootstrap-workboard'
 BOOTSTRAP_BASE = 'aa56182653860a15000ae9b1f846f95bf47fa4c5'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {

@@ -362,7 +362,7 @@ jobs:
           # orchestrator pinned to one episode forever. Registering the paths does not
           # relax any check -- no gate is removed, no assertion is loosened, and the
           # deny-by-default allowlist stays exactly as strict as it was.
-          BOOTSTRAP_PR = 0
+          BOOTSTRAP_PR = 586
           BOOTSTRAP_BRANCH = 'arena/bootstrap-workboard'
           BOOTSTRAP_BASE = 'aa56182653860a15000ae9b1f846f95bf47fa4c5'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
@@ -2510,6 +2510,7 @@ jobs:
                                           'scripts/build_ep01_active_package.py',
                                           'scripts/build_ep01_rough_timing_player.py',
                                           'scripts/build_rights_intake_board.py',
+                                          'scripts/build_ultimate_workboard.py',
                                           'scripts/ch1_continuity.py',
                                           'scripts/ch1_daily_autopilot.py',
                                           'scripts/ch1_launch_schedule_gate.py',
@@ -2611,6 +2612,7 @@ jobs:
                                           'state/workflow-heartbeat.json',
                                           'state/youtube-publish-receipts/ch1-2026-12-07-video-ids.json',
                                           'tests/test_backend_audit_receipt_hook.py',
+                                          'tests/test_build_ultimate_workboard.py',
                                           'tests/test_ch1_consent_handoff.py',
                                           'tests/test_ch1_continuity.py',
                                           'tests/test_ch1_daily_autopilot.py',

@@ -120,6 +120,12 @@
       "status": "OK",
       "ts": 1796756974.280998
     },
+    "4ab9af3dae92204caabbaecb": {
+      "event": "Pipeline Error",
+      "lane": "CH3 (DEEPTRACE)",
+      "status": "ERROR",
+      "ts": 1797032376.099095
+    },
     "4ac4e9af2a6c69c7d5d18250": {
       "event": "100% L5 GOD TIER \u2022 Reel",
       "lane": "INSTAGRAM",

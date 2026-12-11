@@ -375,6 +375,14 @@ def render_facebook_variant(
         "page_post_hook": copy_recommendation.get("hook"),
         "muted_hook": copy_recommendation.get("hook"),
         "premium_score": source.get("premium_score"),
+        # The upstream source's own scene-variety evidence travels with the
+        # variant. Without this the gate asks the variant a question only the
+        # source could answer, and every genuine cross-post would be refused --
+        # the same reader/writer disagreement that once blacked out CH1, where
+        # the guard read a key the producer never wrote. `premium_score` alone is
+        # not a substitute: CH1 measured 100/100 on one image held for minutes.
+        "source_scene_image_sha256s": source.get("source_scene_image_sha256s"),
+        "source_variety": source.get("source_variety"),
         "premium_graded": (
             source.get("premium_graded") is True
             and type(source.get("premium_score")) is int

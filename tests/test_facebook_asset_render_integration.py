@@ -70,6 +70,9 @@ def test_synthetic_ch2_fixture_renders_a_real_local_facebook_variant(tmp_path):
         "page_post_hook": "Pehle 3 second me hi twist reveal hota hai.",
         "premium_score": 100,
         "premium_graded": True,
+        # A synthetic CH2 source must still carry the scene evidence a real CH2
+        # release carries, or the variant cannot be checked for visual variety.
+        "source_scene_image_sha256s": ["a" * 64, "b" * 64, "c" * 64],
     }
 
     with patch.object(renderer.facebook_crosspost_engine, "eligible_source_assets", return_value=[source]):

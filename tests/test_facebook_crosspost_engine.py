@@ -52,6 +52,10 @@ class TestFacebookCrosspostEngine(unittest.TestCase):
             "rights_gate_state": "VERIFIED",
             "facebook_post_text": "Toonbaazi ka Facebook-native cut.",
             "draft_placeholder": False,
+            # A released CH2 source states its scene variety; a receipt without
+            # it cannot reach Facebook, because the variant's visual variety
+            # would be uncheckable.
+            "scene_image_sha256s": ["a" * 64, "b" * 64],
         }
         (root / engine.RECEIPT_REL).write_text(json.dumps(receipt), encoding="utf-8")
         return {"contract": contract, "review": review, "receipt": receipt}

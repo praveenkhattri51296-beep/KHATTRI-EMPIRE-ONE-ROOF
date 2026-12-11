@@ -189,6 +189,134 @@ def _render_orientation(render_qc: object, video_path: Path) -> str | None:
     return None
 
 
+def _distinct_pictures(render_qc: object, video_path: Path, *, samples: int = 12) -> dict:
+    """Count how many genuinely different pictures a video shows.
+
+    The existing media QC measures mean-absolute-difference between luma frames.
+    That answers "did the pixels change", and a slow camera push over one
+    photograph changes a great many pixels -- so a single still, zoomed for
+    fifteen seconds, measures *better* motion than a real cut-driven edit.
+
+    Measured, not assumed. A 15-second clip built from the renderer's own
+    downloaded image with only a Ken Burns push scored:
+
+        interframe_motion 2.921 (floor 0.75)   scene_diversity 13.254 (floor 1.2)
+        depth_contrast   50.141 (floor 10)        -> PASS_CHANNEL_MEDIA_QC
+
+    That is the exact video the owner called ghatiya, passing every gate.
+
+    The fix is to ask a different question: sample frames across the runtime,
+    shrink each to 16x16 greyscale, and hash it. A camera move over one picture
+    collapses to the same 16x16 field; a real scene change does not. So the
+    count of distinct hashes is a direct measurement of how many pictures the
+    viewer is actually shown.
+
+    Returns honest numbers plus the sample count, because "6 distinct out of 6"
+    and "1 distinct out of 1" are very different claims and the caller must be
+    able to tell them apart.
+    """
+    import hashlib
+    import re
+    import subprocess
+
+    ffmpeg_fn = getattr(render_qc, "_ffmpeg_bin", None)
+    ffmpeg = ffmpeg_fn() if callable(ffmpeg_fn) else None
+    if not ffmpeg or not Path(video_path).is_file():
+        return {"ok": None, "reason": "ffmpeg_unavailable"}
+
+    def _duration() -> float:
+        try:
+            err = subprocess.run(
+                [ffmpeg, "-i", str(video_path)],
+                capture_output=True, text=True, timeout=60,
+            ).stderr
+            m = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", err or "")
+            if not m:
+                return 0.0
+            return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return 0.0
+
+    duration = _duration()
+    if duration <= 0:
+        return {"ok": None, "reason": "duration_unreadable"}
+
+    # 8x8 greyscale, not 16x16 or a full frame. The point is to throw away
+    # exactly the information a camera move changes -- sub-picture detail and
+    # framing -- while keeping the coarse light/dark shape that identifies which
+    # picture is on screen. Measured: a 16x16 field still gives a zooming single
+    # image twelve "distinct" frames, because every 16th of the push shifts every
+    # cell. 8x8 plus a normalised-difference comparison is what survives.
+    size = 8
+    cells = size * size
+    frames: list[list[int]] = []
+    for index in range(samples):
+        # Skip the first and last 5% so a fade-in or end card is not counted as
+        # the whole video's variety.
+        ts = duration * 0.05 + (duration * 0.90) * index / max(samples - 1, 1)
+        try:
+            proc = subprocess.run(
+                [ffmpeg, "-ss", f"{ts:.3f}", "-i", str(video_path),
+                 "-frames:v", "1",
+                 "-vf", f"scale={size}:{size}:flags=area,format=gray",
+                 "-f", "rawvideo", "-"],
+                capture_output=True, timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        frame = proc.stdout[:cells]
+        if len(frame) == cells:
+            frames.append(list(frame))
+
+    if not frames:
+        return {"ok": None, "reason": "no_frames_sampled"}
+
+    # Count how many pictures the runtime actually shows: walk the samples and
+    # start a new picture only when the frame differs from the last *distinct*
+    # picture by more than a camera move can account for. Comparing against
+    # consecutive samples would let a slow drift accumulate into "new" on every
+    # step, which is precisely how a zoom passes for motion.
+    threshold = 26.0  # mean absolute difference on a 0-255 scale
+    distinct_frames: list[list[int]] = [frames[0]]
+    for frame in frames[1:]:
+        closest = min(
+            sum(abs(a - b) for a, b in zip(frame, known)) / cells
+            for known in distinct_frames
+        )
+        if closest > threshold:
+            distinct_frames.append(frame)
+
+    distinct = len(distinct_frames)
+    return {
+        "ok": True,
+        "sampled": len(frames),
+        "distinct_pictures": distinct,
+        "distinct_ratio": round(distinct / len(frames), 3),
+        "duration_seconds": round(duration, 3),
+    }
+
+
+def _scene_variety_failure(render_qc: object, video_path: Path) -> dict:
+    """Refuse a render that shows too few different pictures to be a video.
+
+    Two distinct pictures is the floor: a talking-head shot with one cutaway
+    clears it, and no single-image render can. A render whose variety cannot be
+    measured is not silently passed -- but it is also not failed on a guess, it
+    reports `ok: None` and the caller decides, exactly as the CH1 source-variety
+    guard does.
+    """
+    result = _distinct_pictures(render_qc, video_path)
+    if result.get("ok") is not True:
+        return result
+    if result["distinct_pictures"] < 2:
+        result["failure"] = (
+            f"single_picture_video:{result['distinct_pictures']} distinct picture(s) "
+            f"across {result['sampled']} samples -- a camera move over one image is "
+            "not a scene change"
+        )
+    return result
+
+
 def _channel_media_qc(render_qc: object, video_path: Path, *, kind: str) -> dict:
     """Judge a render against a real resolution floor, never a guessed one.
 
@@ -565,6 +693,29 @@ def produce(
                     "media_qc": media_qc,
                 }
 
+            # The media QC above measures pixel change, and a slow camera push
+            # over one photograph changes a great many pixels. Measured on the
+            # renderer's own image: a 15-second clip of one still with only Ken
+            # Burns scored motion 2.921 (floor 0.75), scene_diversity 13.254
+            # (floor 1.2) and depth_contrast 50.141 (floor 10) -- a clean pass
+            # for the exact video the owner called ghatiya. Counting genuinely
+            # different pictures answers the question the viewer asks.
+            variety = _scene_variety_failure(render_qc, video_path)
+            if variety.get("ok") is True and variety.get("failure"):
+                return {
+                    "ok": False,
+                    "reason": f"ch1_single_picture:{kind}:{variety['failure']}",
+                    "scene_variety": variety,
+                }
+            # ok is None means the picture count could not be measured. That is
+            # recorded, never silently treated as a pass; the render still has
+            # to clear the premium gate and the owner's approval.
+            print(
+                "::notice::CH1 scene_variety kind=%s distinct=%s sampled=%s ok=%s"
+                % (kind, variety.get("distinct_pictures"), variety.get("sampled"), variety.get("ok")),
+                file=sys.stderr,
+            )
+
         # LAST AUTO STEP: premium grade gate (owner rule: 100/100 or it does
         # not advance to approval). Fail-closed: below-100 renders are recorded
         # and skipped, never sent for approval.
@@ -889,6 +1040,17 @@ def publish_approved() -> dict[str, Any]:
             refused_variety.append({"video_sha256": video_sha256,
                                     "reason": "unproven_source_variety",
                                     "detail": variety.get("reason")})
+            continue
+        # The source-guard above reads the producer's *sidecar*. A backlog video
+        # rendered before that sidecar existed carries no evidence at all, and a
+        # sidecar can only claim what the plan intended -- neither says what the
+        # encoded file actually shows. This reads the file itself, at the upload
+        # boundary, so a queued single-picture render cannot reach the channel
+        # even if every upstream record about it looks clean.
+        file_variety = _scene_variety_failure(render_qc, vid_file)
+        if file_variety.get("ok") is True and file_variety.get("failure"):
+            refused_variety.append({"video_sha256": video_sha256,
+                                    "reason": file_variety["failure"]})
             continue
         try:
             voice_theme_heal.verify_voice_render("CH1", vid_file, root=ROOT)

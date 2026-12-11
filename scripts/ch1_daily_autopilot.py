@@ -1143,7 +1143,8 @@ def publish_approved() -> dict[str, Any]:
     #                                             failure, not a quiet no-op
     #   * had a manifest but nothing approved  -> ok, and says so plainly
     nothing_to_do = not (published or still_pending or quota_deferred
-                         or already_published or refused_variety or failed)
+                         or already_published or refused_variety or failed
+                         or unwritable_voice)
     probe: dict[str, Any] = {}
     if nothing_to_do:
         reason = "no_pending_videos_manifest"
@@ -1207,6 +1208,14 @@ def _artifact_disk_probe() -> dict[str, Any]:
                     rel = str(entry.relative_to(ROOT))
                 except ValueError:
                     rel = str(entry)
+                # The restore can nest runtime/ch1-autopilot/ inside itself, so
+                # an unbounded listing prints the same directory name three
+                # times and buries the part that matters. Report only the first
+                # few path components plus the file, which is enough to see the
+                # nesting depth without the repetition.
+                parts = rel.split("/")
+                if len(parts) > 4:
+                    rel = "/".join(parts[:3]) + "/..." + "/" + parts[-1]
                 if len(listing) < 40:
                     listing.append(rel)
                 if entry.name == "pending-videos.json":

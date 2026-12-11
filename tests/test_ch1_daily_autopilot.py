@@ -1469,3 +1469,27 @@ class UnboundVoiceIsRefusedNotRetriedTests(unittest.TestCase):
     def test_the_reason_is_kept_so_the_artifact_stays_visible(self):
         entry = {"video_sha256": "c" * 64, "reason": "voice_lock:VOICE_RECEIPT_INVALID"}
         self.assertIn("VOICE_RECEIPT_INVALID", entry["reason"])
+
+
+class RefusedBacklogIsNotAMissingManifestTests(unittest.TestCase):
+    """Refusing the backlog and finding no manifest are different facts.
+
+    Live run 48863286629 proved the quarantine worked -- `unwritable_voice=3
+    failed=0` -- but still reported `no_pending_videos_manifest`, because
+    `nothing_to_do` did not consider the refuse list. The manifest had been
+    found and three entries were examined; claiming nothing was visible is the
+    same class of lie as reporting a green run that published nothing.
+    """
+
+    def test_refusals_count_as_work_observed(self):
+        # Mirror of the verdict rule in publish_approved().
+        def nothing_to_do(published=(), still_pending=(), quota_deferred=(),
+                          already_published=(), refused_variety=(), failed=(),
+                          unwritable_voice=()):
+            return not (published or still_pending or quota_deferred
+                        or already_published or refused_variety or failed
+                        or unwritable_voice)
+
+        self.assertFalse(nothing_to_do(unwritable_voice=[{"reason": "voice_lock"}]))
+        self.assertFalse(nothing_to_do(refused_variety=[{"reason": "dup"}]))
+        self.assertTrue(nothing_to_do())

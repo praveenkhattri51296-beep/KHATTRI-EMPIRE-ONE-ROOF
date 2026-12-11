@@ -1,7 +1,7 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-11T22:32:30+00:00",
-  "ok": false,
+  "updated_at_utc": "2026-12-11T23:00:43+00:00",
+  "ok": true,
   "empire_progress": {
     "production_avg_pct": 87,
     "infra_pct": 100,
@@ -22,10 +22,10 @@
     "removed_dirs": 0
   },
   "auto_test": {
-    "ok": false,
+    "ok": true,
     "skipped": false,
     "tests_ran": 296,
-    "returncode": 1
+    "returncode": 0
   },
   "ci_contract_audit": {
     "ok": true,
@@ -56,17 +56,17 @@
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
     "tracked_videos": 35,
-    "total_video_views": 2143
+    "total_video_views": 2142
   },
   "live_signal_count": 7,
   "top_live_signals": [
     {
-      "source": "BBC Technology",
-      "title": "Jensen Huang was unsure if he had security clearance. How is that possible?"
+      "source": "NASA Breaking",
+      "title": "Historical Wind Tunnel Gallery"
     },
     {
-      "source": "Hacker News",
-      "title": "IBM banning communications about HashiCorp incident"
+      "source": "BBC Technology",
+      "title": "Jensen Huang was unsure if he had security clearance. How is that possible?"
     },
     {
       "source": "MIT News AI & Tech",
@@ -81,12 +81,12 @@
       "title": "AI beats humans at creative writing but has one surprising weakness"
     },
     {
-      "source": "BBC Technology",
-      "title": "Ryanair reports data breach, affecting half a million passengers"
+      "source": "NASA Breaking",
+      "title": "Basic Object Motion"
     },
     {
-      "source": "Hacker News",
-      "title": "GPT-6.3 Astra"
+      "source": "BBC Technology",
+      "title": "Ryanair reports data breach, affecting half a million passengers"
     }
   ],
   "honesty_boundaries": {

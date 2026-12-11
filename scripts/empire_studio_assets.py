@@ -518,7 +518,16 @@ def _fetch_nasa_image(query: str, timeout: float = 15.0) -> bytes | None:
     return None
 
 
-def _fetch_wikimedia_image(query: str, timeout: float = 15.0) -> bytes | None:
+def _fetch_wikimedia_image(
+    query: str, timeout: float = 15.0, variant: int = 0,
+) -> bytes | None:
+    """Fetch an editorial photograph for `query`.
+
+    `variant` chooses among the returned candidates. Search results are ordered
+    and stable, so asking the same phrase five times yields the same top hit five
+    times -- which is a slideshow even though every fetch succeeded. Rotating by
+    the scene index is what makes consecutive scenes differ.
+    """
     q = urllib.parse.quote(query.strip()[:100], safe="")
     url = (
         f"https://commons.wikimedia.org/w/api.php?action=query&generator=search"
@@ -530,7 +539,11 @@ def _fetch_wikimedia_image(query: str, timeout: float = 15.0) -> bytes | None:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             doc = json.loads(resp.read().decode("utf-8"))
         pages = ((doc.get("query") or {}).get("pages")) or {}
-        for page in pages.values():
+        ordered = list(pages.values())
+        if ordered and variant:
+            shift = variant % len(ordered)
+            ordered = ordered[shift:] + ordered[:shift]
+        for page in ordered:
             infos = page.get("imageinfo") or []
             for info in infos:
                 mime = str(info.get("mime") or "").lower()
@@ -560,21 +573,62 @@ _STYLE_WORDS = frozenset({
 })
 
 
-def _search_phrase_from_prompt(prompt: str, *, max_words: int = 7) -> str:
+def _search_phrase_from_prompt(
+    prompt: str, *, max_words: int = 7, variant: int = 0,
+) -> str:
     """A plain subject phrase for an image search, from a styled art prompt.
 
     "lone silhouette standing under flickering streetlight in dark rainy alley,
     moody noir cinematography, chiaroscuro shadows" becomes
-    "lone silhouette standing under flickering streetlight rainy alley".
-    Keeps the first clause, drops the style vocabulary, caps the length so the
-    search endpoint is not asked to match a paragraph.
+    "lone silhouette standing under flickering streetlight raining alley".
+
+    Two things here are load-bearing and were both wrong before.
+
+    FIRST: the clause taken must be the one that varies. The CH1 renderer builds
+    each scene as `"{backdrop}, dark psychology visual metaphor for: {topic}"`,
+    so the FIRST clause is the backdrop -- one of eight fixed strings -- and the
+    topic lives in the second. Taking clause 0 meant every scene in a video
+    searched for the same backdrop, returned the same photograph, and the render
+    encoded that one picture for its whole runtime. Measured: five scenes, five
+    successful fetches, one distinct image hash. That is the slideshow.
+
+    SECOND: search results are ordered, so the same phrase always returns the
+    same top hit. `variant` (the scene index) rotates which acceptable result is
+    taken, so consecutive scenes built on the same backdrop still get different
+    photographs instead of the first one five times.
+
+    When a prompt has no varying clause at all, the whole prompt is used rather
+    than silently colliding.
     """
-    head = prompt.split(",")[0] if prompt else ""
-    words = [w for w in re.split(r"[^A-Za-z0-9'-]+", head) if w]
-    kept = [w for w in words if w.lower() not in _STYLE_WORDS]
-    if not kept:
-        kept = words
-    return " ".join(kept[:max_words]).strip()
+    if not prompt:
+        return ""
+    clauses = [c for c in prompt.split(",") if c and c.strip()]
+
+    def _subject(clause: str) -> list[str]:
+        words = [w for w in re.split(r"[^A-Za-z0-9'-]+", clause) if w]
+        return [w for w in words if w.lower() not in _STYLE_WORDS]
+
+    # Prefer a clause that explicitly introduces the varying subject. The CH1
+    # renderer marks it as "... visual metaphor for: {topic}"; that marker is a
+    # far better signal than clause position or length, and clause position was
+    # exactly what broke this.
+    for clause in clauses:
+        lowered = clause.lower()
+        if "for:" in lowered:
+            tail = clause.split("for:", 1)[1]
+            subject = _subject(tail)
+            if subject:
+                return " ".join(subject[:max_words]).strip()
+
+    # No marker: take the first clause with enough subject words to search on.
+    for clause in clauses:
+        subject = _subject(clause)
+        if len(subject) >= 3:
+            return " ".join(subject[:max_words]).strip()
+
+    # Last resort: the whole prompt, styled words removed.
+    words = _subject(prompt)
+    return " ".join((words or prompt.split())[:max_words]).strip()
 
 
 def _cached_image_is_usable(path: Path) -> bool:
@@ -657,9 +711,9 @@ def fetch_cinematic_visual(
         if raw_nasa and _validate_and_fit_image(raw_nasa, out_path, width, height):
             return {"ok": True, "path": str(out_path), "source": "nasa_images"}
 
-    derived = query or _search_phrase_from_prompt(prompt)
+    derived = query or _search_phrase_from_prompt(prompt, variant=seed)
     if derived:
-        raw_wiki = _fetch_wikimedia_image(derived)
+        raw_wiki = _fetch_wikimedia_image(derived, variant=seed_int if seed <= 0 else seed)
         if raw_wiki and _validate_and_fit_image(raw_wiki, out_path, width, height):
             return {"ok": True, "path": str(out_path), "source": "wikimedia_commons"}
 

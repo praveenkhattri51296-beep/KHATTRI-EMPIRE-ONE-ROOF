@@ -1391,3 +1391,50 @@ class SinglePictureGateTests(unittest.TestCase):
         result = autopilot._scene_variety_failure(render_qc, self._tmp() / "missing.mp4")
         assert result["ok"] is None
         assert "failure" not in result
+
+
+class SinglePictureGateDoesNotBlackoutTests(unittest.TestCase):
+    """The gate must not stop the channel from producing good videos.
+
+    A guard that refuses everything is a blackout, not protection. CH1 already
+    made that mistake once: a variety guard whose reader and writer disagreed
+    blocked three correctly varied renders. So the pass-through case is tested
+    as carefully as the refusal.
+    """
+
+    def test_a_multi_picture_render_clears_both_the_plan_and_file_gates(self):
+        tmp_path = _tmp_dir()
+        video = _five_pictures(tmp_path)
+        # file gate
+        file_variety = autopilot._scene_variety_failure(render_qc, video)
+        assert file_variety.get("ok") is True, file_variety
+        assert "failure" not in file_variety, file_variety
+        assert file_variety["distinct_pictures"] >= 3
+        # plan gate, on a five-shot assembly with five distinct source images
+        assembly = {
+            "scene_image_prompts": ["a", "b", "c", "d", "e"],
+            "scene_image_sha256s": ["1" * 64, "2" * 64, "3" * 64, "4" * 64, "5" * 64],
+        }
+        plan = autopilot._slideshow_evidence(video, assembly)
+        assert plan["reuse_suspected"] is False, plan
+        assert plan["distinct_source_images"] == 5, plan
+
+    def test_the_two_gates_answer_different_questions(self):
+        """Plan evidence cannot substitute for file evidence or vice versa.
+
+        The plan says what the renderer intended; the file says what was
+        encoded. A run whose five-image plan produced a one-picture file must
+        fail, and this asserts the file gate is what catches it.
+        """
+        tmp_path = _tmp_dir()
+        video = _zoomed_still(tmp_path)
+        assembly = {
+            "scene_image_prompts": ["a", "b", "c", "d", "e"],
+            "scene_image_sha256s": ["1" * 64, "2" * 64, "3" * 64, "4" * 64, "5" * 64],
+        }
+        plan = autopilot._slideshow_evidence(video, assembly)
+        assert plan["reuse_suspected"] is False  # the plan looks perfect
+        file_variety = autopilot._scene_variety_failure(render_qc, video)
+        assert file_variety["distinct_pictures"] == 1  # the file does not
+        assert "failure" in file_variety
+

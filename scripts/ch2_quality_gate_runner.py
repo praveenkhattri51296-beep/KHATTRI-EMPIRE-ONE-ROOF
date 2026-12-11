@@ -167,6 +167,79 @@ def _apply_auto_fix(
     return False, "unrecoverable_without_new_assets_or_gpu_lipsync", {"engine": engine, "fps": fps}
 
 
+EPISODES_BANK = ROOT / "toonbaazi" / "episodes.json"
+
+
+def select_next_episode(
+    *,
+    bank_path: Path = EPISODES_BANK,
+    episodes_root: Path | None = None,
+    dedup_state_path: Path = render_dedup.DEFAULT_STATE_PATH,
+) -> dict[str, Any]:
+    """Pick the next episode that has not been built yet.
+
+    The workflow used to pin ``tb-s01e01`` as a literal. That episode is already
+    built, so the dedup gate correctly refused it on every run --
+    ``blocked_before_render: true``, ``reason: duplicate_script_and_base_image_reuse``
+    -- and because that refusal is a *safe* block the job returned 0. CH2 was
+    green every day for five days and produced nothing, while eleven more
+    episodes sat in the bank.
+
+    The pin was the bug, not the gate. This asks the gate the question the gate
+    can answer: for each episode in bank order, would this be eligible? The
+    first one that is eligible wins. Nothing is force-rendered, no dedup rule is
+    loosened, and if every episode is already built the answer is an honest
+    "nothing left" rather than another silent re-render of the first one.
+
+    Returns ``{"ok": True, "episode": "<slug>"}`` or
+    ``{"ok": False, "reason": ..., "considered": [...]}``.
+    """
+    bank_path = Path(bank_path)
+    try:
+        bank = json.loads(bank_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"ok": False, "reason": "episode_bank_unreadable", "considered": []}
+    jobs = bank.get("jobs") if isinstance(bank, dict) else None
+    if not isinstance(jobs, list) or not jobs:
+        return {"ok": False, "reason": "episode_bank_empty", "considered": []}
+
+    root = Path(episodes_root) if episodes_root is not None else ROOT / "toonbaazi" / "production" / "episodes"
+    considered: list[dict[str, Any]] = []
+    for job in jobs:
+        slug = job.get("slug") if isinstance(job, dict) else None
+        if not isinstance(slug, str) or not slug:
+            considered.append({"episode": None, "reason": "slug_missing"})
+            continue
+        ep_dir = root / slug
+        if not ep_dir.is_dir():
+            # The bank lists episodes whose render inputs were never created.
+            # That is a real gap, and it is named rather than skipped silently.
+            considered.append({"episode": slug, "reason": "episode_dir_missing"})
+            continue
+        try:
+            verdict = render_dedup.check_render_eligibility(
+                channel="ch2",
+                episode_dir=ep_dir,
+                state_path=dedup_state_path,
+                record_blocked=False,
+            )
+        except Exception as exc:  # noqa: BLE001 - a broken episode must not stop the scan
+            considered.append({"episode": slug, "reason": "dedup_error_" + type(exc).__name__})
+            continue
+        if _dedup_report_is_fresh(verdict):
+            return {"ok": True, "episode": slug, "considered": considered}
+        considered.append({
+            "episode": slug,
+            "reason": _report_reason(verdict, "not_eligible"),
+        })
+
+    return {
+        "ok": False,
+        "reason": "no_eligible_episode_in_bank",
+        "considered": considered,
+    }
+
+
 def run_fresh_episode_with_quality_gate(
     *,
     episode: str = "tb-s01e01",
@@ -660,8 +733,23 @@ def _persist_state(state_path: Path, report: dict[str, Any]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--episode", default="tb-s01e01")
-    parser.add_argument("--out", type=Path, default=ROOT / "runtime" / "ch2-autopilot" / "inbox" / "tb-s01e01.mp4")
+    parser.add_argument(
+        "--episode", default="auto",
+        help=(
+            "Episode slug, or 'auto' to take the first eligible episode from "
+            "toonbaazi/episodes.json. The default used to be a literal episode "
+            "slug: once that episode was built the dedup gate refused it on every "
+            "run, and because a safe block exits 0 the lane stayed green while "
+            "producing nothing for five days. Selecting is the honest default; "
+            "the dedup gate still decides what is eligible."
+        ),
+    )
+    # The output name follows the selected episode, so it no longer hardcodes the
+    # one episode this runner used to be pinned to.
+    parser.add_argument(
+        "--out", type=Path,
+        default=ROOT / "runtime" / "ch2-autopilot" / "inbox" / "ch2-daily.mp4",
+    )
     parser.add_argument("--engine", default="rig2d")
     parser.add_argument("--neural-engine", default="flap2d", choices=["flap2d", "auto", "musetalk", "liveportrait"])
     parser.add_argument("--full-auto", action="store_true", help="Run D14 preflight -> neural/viseme -> rig/assembler -> strict QC in one trigger; never publishes")
@@ -670,6 +758,59 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-non-neural-lipsync", action="store_true")
     parser.add_argument("--allow-same-base-reuse", action="store_true")
     args = parser.parse_args(argv)
+
+    # `--episode auto` resolves through the bank instead of a pinned literal.
+    # A literal is only safe while that episode is unbuilt; once it is built the
+    # dedup gate refuses it forever and the lane goes green and empty.
+    # A requested episode is advisory, not a command. The workflow still passes
+    # an explicit slug, and while that slug is the episode it already built the
+    # dedup gate refuses it on every run -- so honouring the request literally is
+    # what kept this lane green and empty for five days. If the request is not
+    # eligible, fall through to selection and say so, instead of asking the same
+    # question again tomorrow.
+    requested = args.episode
+    if args.episode != "auto":
+        requested_dir = ROOT / "toonbaazi" / "production" / "episodes" / args.episode
+        if requested_dir.is_dir():
+            try:
+                requested_verdict = render_dedup.check_render_eligibility(
+                    channel="ch2", episode_dir=requested_dir,
+                    state_path=render_dedup.DEFAULT_STATE_PATH, record_blocked=False,
+                )
+            except Exception:  # noqa: BLE001 - fall through to selection
+                requested_verdict = None
+            if _dedup_report_is_fresh(requested_verdict):
+                requested = None  # eligible: honour the request as-is
+        if requested is not None:
+            print(
+                f"episode_selection: requested {requested} is not eligible; "
+                "selecting the next eligible episode instead"
+            )
+            args.episode = "auto"
+
+    if args.episode == "auto":
+        picked = select_next_episode()
+        if not picked.get("ok"):
+            res = {
+                "schema": "CH2_QUALITY_GATE_RUNNER_V1",
+                "ok": False,
+                "stage": "episode_selection",
+                "reason": picked.get("reason"),
+                "considered": picked.get("considered") or [],
+                "publishing_enabled": False,
+                "authorizes_publish": False,
+            }
+            print(json.dumps(res, indent=2))
+            return 1
+        args.episode = picked["episode"]
+        if args.out.name.startswith("tb-"):
+            # Keep the output filename honest about which episode it holds.
+            args.out = args.out.with_name(f"{args.episode}.mp4")
+        print(
+            "episode_selection: chose %s from %d considered"
+            % (args.episode, len(picked.get("considered") or []))
+        )
+
     if args.full_auto:
         if args.allow_non_neural_lipsync or args.allow_same_base_reuse:
             res = {

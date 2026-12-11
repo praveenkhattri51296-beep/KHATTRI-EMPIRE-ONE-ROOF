@@ -1,0 +1,69 @@
+{
+  "events": [
+    {
+      "at_utc": "2026-12-11T17:26:55.236143+00:00",
+      "attempt": 1,
+      "channel": "CH1",
+      "outcome": "TAKE_UNAVAILABLE_VoiceoverError",
+      "preference_digest": "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46",
+      "video_sha256": null
+    },
+    {
+      "at_utc": "2026-12-11T17:31:40.661003+00:00",
+      "attempt": 1,
+      "channel": "CH1",
+      "outcome": "HEALED_WITH_ANOTHER_OWNER_TAKE",
+      "preference_digest": "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46",
+      "video_sha256": "56191a84c0fa3166e5b2711b24f708a5f9a0a10d969d69aef39482352f430695"
+    },
+    {
+      "at_utc": "2026-12-11T17:33:05.842447+00:00",
+      "attempt": 1,
+      "channel": "CH1",
+      "outcome": "TAKE_UNAVAILABLE_VoiceoverError",
+      "preference_digest": "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46",
+      "video_sha256": null
+    },
+    {
+      "at_utc": "2026-12-11T17:34:05.757131+00:00",
+      "attempt": 1,
+      "channel": "CH1",
+      "outcome": "HEALED_WITH_ANOTHER_OWNER_TAKE",
+      "preference_digest": "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46",
+      "video_sha256": "839adee4272a702c605265dedba99707b23d09bb95294b62a47b22342df1209a"
+    },
+    {
+      "at_utc": "2026-12-11T18:54:23.651932+00:00",
+      "attempt": 1,
+      "channel": "CH1",
+      "outcome": "TAKE_UNAVAILABLE_VoiceoverError",
+      "preference_digest": "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46",
+      "video_sha256": null
+    },
+    {
+      "at_utc": "2026-12-11T18:59:23.734232+00:00",
+      "attempt": 1,
+      "channel": "CH1",
+      "outcome": "HEALED_WITH_ANOTHER_OWNER_TAKE",
+      "preference_digest": "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46",
+      "video_sha256": "e9836c7a49120ae26a4926bd43864b33b50eb5918bd9f8dcdd66d57fc3cdd4ca"
+    },
+    {
+      "at_utc": "2026-12-11T19:14:00.023492+00:00",
+      "attempt": 1,
+      "channel": "CH1",
+      "outcome": "TAKE_UNAVAILABLE_VoiceoverError",
+      "preference_digest": "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46",
+      "video_sha256": null
+    },
+    {
+      "at_utc": "2026-12-11T19:18:58.356456+00:00",
+      "attempt": 1,
+      "channel": "CH1",
+      "outcome": "HEALED_WITH_ANOTHER_OWNER_TAKE",
+      "preference_digest": "a71bbe41ef199479334063c0d7a11c75c4ec10c2bb4fdb87f8a1ec8c12d10e46",
+      "video_sha256": "9a857bdbcc77c8760df022a5bf57ca1c78a337a0e2476e4281c732f4504ee4b4"
+    }
+  ],
+  "schema": "OWNER_VOICE_THEME_HEAL_LOG_V1"
+}

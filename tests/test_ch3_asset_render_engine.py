@@ -12,6 +12,7 @@ import hashlib
 import importlib.util
 import json
 import sys
+import unittest
 import wave
 from datetime import datetime, timezone
 from pathlib import Path
@@ -283,3 +284,53 @@ class TestNoSlideshowWhenStudioMissing:
         b = engine._ch3_fallback_ken_burns(
             img, width=360, height=640, progress=1.0, shot_index=1)
         assert a.size == b.size == (360, 640)
+
+
+class ScenePlateVarietyTests(unittest.TestCase):
+    """CH3 draws a different plate per shot; nothing used to check that.
+
+    `_scene_plate` indexes SCENE_PALETTES by `shot_index % len(...)`, so variety
+    was a property of the code rather than something anyone measured. A property
+    nobody measures can silently stop being true -- a palette list edited down to
+    one entry, or a caller passing a constant index, would have produced a static
+    slideshow and every existing test would still have passed.
+
+    These tests hash the actual drawn pixels, which is the question a viewer asks:
+    do consecutive shots show different pictures?
+    """
+
+    def _plates(self, n):
+        from scripts import ch3_asset_render_engine as engine
+        return engine._plate_fingerprints(
+            {i: engine._scene_plate(80, 120, i) for i in range(n)}
+        )
+
+    def test_consecutive_shots_are_visually_distinct(self):
+        digests = self._plates(8)
+        self.assertEqual(len(digests), 8)
+        self.assertEqual(len(set(digests)), 8)
+
+    def test_fingerprints_are_stable_for_the_same_index(self):
+        # Deterministic drawing: the same shot index must hash the same every run,
+        # otherwise the evidence itself is noise.
+        self.assertEqual(self._plates(4), self._plates(4))
+
+    def test_variety_survives_the_palette_wrap(self):
+        # Only 5 palettes, but the bloom position also depends on the index, so a
+        # shot past the wrap must not be a pixel-copy of an earlier one.
+        from scripts import ch3_asset_render_engine as engine
+        digests = engine._plate_fingerprints({
+            0: engine._scene_plate(80, 120, 0),
+            1: engine._scene_plate(80, 120, len(engine.SCENE_PALETTES)),
+        })
+        self.assertNotEqual(digests[0], digests[1])
+
+    def test_a_degenerate_palette_set_would_be_detected(self):
+        # If every shot drew the same plate, the fingerprints must say so. This is
+        # the failure the old tests could not see.
+        from scripts import ch3_asset_render_engine as engine
+        one = engine._scene_plate(80, 120, 0)
+        digests = engine._plate_fingerprints({i: one for i in range(6)})
+        self.assertEqual(len(set(digests)), 1)
+        distinct = len(set(d for d in digests if d))
+        self.assertLess(distinct / len(digests), 0.5)

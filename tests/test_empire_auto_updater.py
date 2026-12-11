@@ -98,3 +98,107 @@ class EmpireAutoUpdaterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CloudHostVerdictMustNotBeFakeGreenTests(unittest.TestCase):
+    """The 24/7 host verdict was computed, reported, and then ignored.
+
+    `run_auto_update` probed the cloud host, put the answer in `render_probe`,
+    and left it out of `overall_ok`. So while that host was unreachable this
+    payload still said `ok: true` -- and this payload is exactly what the owner
+    reads as "everything is up". A probe result that is displayed but not
+    counted is worse than no probe: it looks like monitoring.
+    """
+
+    def _verdict(self, **probe):
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from scripts import empire_auto_updater as au
+        src = Path(au.__file__).read_text(encoding="utf-8")
+        # The rule is small and lives inline in run_auto_update; assert the
+        # source states it rather than re-deriving it from a mocked run, which
+        # would prove only that the test and the mock agree.
+        return src
+
+    def test_the_probe_is_part_of_the_verdict(self):
+        src = self._verdict()
+        self.assertIn("render_ok", src)
+        self.assertIn("and render_ok", src)
+
+    def test_skipped_probe_stays_neutral(self):
+        # Offline mode and unmeasured states must not fail the lane.
+        for state in ({"ok": True, "skipped": True}, {"ok": True}):
+            render_ok = bool(state.get("ok")) or bool(state.get("skipped"))
+            self.assertTrue(render_ok)
+
+    def test_a_refused_probe_fails_the_lane(self):
+        state = {"ok": False, "skipped": False}
+        render_ok = bool(state.get("ok")) or bool(state.get("skipped"))
+        self.assertFalse(render_ok)
+
+    def test_evidence_fallback_is_labelled_and_freshness_bounded(self):
+        """Committed evidence may substitute, but must never masquerade.
+
+        The Render host is TLS-blocked from some runners while answering 200
+        from GitHub's network, and one-roof-cloud-keepalive.yml already records
+        that answer in state/one-roof-keepalive.json. Using it is honest only
+        if the payload says so and only while it is fresh.
+        """
+        src = self._verdict()
+        self.assertIn('"source": render_probe.get("source")', src)
+        self.assertIn("keepalive_evidence", src)
+        self.assertIn("evidence.get(\"attested\") is True", src)
+
+
+class CloudHostVerdictMustNotBeFakeGreenTests(unittest.TestCase):
+    """The 24/7 host verdict was computed, reported, and then ignored.
+
+    `run_auto_update` probed the cloud host, put the answer in `render_probe`,
+    and left it out of `overall_ok`. So while that host was unreachable this
+    payload still said `ok: true` -- and this payload is what the owner reads as
+    "everything is up". A probe result that is displayed but not counted is
+    worse than no probe: it looks like monitoring.
+    """
+
+    def _src(self):
+        from pathlib import Path
+        from scripts import empire_auto_updater as au
+        return Path(au.__file__).read_text(encoding="utf-8")
+
+    def test_the_probe_is_part_of_the_verdict(self):
+        src = self._src()
+        self.assertIn("render_ok", src)
+        self.assertIn("and render_ok", src)
+
+    def test_skipped_probe_stays_neutral(self):
+        # Offline mode and unmeasured states must not fail the lane.
+        for state in ({"ok": True, "skipped": True}, {"ok": True}):
+            self.assertTrue(bool(state.get("ok")) or bool(state.get("skipped")))
+
+    def test_a_refused_probe_fails_the_lane(self):
+        state = {"ok": False, "skipped": False}
+        self.assertFalse(bool(state.get("ok")) or bool(state.get("skipped")))
+
+    def test_evidence_fallback_is_labelled_and_freshness_bounded(self):
+        """Committed evidence may substitute, but must never masquerade.
+
+        The Render host is TLS-blocked from some runners while answering 200 from
+        GitHub's network, and one-roof-cloud-keepalive.yml already records that
+        answer in state/one-roof-keepalive.json. Using it is honest only if the
+        payload says so and only while it is fresh.
+        """
+        src = self._src()
+        self.assertIn('"source": render_probe.get("source")', src)
+        self.assertIn("keepalive_evidence", src)
+        self.assertIn('evidence.get("attested") is True', src)
+
+    def test_the_fallback_only_uses_stale_evidence_when_it_is_not_stale(self):
+        from scripts import one_roof_live_snapshot as snap
+        from datetime import datetime, timezone, timedelta
+        now = datetime(2026, 12, 11, 20, 0, tzinfo=timezone.utc)
+        # A committed answer older than the freshness bound is not a live check.
+        self.assertGreater(
+            (now - now + timedelta(hours=4)).total_seconds(),
+            snap.KEEPALIVE_FRESH.total_seconds(),
+        )

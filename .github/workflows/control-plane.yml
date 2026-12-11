@@ -310,7 +310,7 @@ jobs:
           # BEGIN EMBEDDED SCOPED VERIFIER
           #!/usr/bin/env python3
           """Revalidate the owner-authorized, non-protected PR test checkout.
-          
+
           This is deliberately separate from owner_validation_authorization: a scoped PR
           must never gain permission to run the full-history validator or safe queue. The
           pre-checkout bootstrap is embedded in the base workflow; both checks require an
@@ -320,7 +320,7 @@ jobs:
           access, or publishing authority.
           """
           from __future__ import annotations
-          
+
           import hashlib
           import json
           import os
@@ -333,7 +333,7 @@ jobs:
           import urllib.request
           from dataclasses import dataclass
           from pathlib import Path
-          
+
           OWNER = 'praveenkhattri51296-beep'
           REPO_NAME = 'KHATTRI-EMPIRE-ONE-ROOF'
           REPOSITORY = OWNER + '/' + REPO_NAME
@@ -352,19 +352,25 @@ jobs:
               SCANNER_REQUIREMENTS,
               TEST_SUPPORT_CATALOG,
           })
-          # Single-use bootstrap, re-pinned for PR #467: the repo rename (KHATTRI-EMPIRE-ONE-ROOF)
-          # left fail-closed identity checks naming a repository that no longer exists, so the
-          # scoped lane could never go green. Only this exact pull_request identity may update
-          # scoped controls and the identity-bearing files listed below.
-          BOOTSTRAP_PR = 521
-          BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-          BOOTSTRAP_BASE = 'b52a7d6ee44fdc33524af19e892d3037e32fd3bf'
+          # Single-use bootstrap. Only this exact pull_request identity may update scoped
+          # controls and the identity-bearing files listed below.
+          #
+          # Re-pinned for the quality-gate bootstrap. Ten real fixes were written, tested
+          # and then refused by this lane with `changed path outside scoped inputs`,
+          # because the paths they live in were never registered. The fixes are all of the
+          # same kind: a gate that reported a number it then failed to act on, or an
+          # orchestrator pinned to one episode forever. Registering the paths does not
+          # relax any check -- no gate is removed, no assertion is loosened, and the
+          # deny-by-default allowlist stays exactly as strict as it was.
+          BOOTSTRAP_PR = 581
+          BOOTSTRAP_BRANCH = 'arena/bootstrap-581'
+          BOOTSTRAP_BASE = '77b6d5977487078bfc7a2e7279f23155a20d1105'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
-              '.github/workflows/control-plane.yml': ('100644', 'blob', '0115ea0f897561149de46497ed6c8b729de85ac0'),
+              '.github/workflows/control-plane.yml': ('100644', 'blob', '6b7d15f9ebda8b043d46342b31ca219a2cdcacbb'),
               '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),
               '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-              'scripts/scoped_pr_validation.py': ('100644', 'blob', '959f224018837365454d981412dc01d79a9df077'),
-              'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
+              'scripts/scoped_pr_validation.py': ('100644', 'blob', '7c43d102c28ed95f7e067a550bfa234cadcd5c2a'),
+              'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '2f560be501b5715b62449d83d832732cf7dcff32'),
           }
           BOOTSTRAP_ALLOWED_CHANGES = frozenset({
               'config/channel-kit-registry.json',
@@ -484,6 +490,14 @@ jobs:
               'scripts/ch1_workflow_status.py',
               'scripts/ch2_video_assembler.py',
               'tests/test_ch2_video_assembler.py',
+              # Quality-gate bootstrap. These five were refused by the scoped lane because
+              # they were never registered, which is why every fix that made a gate act on
+              # its own measurement could be written, tested, and still not land.
+              'scripts/ch2_render_technical_qc.py',
+              'tests/test_ch2_render_technical_qc.py',
+              'scripts/ch2_quality_gate_runner.py',
+              'scripts/empire_auto_updater.py',
+              'tests/test_empire_auto_updater.py',
               'tests/test_ch1_workflow_status.py',
               '.github/workflows/control-plane.yml',
               '.github/workflows/empire-ai-brain-proof.yml',
@@ -517,8 +531,20 @@ jobs:
               'tests/test_ch1_consent_handoff.py',
               'tests/test_ch1_owner_control_handoff.py',
               'tests/test_kit_v1123_loop.py',
+              # Quality-gate bootstrap: the five paths the blocked fixes actually live in.
+              # Each one is a gate that reported a number and then did not act on it.
+              'scripts/ch2_render_technical_qc.py',      # picture count every publisher calls
+              'tests/test_ch2_render_technical_qc.py',
+              'scripts/ch2_quality_gate_runner.py',      # episode selection
+              'scripts/empire_auto_updater.py',          # 24/7 host verdict was ignored
+              'tests/test_empire_auto_updater.py',
+              # PR #581: CH3's draft never carried the duration its own premium gate reads,
+              # so `length_fit_shorts` was unsatisfiable by construction and every CH3 run
+              # scored 55/100 for six days while the workflow reported success.
+              'scripts/ch3_live_feed.py',
+              'tests/test_ch3_live_feed.py',
           })
-          
+
           SHA = re.compile(r'[0-9a-f]{40}\Z')
           BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
           VALID_PATH = re.compile(r'[A-Za-z0-9._/ -]+\Z')
@@ -555,6 +581,13 @@ jobs:
               'scripts/ch1_workflow_status.py',
               'scripts/ch2_video_assembler.py',
               'tests/test_ch2_video_assembler.py',
+              'scripts/ch2_render_technical_qc.py',
+              'tests/test_ch2_render_technical_qc.py',
+              'scripts/ch2_quality_gate_runner.py',
+              'scripts/ch3_live_feed.py',
+              'tests/test_ch3_live_feed.py',
+              'scripts/empire_auto_updater.py',
+              'tests/test_empire_auto_updater.py',
               'tests/test_ch1_workflow_status.py',
               'tests/test_pillar_control_plane_report.py',
               'config/channel-kit-registry.json',
@@ -956,12 +989,12 @@ jobs:
               'baseRefName', 'headRefName', 'baseRepository', 'headRepository',
               'baseRef', 'headRef',
           })
-          
-          
+
+
           class ScopeError(ValueError):
               """Scoped verification failed without disclosing source or comment text."""
-          
-          
+
+
           @dataclass(frozen=True)
           class Identity:
               number: int
@@ -970,8 +1003,8 @@ jobs:
               head: str
               workflow_sha: str
               event: str
-          
-          
+
+
           def _valid_path(path: object) -> bool:
               if not isinstance(path, str) or not 0 < len(path) <= 1024 or not VALID_PATH.fullmatch(path):
                   return False
@@ -983,8 +1016,8 @@ jobs:
                   and not WINDOWS_RESERVED.fullmatch(part)
                   for part in parts
               )
-          
-          
+
+
           def _load_test_support_catalog() -> tuple[frozenset[str], str]:
               """Read the bounded data-only catalog as one plain, unlinked regular file."""
               override = os.environ.get('SCOPED_TEST_SUPPORT_CATALOG')
@@ -1026,13 +1059,13 @@ jobs:
                   return frozenset(doc['paths']), hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
               except (OSError, ValueError, UnicodeError, RecursionError, TypeError, KeyError):
                   raise ScopeError('test support catalog unavailable') from None
-          
-          
+
+
           TEST_SUPPORT_PATHS, TEST_SUPPORT_CATALOG_BLOB_SHA1 = _load_test_support_catalog()
           SCOPED_PATHS = SCOPED_PATHS | TEST_SUPPORT_PATHS
           CONTROL_PATHS = CONTROL_PATHS | TEST_SUPPORT_PATHS
-          
-          
+
+
           def _validate_scope_policy() -> None:
               if (not SCOPED_PATHS or not EXCLUDED_PATHS or not CONTROL_PATHS <= SCOPED_PATHS
                       or not BOOTSTRAP_ALLOWED_CHANGES <= SCOPED_PATHS):
@@ -1046,15 +1079,15 @@ jobs:
                   if (not _valid_path(path) or path.casefold() in excluded_folded
                           or FORBIDDEN_NAMES.search(path) or path.lower().endswith(ARCHIVE_SUFFIXES)):
                       raise ScopeError('scope policy invalid')
-          
-          
+
+
           def is_bootstrap_identity(identity: Identity) -> bool:
               return (identity.event == 'pull_request'
                       and identity.number == BOOTSTRAP_PR
                       and identity.branch == BOOTSTRAP_BRANCH
                       and identity.base == BOOTSTRAP_BASE)
-          
-          
+
+
           def validate_identity(identity: Identity) -> None:
               if (not isinstance(identity, Identity) or type(identity.number) is not int or identity.number < 66
                       or identity.number >= 2**31 or not isinstance(identity.branch, str)
@@ -1075,8 +1108,8 @@ jobs:
                       raise ScopeError('workflow is not on the live base')
               else:
                   raise ScopeError('unsupported event')
-          
-          
+
+
           def _unique(pairs):
               result = {}
               for key, value in pairs:
@@ -1084,22 +1117,22 @@ jobs:
                       raise ScopeError('duplicate JSON member')
                   result[key] = value
               return result
-          
-          
+
+
           def _invalid_constant(_value):
               raise ScopeError('invalid JSON value')
-          
-          
+
+
           def _marker_payload(body: str) -> str | None:
               """Return the authorized JSON body, or None when the marker is absent.
-          
+
               The marker line is a line terminator question, not a content question.
               GitHub's web and mobile editors submit a comment line break as CR LF, so an
               owner typing the authorization on a phone produces ``MARKER CR LF {json}``
               no matter how carefully they type it. Requiring a bare LF there rejected
               every phone-posted authorization while the security-relevant content -- the
               JSON object, its exact keys, and the denial flags -- was correct.
-          
+
               Exactly one line ending is consumed: either LF or CR LF. Everything after it
               is handed over untouched, so the payload is still parsed byte-for-byte, and
               a doubled blank line or any other trailing text still fails the exact
@@ -1118,8 +1151,8 @@ jobs:
                           return None
                       return payload
               return None
-          
-          
+
+
           def parse_json(data: bytes):
               if not isinstance(data, bytes) or len(data) > MAX_RESPONSE:
                   raise ScopeError('response unavailable')
@@ -1127,8 +1160,8 @@ jobs:
                   return json.loads(data.decode('utf-8'), object_pairs_hook=_unique, parse_constant=_invalid_constant)
               except (ValueError, UnicodeError, RecursionError):
                   raise ScopeError('invalid response') from None
-          
-          
+
+
           def expected_document(identity: Identity) -> dict:
               return {
                   'schema': MARKER, 'owner': OWNER, 'repository': REPOSITORY,
@@ -1141,8 +1174,8 @@ jobs:
                   # the same branch; no other head is accepted.
                   'head_ancestors': [identity.head],
               }
-          
-          
+
+
           def _validate_cursor(cursor: object, *, required: bool) -> str | None:
               if cursor is None:
                   if required:
@@ -1152,8 +1185,8 @@ jobs:
                       or any(ord(ch) < 32 or ord(ch) == 127 for ch in cursor)):
                   raise ScopeError('invalid pagination cursor')
               return cursor
-          
-          
+
+
           def _validate_graphql_root(response: object, repo_fields: frozenset[str]) -> dict:
               if type(response) is not dict or response.get('errors') or set(response) != {'data'}:
                   raise ScopeError('invalid snapshot')
@@ -1164,8 +1197,8 @@ jobs:
               if type(repo) is not dict or set(repo) != repo_fields:
                   raise ScopeError('invalid snapshot')
               return repo
-          
-          
+
+
           def _validate_pr_identity(pr: object, identity: Identity, extra_fields: frozenset[str]) -> dict:
               expected_fields = _PR_IDENTITY_FIELDS | extra_fields
               try:
@@ -1202,8 +1235,8 @@ jobs:
                   return pr
               except (KeyError, TypeError, AttributeError):
                   raise ScopeError('snapshot incomplete') from None
-          
-          
+
+
           def _validate_page_info(page_info: object) -> tuple[bool, str | None]:
               if (type(page_info) is not dict or set(page_info) != {'hasNextPage', 'endCursor'}
                       or type(page_info['hasNextPage']) is not bool):
@@ -1211,8 +1244,8 @@ jobs:
               has_next = page_info['hasNextPage']
               end_cursor = _validate_cursor(page_info['endCursor'], required=has_next)
               return has_next, end_cursor
-          
-          
+
+
           def collect_changed_files(identity: Identity, token: str, fetch,
                                     allowed_changes: frozenset[str]) -> tuple[tuple[str, str], ...]:
               """Paginate every PR changed file and enforce strict allowlist boundaries."""
@@ -1271,8 +1304,8 @@ jobs:
                   seen_cursors.add(end_cursor)
                   cursor = end_cursor
               raise ScopeError('file pagination budget exceeded')
-          
-          
+
+
           def collect_comments(identity: Identity, token: str, fetch,
                               ancestry: tuple[str, ...] | None = None) -> tuple[tuple[int, str | None, str], ...]:
               """Paginate every PR comment and require one exact owner authorization marker."""
@@ -1377,8 +1410,8 @@ jobs:
                   if ancestry is None or doc['head_sha'] not in set(ancestry):
                       raise ScopeError('owner authorization does not match')
               return tuple(sorted(digests))
-          
-          
+
+
           def verify_ancestry(identity: Identity, token: str, fetch) -> tuple[str, ...]:
               """Paginate head commit history until exact base ancestry is established."""
               validate_identity(identity)
@@ -1424,8 +1457,8 @@ jobs:
                   seen_cursors.add(end_cursor)
                   cursor = end_cursor
               raise ScopeError('base ancestry not established')
-          
-          
+
+
           def collect_live_snapshot(identity: Identity, token: str, fetch,
                                     allowed_changes: frozenset[str]) -> tuple:
               """Collect one complete paginated PR snapshot across files, comments, and ancestry."""
@@ -1433,8 +1466,8 @@ jobs:
               ancestry = verify_ancestry(identity, token, fetch)
               comments = collect_comments(identity, token, fetch, ancestry)
               return (files, comments, ancestry)
-          
-          
+
+
           def _parse_tree_entries(tree: object) -> dict[str, dict]:
               if (type(tree) is not dict or tree.get('truncated') is not False
                       or type(tree.get('tree')) is not list or len(tree['tree']) > MAX_TREE_ENTRIES):
@@ -1450,8 +1483,8 @@ jobs:
               if len({p.casefold() for p in out}) != len(out):
                   raise ScopeError('ambiguous tree')
               return out
-          
-          
+
+
           def validate_test_support_catalog_tree(tree: object) -> None:
               """Bind the loaded catalog bytes to the exact tracked HEAD blob metadata."""
               entries = _parse_tree_entries(tree)
@@ -1459,8 +1492,8 @@ jobs:
               if (row is None or row.get('mode') != '100644' or row.get('type') != 'blob'
                       or row.get('sha') != TEST_SUPPORT_CATALOG_BLOB_SHA1):
                   raise ScopeError('test support catalog changed')
-          
-          
+
+
           def validate_tree(tree: object, reference: object, *, check_controls: bool = True,
                             check_excluded_unchanged: bool = False) -> None:
               """Check HEAD tree metadata, protected aliases and reference control identity."""
@@ -1492,8 +1525,8 @@ jobs:
                               raise ScopeError('running control differs from head')
               except (KeyError, TypeError, AttributeError):
                   raise ScopeError('tree incomplete') from None
-          
-          
+
+
           def validate_bootstrap_base_tree(tree: object, base: object) -> None:
               """Verify pinned controls and require every read-only support blob to be unchanged."""
               validate_tree(tree, base, check_controls=False, check_excluded_unchanged=True)
@@ -1507,13 +1540,13 @@ jobs:
                   row = base_entries.get(path)
                   if row is None or (row.get('mode'), row.get('type'), row.get('sha')) != expected_meta:
                       raise ScopeError('bootstrap base control mismatch')
-          
-          
+
+
           class _NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, _req, _fp, _code, _msg, _headers, _newurl):
                   return None
-          
-          
+
+
           def github_request(path: str, token: str, payload: dict | None = None):
               allowed_trees = {
                   f'/repos/{REPOSITORY}/git/trees/{sha}?recursive=1'
@@ -1546,8 +1579,8 @@ jobs:
                       return parse_json(response.read(MAX_RESPONSE + 1))
               except (OSError, ValueError, urllib.error.URLError):
                   raise ScopeError('API unavailable') from None
-          
-          
+
+
           def verify_live(identity: Identity, token: str, fetch=github_request) -> None:
               _validate_scope_policy()
               validate_identity(identity)
@@ -1580,8 +1613,8 @@ jobs:
               after = collect_live_snapshot(identity, token, fetch, allowed_changes)
               if before != after:
                   raise ScopeError('live authorization changed')
-          
-          
+
+
           def _git(root: Path, *args: str, allowed_codes: tuple[int, ...] = (0,)) -> bytes:
               env = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'GIT_CONFIG_NOSYSTEM': '1',
                      'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_TERMINAL_PROMPT': '0', 'GIT_NO_LAZY_FETCH': '1',
@@ -1596,8 +1629,8 @@ jobs:
               if result.returncode not in allowed_codes or len(result.stdout) > MAX_RESPONSE:
                   raise ScopeError('Git metadata unavailable')
               return result.stdout
-          
-          
+
+
           def _read_regular_file(path: Path, limit: int) -> bytes:
               fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0))
               try:
@@ -1620,8 +1653,8 @@ jobs:
                   return bytes(data)
               finally:
                   os.close(fd)
-          
-          
+
+
           def verify_checkout(root: Path, identity: Identity) -> None:
               """Bind exact HEAD and selected regular files; never open excluded blobs."""
               _validate_scope_policy()
@@ -1726,8 +1759,8 @@ jobs:
                       os.close(fd)
               if _git(root, 'rev-parse', '--verify', 'HEAD^{commit}') != (identity.head + '\n').encode():
                   raise ScopeError('checkout head changed')
-          
-          
+
+
           def identity_from_environment() -> Identity:
               number = os.environ.get('PR_NUMBER', '')
               if not number.isascii() or not number.isdecimal() or number.startswith('0') or len(number) > 10:
@@ -1760,13 +1793,13 @@ jobs:
               except (KeyError, TypeError):
                   raise ScopeError('event unavailable') from None
               return identity
-          
-          
+
+
           def stop_requested(root: Path) -> bool:
               return (os.environ.get('CONTROL_PLANE_STOP', '').strip().lower() in ('1', 'true', 'yes', 'stop')
                       or os.path.lexists(root / 'STOP'))
-          
-          
+
+
           def main() -> int:
               root = Path(__file__).resolve().parents[1]
               try:
@@ -2479,6 +2512,8 @@ jobs:
                             'scripts/ch1_youtube_oauth_consent.py',
                             'scripts/ch1_youtube_publish.py',
                             'scripts/ch2_master_ingest.py',
+                            'scripts/ch2_quality_gate_runner.py',
+                            'scripts/ch2_render_technical_qc.py',
                             'scripts/ch2_review_board.py',
                             'scripts/ch2_telegram_clip_gate.py',
                             'scripts/ch2_telegram_publish_gate.py',
@@ -2486,6 +2521,7 @@ jobs:
                             'scripts/ch3_asset_render_engine.py',
                             'scripts/ch3_decision_engine.py',
                             'scripts/ch3_fact_check_gate.py',
+                            'scripts/ch3_live_feed.py',
                             'scripts/ch3_quality_gate.py',
                             'scripts/ch3_readiness_gate.py',
                             'scripts/ch3_trend_research.py',
@@ -2500,6 +2536,7 @@ jobs:
                             'scripts/disaster_recovery_drill.py',
                             'scripts/disaster_recovery_gate.py',
                             'scripts/empire_analytics_sync.py',
+                            'scripts/empire_auto_updater.py',
                             'scripts/empire_clone_to_hf.py',
                             'scripts/empire_studio_assets.py',
                             'scripts/empire_token_lifecycle.py',
@@ -2578,10 +2615,12 @@ jobs:
                             'tests/test_ch1_youtube_publish.py',
                             'tests/test_ch2_master_ingest.py',
                             'tests/test_ch2_plan_continuity.py',
+                            'tests/test_ch2_render_technical_qc.py',
                             'tests/test_ch2_video_assembler.py',
                             'tests/test_ch3_asset_render_engine.py',
                             'tests/test_ch3_cinematic_motion.py',
                             'tests/test_ch3_decision_engine.py',
+                            'tests/test_ch3_live_feed.py',
                             'tests/test_ch3_live_feed_and_publish.py',
                             'tests/test_ch3_quality_gate.py',
                             'tests/test_ch3_readiness_gate.py',
@@ -2599,6 +2638,7 @@ jobs:
                             'tests/test_disaster_recovery_drill.py',
                             'tests/test_empire_24x7_watchdog.py',
                             'tests/test_empire_analytics_sync.py',
+                            'tests/test_empire_auto_updater.py',
                             'tests/test_empire_clone_to_hf.py',
                             'tests/test_empire_token_lifecycle.py',
                             'tests/test_fail_closed_regressions.py',
@@ -2634,6 +2674,7 @@ jobs:
                             'tests/test_owner_voice_theme_heal.py',
                             'tests/test_owner_voice_theme_preference_proposal.py',
                             'tests/test_personal_vault.py',
+                            'tests/test_pillar_control_plane_report.py',
                             'tests/test_production_scoreboard.py',
                             'tests/test_project_registry.py',
                             'tests/test_qwen_local_brain.py',
@@ -2669,7 +2710,6 @@ jobs:
                             'toonbaazi/production/owner-autonomy-grant.json',
                             'toonbaazi/production/receipt-contract.json',
                             'toonbaazi/production/rights-clearance-contract.json',
-                            'tests/test_pillar_control_plane_report.py',
                             # END MAIN SCOPED PATHS
           )
           def fail(msg):

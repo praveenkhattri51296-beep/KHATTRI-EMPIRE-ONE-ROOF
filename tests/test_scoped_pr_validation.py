@@ -854,6 +854,28 @@ class ScopedMetadataTests(unittest.TestCase):
             '.github/workflows/ch2-scope-widen.yml',
             '.github/workflows/ch1-consent-handoff.yml',
         }
+        expected_changes |= {
+            # PR #576: five paths that were refused by this lane with "changed
+            # path outside scoped inputs", which is why fixes that made a gate
+            # act on its own measurement could be written, tested, and still not
+            # land. Registering them adds no permission: the allowlist is still
+            # deny-by-default and every excluded path stays excluded.
+            #
+            #   ch2_render_technical_qc.py    - the picture count every publisher calls
+            #   ch2_quality_gate_runner.py    - was pinned to one episode forever
+            #   empire_auto_updater.py        - reported a host verdict it then ignored
+            'scripts/ch2_render_technical_qc.py',
+            'tests/test_ch2_render_technical_qc.py',
+            'scripts/ch2_quality_gate_runner.py',
+            'scripts/empire_auto_updater.py',
+            'tests/test_empire_auto_updater.py',
+        }
+        expected_changes |= {
+            # PR #581: CH3's draft never carried the duration its own premium gate
+            # reads, so `length_fit_shorts` was unsatisfiable by construction.
+            'scripts/ch3_live_feed.py',
+            'tests/test_ch3_live_feed.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

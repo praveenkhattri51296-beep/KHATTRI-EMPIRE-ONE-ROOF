@@ -110,6 +110,59 @@ delete operation; its default is network-free dry-run, and writes require a
 private Telegram owner-chat callback bound to the exact action's SHA-256,
 followed by an ETag-bound read-before/write/read-after sequence.
 
+## Bootstrap #581 — CH3 draft surface
+
+CH3's draft never carried `duration_seconds`, and the premium grade gate's
+`length_fit_shorts` criterion requires `10.0 <= duration_seconds <= 180.0`. The
+criterion was therefore unsatisfiable by construction: every CH3 run scored
+55/100, `ready_to_render` came out false, the render step was skipped, and the
+workflow reported success. Six days of entries in `state/premium-audit.json`
+read `NOT_PREMIUM_55`.
+
+Pinned to PR #582, branch `arena/bootstrap-581`, exact base `77b6d597`. Two
+paths:
+
+- `scripts/ch3_live_feed.py` — the draft now carries the duration, computed from
+  the renderer's own `SECONDS_PER_SHOT` constant, bounded to the publishable
+  window, and explicitly labelled `duration_source:
+  estimated_from_shot_count_and_renderer_constant` / `duration_seconds_estimated:
+  true`. It is an estimate, not a measurement; the real duration is measured from
+  the rendered file and is what the media QC checks.
+- `tests/test_ch3_live_feed.py` — pins that the estimate is inside the gate
+  window at every allowed shot count, and that it is labelled as an estimate.
+
+The base control blobs are re-pinned to `77b6d597`. No gate is relaxed.
+
+## Bootstrap #576 — quality-gate surface
+
+Ten fixes were written, tested and then refused by this lane with `changed path
+outside scoped inputs`, because the paths they live in were never registered.
+Every one of them is the same failure shape: **a gate that measured something
+and then did not act on it.**
+
+This bootstrap is pinned to PR #576, branch `arena/3c89366c-youtube-uploader`,
+exact base `4dcd85567679a554452aac0e62c52b0fd221c6f9`, and registers exactly five
+paths:
+
+- `scripts/ch2_render_technical_qc.py` — `evaluate_channel_media_qc` is the single
+  gate CH1 publish, CH3 publish, Facebook publish and the premium grade gate all
+  call. Its three visual checks are all satisfied by a slow push over one still
+  (measured: motion 2.921 / diversity 13.254 / contrast 50.141, every one above
+  its floor, on a clip showing one picture). It now counts distinct pictures.
+- `tests/test_ch2_render_technical_qc.py` — the test surface for that gate.
+- `scripts/ch2_quality_gate_runner.py` — the workflow pinned `tb-s01e01` as a
+  literal, so CH2 re-rendered one finished episode for five days and the dedup
+  gate correctly refused it every time while the workflow reported success.
+- `scripts/empire_auto_updater.py` — `render_probe` was computed, written into the
+  payload the owner reads, and then left out of `overall_ok`, so the updater said
+  `ok: true` while the 24/7 cloud host verdict was a failure.
+- `tests/test_empire_auto_updater.py` — the test surface for that verdict.
+
+The base control blobs are re-pinned to `4dcd855`. **No gate is relaxed:** no
+control file is removed, the allowlist stays deny-by-default, `EXCLUDED_PATHS` is
+untouched, and every fix above makes a check stricter or more honest rather than
+weaker.
+
 ## Bootstrap #422 — fourth brain surface
 
 The owner asked for a fourth free brain: Qwen weights running on a free

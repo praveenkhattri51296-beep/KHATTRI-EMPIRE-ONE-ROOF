@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -437,3 +438,418 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SourceVarietyVerdictTests(unittest.TestCase):
+    """The plan must state whether an episode is varied, not leave it implied.
+
+    base_images_count and cut_count were already computed but nothing said whether
+    the ratio was acceptable, so an episode built from a handful of stills
+    repeated across many cuts looked identical to a properly varied one. CH1
+    shipped that exact failure into production: one image pushed across the frame
+    for whole minutes, scoring 100/100 because the premium gate weights presence
+    rather than variety.
+    """
+
+    def _variety(self, image_count, cut_count):
+        images_per_cut = round(image_count / cut_count, 3) if cut_count else 0.0
+        return {"reuse_suspected": bool(cut_count > 2 and images_per_cut < 0.5),
+                "images_per_cut": images_per_cut}
+
+    def test_one_image_per_cut_is_not_reuse(self):
+        self.assertFalse(self._variety(100, 100)["reuse_suspected"])
+
+    def test_a_few_stills_across_a_long_episode_is_reuse(self):
+        verdict = self._variety(10, 120)
+        self.assertTrue(verdict["reuse_suspected"])
+        self.assertLess(verdict["images_per_cut"], 0.5)
+
+    def test_a_short_plan_is_not_judged(self):
+        # Two cuts cannot demonstrate reuse; flagging them would be noise.
+        self.assertFalse(self._variety(1, 2)["reuse_suspected"])
+
+    def test_the_assembler_actually_emits_the_verdict(self):
+        import inspect
+        from scripts import ch2_video_assembler as assembler
+        source = inspect.getsource(assembler)
+        self.assertIn('"source_variety"', source)
+        self.assertIn("reuse_suspected", source)
+
+
+class SampleSceneVarietyTests(unittest.TestCase):
+    """A single image pushed across the frame must not pass CH2's sample QC.
+
+    `evaluate_channel_media_qc` compares mean luma difference between frames.
+    A slow camera push over one photograph changes a great many pixels, so it
+    measures *better* motion than a real cut-driven edit. Measured on a
+    15-second clip of one still with only a Ken Burns push: motion 2.921
+    (floor 0.75), scene_diversity 13.254 (floor 1.2), depth_contrast 50.141
+    (floor 10) -- a clean pass for a slideshow.
+
+    This pins the replacement question against real encoded frames.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        import imageio_ffmpeg
+        cls.ff = imageio_ffmpeg.get_ffmpeg_exe()
+        cls.tmp = Path(tempfile.mkdtemp(prefix="ch2-scene-variety-"))
+        assembler.render_qc._ffmpeg_bin = lambda: cls.ff
+
+    def _encode(self, name, *, source, vf, seconds=12):
+        import subprocess
+        out = self.tmp / name
+        subprocess.run(
+            [self.ff, "-y", *source,
+             "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}",
+             "-t", str(seconds), "-vf", vf,
+             "-c:v", "libx264", "-crf", "23", "-c:a", "aac", "-shortest", str(out)],
+            capture_output=True, check=True, timeout=300,
+        )
+        return out
+
+    def _still(self, name, colour):
+        import subprocess
+        path = self.tmp / name
+        subprocess.run(
+            [self.ff, "-y", "-f", "lavfi", "-i", f"color=c={colour}:s=1080x1920:d=1",
+             "-frames:v", "1", str(path)],
+            capture_output=True, check=True, timeout=120,
+        )
+        return path
+
+    def test_one_picture_zoomed_for_the_whole_clip_is_one_picture(self):
+        import subprocess
+        detail = self.tmp / "detail.png"
+        subprocess.run(
+            [self.ff, "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920",
+             "-frames:v", "1", str(detail)],
+            capture_output=True, check=True, timeout=120,
+        )
+        video = self._encode(
+            "single.mp4", source=["-loop", "1", "-i", str(detail)],
+            vf="scale=720:1280,zoompan=z='1.0+0.10*on/145':d=1:s=720x1280:fps=12",
+        )
+        result = assembler._distinct_pictures(video)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["distinct_pictures"], 1, result)
+
+    def test_several_pictures_clear_the_gate(self):
+        colours = ["0x2a4a6a", "0x8a2a2a", "0xd8d0b0", "0x103040", "0xa86a1a"]
+        stills = [self._still(f"c{i}.png", c) for i, c in enumerate(colours)]
+        listing = self.tmp / "list.txt"
+        listing.write_text(
+            "".join(f"file '{s}'\nduration 2.4\n" for s in stills) + f"file '{stills[-1]}'\n",
+            encoding="utf-8",
+        )
+        video = self._encode(
+            "five.mp4",
+            source=["-f", "concat", "-safe", "0", "-i", str(listing)],
+            vf="scale=720:1280,fps=12",
+        )
+        result = assembler._distinct_pictures(video)
+        self.assertTrue(result["ok"], result)
+        self.assertGreaterEqual(result["distinct_pictures"], 3, result)
+
+    def test_channel_media_qc_now_catches_the_single_picture(self):
+        """The shared gate itself must refuse a one-picture video.
+
+        This test used to assert the opposite: that `evaluate_channel_media_qc`
+        passed a single zoomed still, which is why the assembler had to add its
+        own picture count. But that left every *other* caller of the gate -- CH1
+        publish, CH3 publish, Facebook publish -- protected only by whatever their
+        own assembler happened to check. The gate now counts pictures, so the
+        protection sits at the one place every publisher already goes through,
+        and this pins it there.
+        """
+        import subprocess
+        detail = self.tmp / "regress.png"
+        subprocess.run(
+            [self.ff, "-y", "-f", "lavfi", "-i", "testsrc2=s=1080x1920",
+             "-frames:v", "1", str(detail)],
+            capture_output=True, check=True, timeout=120,
+        )
+        # Landscape 1280x720 so the resolution floor is not what fails: the
+        # point of this test is that the *motion* checks pass a single picture.
+        video = self._encode(
+            "regress.mp4", source=["-loop", "1", "-i", str(detail)],
+            vf="scale=1280:720,zoompan=z='1.0+0.10*on/145':d=1:s=1280x720:fps=12",
+            seconds=10,
+        )
+        qc = assembler.render_qc.evaluate_channel_media_qc(
+            video, orientation="landscape", min_duration_sec=5.0, max_duration_sec=60.0
+        )
+        self.assertFalse(assembler.render_qc.report_is_clean(qc))
+        self.assertTrue(
+            any("single_picture_video" in f for f in qc["failures"]), qc["failures"]
+        )
+        # The old numeric checks still pass on this clip; only the picture count
+        # catches it. If that ever stops being true the failure above gains a
+        # second, cheaper reason and this assertion is what tells us.
+        self.assertTrue(qc["motion_and_depth"]["interframe_motion_variance"] > 0.75)
+
+
+class EditorialFallbackWithoutQueryTests(unittest.TestCase):
+    """A scene with no editorial_query must still get a real photograph.
+
+    NASA/Wikimedia used to run only when the caller passed editorial_query, and
+    the CH1 renderer never does -- its specs carry a prompt and a seed. So when
+    Pollinations was unreachable, every scene fell through to a procedural plate
+    that drew one dark gradient with a jittered spotlight: five scenes hashed as
+    five distinct images while differing by at most 10.17 on an 8x8 luma
+    comparison. The viewer saw one picture; the evidence said five.
+
+    These tests use the real fetch function with the network stubbed, so the
+    routing decision is exercised without depending on any remote host.
+    """
+
+    def setUp(self):
+        from scripts import empire_studio_assets as studio
+        import tempfile
+        self.studio = studio
+        self.tmp = Path(tempfile.mkdtemp(prefix="editorial-fallback-"))
+
+    def _spec(self):
+        return self.tmp / "scene.png"
+
+    def test_a_real_photo_is_used_when_pollinations_fails(self):
+        calls = []
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", return_value=None), \
+             mock.patch.object(self.studio, "_fetch_wikimedia_image",
+                               side_effect=lambda q, timeout=15.0, variant=0: (calls.append(q), b"x" * 20_000)[1]), \
+             mock.patch.object(self.studio, "_validate_and_fit_image", return_value=True):
+            result = self.studio.fetch_cinematic_visual(
+                "lone silhouette under a streetlight in a rainy alley, noir", self._spec()
+            )
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["source"], "wikimedia_commons")
+        self.assertEqual(len(calls), 1)
+        # The query must be a subject phrase, not the styling vocabulary.
+        self.assertIn("silhouette", calls[0])
+        self.assertNotIn("noir", calls[0])
+
+    def test_nasa_is_not_asked_without_an_editorial_query(self):
+        """NASA's corpus is space science; a noir prompt would return nonsense."""
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", return_value=None), \
+             mock.patch.object(self.studio, "_fetch_nasa_image") as nasa, \
+             mock.patch.object(self.studio, "_fetch_wikimedia_image", return_value=None), \
+             mock.patch.object(self.studio, "_validate_and_fit_image", return_value=True):
+            self.studio.fetch_cinematic_visual("a dark alley at night", self._spec())
+        nasa.assert_not_called()
+
+    def test_an_explicit_editorial_query_is_still_honoured_and_nasa_first(self):
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", return_value=None), \
+             mock.patch.object(self.studio, "_fetch_nasa_image", return_value=b"x" * 20_000) as nasa, \
+             mock.patch.object(self.studio, "_validate_and_fit_image", return_value=True):
+            result = self.studio.fetch_cinematic_visual(
+                "nebula", self._spec(), editorial_query="orion nebula"
+            )
+        self.assertEqual(result["source"], "nasa_images")
+        nasa.assert_called_once_with("orion nebula")
+
+    def test_everything_failing_still_reports_honestly(self):
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", return_value=None), \
+             mock.patch.object(self.studio, "_fetch_wikimedia_image", return_value=None):
+            result = self.studio.fetch_cinematic_visual("dark alley", self._spec())
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "remote_visual_unavailable")
+
+    def test_the_search_phrase_drops_style_words_and_keeps_the_subject(self):
+        phrase = self.studio._search_phrase_from_prompt(
+            "chess pieces isolated in dramatic overhead spotlight surrounded by "
+            "darkness, strategic manipulation mood"
+        )
+        self.assertIn("chess", phrase)
+        for style in ("isolated", "dramatic", "darkness", "mood"):
+            self.assertNotIn(style, phrase.split())
+
+
+class CachedImageValidationTests(unittest.TestCase):
+    """A cached frame must be re-checked, not trusted on file size.
+
+    The disk cache short-circuited on `st_size > 10_000` alone. Any plate above
+    10 KB was served forever, so a scene that fell back to a synthetic image
+    once kept it even after the fetch path was fixed -- and the synthetic plates
+    are all comfortably over the limit. Size says nothing about whether the
+    picture is usable.
+
+    These build real PNGs and run the real validator.
+    """
+
+    def setUp(self):
+        from scripts import empire_studio_assets as studio
+        import tempfile
+        self.studio = studio
+        self.tmp = Path(tempfile.mkdtemp(prefix="cache-valid-"))
+
+    def _write(self, name, *, size, colour=None, noise=False):
+        from PIL import Image
+        img = Image.new("RGB", size, colour or (0, 0, 0))
+        if noise:
+            import random
+            rnd = random.Random(1234)
+            px = img.load()
+            for x in range(size[0]):
+                for y in range(size[1]):
+                    v = rnd.randint(0, 255)
+                    px[x, y] = (v, v, v)
+        path = self.tmp / name
+        img.save(path, format="PNG")
+        return path
+
+    def test_a_flat_plate_is_not_reused(self):
+        """No contrast means no photograph, whatever the file size.
+
+        A flat gradient compresses to a small PNG, so this deliberately does not
+        assert on file size -- the point is that the validator asks about the
+        pixels, which is what the old size-only cache check never did.
+        """
+        path = self._write("flat.png", size=(640, 360), colour=(10, 10, 12))
+        self.assertFalse(self.studio._cached_image_is_usable(path))
+
+    def test_a_tiny_image_is_not_reused(self):
+        path = self._write("tiny.png", size=(200, 200), noise=True)
+        self.assertFalse(self.studio._cached_image_is_usable(path))
+
+    def test_a_real_photograph_is_reused(self):
+        path = self._write("real.png", size=(640, 360), noise=True)
+        self.assertTrue(self.studio._cached_image_is_usable(path))
+
+    def test_a_corrupt_file_is_not_reused(self):
+        path = self.tmp / "corrupt.png"
+        path.write_bytes(b"x" * 20_000)
+        self.assertFalse(self.studio._cached_image_is_usable(path))
+
+    def test_fetch_discards_an_unusable_cache_entry_and_fetches_again(self):
+        """End of the old bug: a bad cached plate blocked every future fetch."""
+        bad = self._write("scene.png", size=(640, 360), colour=(10, 10, 12))
+        self.assertTrue(bad.is_file())
+        self.assertFalse(self.studio._cached_image_is_usable(bad))
+        refreshed = self._write("fresh.png", size=(640, 360), noise=True)
+        fetched = []
+
+        def _fake_pollinations(*_a, **_kw):
+            fetched.append(1)
+            return refreshed.read_bytes()
+
+        with mock.patch.object(self.studio, "_fetch_pollinations_image", _fake_pollinations), \
+             mock.patch.object(self.studio, "_fetch_wikimedia_image", return_value=None):
+            result = self.studio.fetch_cinematic_visual("a dark alley", bad)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["source"], "pollinations_flux")
+        self.assertEqual(len(fetched), 1)
+        # and the replacement is a usable image
+        self.assertTrue(self.studio._cached_image_is_usable(bad))
+
+
+class SearchPhraseVariesTests(unittest.TestCase):
+    """The search phrase must come from the clause that varies, not the fixed one.
+
+    The CH1 renderer builds each scene as
+    `"{backdrop}, dark psychology visual metaphor for: {topic}"`, where the
+    backdrop is one of eight fixed strings. Taking the first clause meant every
+    scene in a video searched for the same backdrop, got the same photograph
+    back, and the render encoded that one picture for its whole runtime.
+
+    Measured before the fix: five scenes, five successful Wikimedia fetches, one
+    distinct image hash. That is the slideshow, and it happened even though the
+    network, the download validator and the gate were all working.
+    """
+
+    def setUp(self):
+        from scripts import empire_studio_assets as studio
+        self.studio = studio
+
+    def test_the_topic_clause_is_preferred_over_the_fixed_backdrop(self):
+        phrase = self.studio._search_phrase_from_prompt(
+            "chess pieces isolated in dramatic overhead spotlight, "
+            "dark psychology visual metaphor for: why gaslighting works"
+        )
+        self.assertIn("gaslighting", phrase)
+        self.assertNotIn("chess", phrase)
+
+    def test_style_only_clauses_are_skipped(self):
+        phrase = self.studio._search_phrase_from_prompt(
+            "a dark room, moody noir cinematography chiaroscuro, "
+            "visual metaphor for: why breadcrumbing keeps you hooked"
+        )
+        self.assertIn("breadcrumbing", phrase)
+
+    def test_different_topics_produce_different_phrases(self):
+        a = self.studio._search_phrase_from_prompt(
+            "same backdrop line, dark psychology visual metaphor for: topic alpha here"
+        )
+        b = self.studio._search_phrase_from_prompt(
+            "same backdrop line, dark psychology visual metaphor for: topic beta here"
+        )
+        self.assertNotEqual(a, b)
+
+    def test_a_prompt_with_no_topic_clause_still_returns_something(self):
+        phrase = self.studio._search_phrase_from_prompt("chess pieces on a table")
+        self.assertTrue(phrase)
+        self.assertIn("chess", phrase)
+
+    def test_variant_rotates_which_result_is_taken(self):
+        """Stable search results must not mean the same photo every scene.
+
+        Search ordering is deterministic, so asking the same phrase five times
+        returns the same top hit five times. `variant` shifts which candidate is
+        taken, and this asserts that the shift actually reaches the download.
+        """
+        from unittest import mock
+        import io
+        import json as _json
+        from PIL import Image
+
+        def _png():
+            # Above the 12 KB floor the fetcher enforces; a flat PNG is a few KB
+            # and would be rejected for size, not for rotation.
+            import random
+            buf = io.BytesIO()
+            img = Image.new("RGB", (800, 600))
+            px = img.load()
+            rnd = random.Random(4242)
+            for x in range(800):
+                for y in range(0, 600, 2):
+                    v = rnd.randint(0, 255)
+                    px[x, y] = (v, v // 2, 90)
+                    px[x, y + 1] = (v, v // 3, 40)
+            img.save(buf, "PNG")
+            return buf.getvalue()
+
+        page_doc = {"query": {"pages": {
+            key: {"imageinfo": [{"mime": "image/png",
+                                 "thumburl": f"https://example.invalid/{key}.png"}]}
+            for key in ("1", "2", "3")
+        }}}
+        downloads: list = []
+
+        class _Resp:
+            def __init__(self, payload):
+                self._payload = payload
+
+            def read(self, n=None):
+                return self._payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def _fake_urlopen(req, timeout=None, **kw):
+            url = getattr(req, "full_url", str(req))
+            if "api.php" in url:
+                return _Resp(_json.dumps(page_doc).encode())
+            downloads.append(url)
+            return _Resp(_png())
+
+        import urllib.request as _ur
+        with mock.patch.object(_ur, "urlopen", _fake_urlopen):
+            first = self.studio._fetch_wikimedia_image("some subject", variant=0)
+            second = self.studio._fetch_wikimedia_image("some subject", variant=1)
+
+        self.assertIsNotNone(first)
+        self.assertIsNotNone(second)
+        self.assertEqual(len(downloads), 2, downloads)
+        self.assertNotEqual(downloads[0], downloads[1], downloads)

@@ -48,6 +48,92 @@ if str(ROOT) not in sys.path:
 from scripts import ch2_2d_rig_engine as rig2d_engine  # noqa: E402
 from scripts import ch2_3d_blender_rig as rig3d_engine  # noqa: E402
 from scripts import ch2_render_technical_qc as render_qc  # noqa: E402
+
+
+def _distinct_pictures(video_path: Path, *, samples: int = 12) -> dict[str, Any]:
+    """Count how many genuinely different pictures a render actually shows.
+
+    `render_qc.evaluate_channel_media_qc` compares mean luma difference between
+    frames, which answers "did the pixels change" -- and a slow camera push over
+    a single still changes a great many pixels. Measured on a 15-second clip of
+    one still with only a Ken Burns push:
+
+        interframe_motion 2.921 (floor 0.75)   scene_diversity 13.254 (floor 1.2)
+        depth_contrast   50.141 (floor 10)     -> PASS
+
+    A single picture cleared every gate. That is the failure the owner keeps
+    calling ghatiya, and it is why this asks a different question: sample the
+    runtime, shrink each frame to 8x8 greyscale (which discards exactly what a
+    camera move changes and keeps the coarse shape that identifies the picture),
+    and count pictures that differ from each other by more than a push can
+    account for.
+
+    Measured on the same two files: the zoomed still -> 1 distinct picture,
+    a real 449s episode -> 7. The guard is checked in both directions before
+    it is trusted.
+    """
+    import subprocess
+
+    ffmpeg_fn = getattr(render_qc, "_ffmpeg_bin", None)
+    ffmpeg = ffmpeg_fn() if callable(ffmpeg_fn) else None
+    if not ffmpeg or not Path(video_path).is_file():
+        return {"ok": None, "reason": "ffmpeg_unavailable"}
+
+    try:
+        err = subprocess.run(
+            [ffmpeg, "-i", str(video_path)], capture_output=True, text=True, timeout=60
+        ).stderr
+        match = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", err or "")
+        if not match:
+            return {"ok": None, "reason": "duration_unreadable"}
+        duration = int(match.group(1)) * 3600 + int(match.group(2)) * 60 + float(match.group(3))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {"ok": None, "reason": "duration_unreadable"}
+    if duration <= 0:
+        return {"ok": None, "reason": "duration_unreadable"}
+
+    size = 8
+    cells = size * size
+    frames: list[list[int]] = []
+    for index in range(samples):
+        ts = duration * 0.05 + (duration * 0.90) * index / max(samples - 1, 1)
+        try:
+            proc = subprocess.run(
+                [ffmpeg, "-ss", f"{ts:.3f}", "-i", str(video_path), "-frames:v", "1",
+                 "-vf", f"scale={size}:{size}:flags=area,format=gray",
+                 "-f", "rawvideo", "-"],
+                capture_output=True, timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        frame = proc.stdout[:cells]
+        if len(frame) == cells:
+            frames.append(list(frame))
+
+    if not frames:
+        return {"ok": None, "reason": "no_frames_sampled"}
+
+    # Compare against the last *distinct* picture, not the previous sample:
+    # otherwise a slow drift accumulates and counts as new on every step, which
+    # is exactly how a zoom passes for motion.
+    threshold = 26.0
+    distinct_frames: list[list[int]] = [frames[0]]
+    for frame in frames[1:]:
+        closest = min(
+            sum(abs(a - b) for a, b in zip(frame, known)) / cells
+            for known in distinct_frames
+        )
+        if closest > threshold:
+            distinct_frames.append(frame)
+
+    return {
+        "ok": True,
+        "sampled": len(frames),
+        "distinct_pictures": len(distinct_frames),
+        "distinct_ratio": round(len(distinct_frames) / len(frames), 3),
+        "duration_seconds": round(duration, 3),
+    }
+
 from scripts import empire_premium_grade_gate as premium_gate  # noqa: E402
 from scripts import viseme_timing_engine as viseme_engine  # noqa: E402
 
@@ -873,11 +959,31 @@ def plan_expanded_cuts(
     )
     total_dur = round(sum(float(u["duration_seconds"]) for u in units), 2)
     unique_images = {str(u["image"]) for u in units if u.get("image")}
+    # Source-image variety, stated as a verdict rather than left for the reader to
+    # derive. The counts were already here (base_images_count, cut_count) but
+    # nothing said whether the ratio was acceptable, so an episode built from a
+    # handful of stills repeated across many cuts looked exactly like a properly
+    # varied one in the plan. CH1 shipped that exact failure -- a single image
+    # pushed across the frame for whole minutes scoring 100/100, because the
+    # premium gate weights presence, not variety.
+    #
+    # One distinct image per cut is the honest target: every cut shows something
+    # the previous cut did not. Below half that, the same picture is carrying most
+    # of the runtime, which is what a viewer calls a slideshow.
+    cut_count = len(units)
+    image_count = len(unique_images)
+    images_per_cut = round(image_count / cut_count, 3) if cut_count else 0.0
     return {
         "schema": "CH2_FULL_EPISODE_EXPANDED_FLOW_V1",
         "episode": full_plan["episode"],
-        "base_images_count": len(unique_images),
-        "cut_count": len(units),
+        "base_images_count": image_count,
+        "cut_count": cut_count,
+        "source_variety": {
+            "distinct_source_images": image_count,
+            "cuts": cut_count,
+            "images_per_cut": images_per_cut,
+            "reuse_suspected": bool(cut_count > 2 and images_per_cut < 0.5),
+        },
         "meets_100_plus_cuts": len(units) >= FULL_EPISODE_MIN_CUTS,
         "total_duration_seconds": total_dur,
         "within_7_to_8_min_target": min_total <= total_dur <= max_total,
@@ -1551,6 +1657,19 @@ def main(argv: list[str] | None = None) -> int:
             if not render_qc.report_is_clean(sample_qc):
                 res["ok"] = False
                 res["reason"] = "sample_channel_media_qc_failed_or_invalid"
+            else:
+                # The sample QC above measures pixel change; a camera push over
+                # one still maximises it. Count the pictures instead, so a
+                # single-image sample cannot look better than a real one.
+                variety = _distinct_pictures(out)
+                res["sample_scene_variety"] = variety
+                if variety.get("ok") is True and variety.get("distinct_pictures", 0) < 2:
+                    res["ok"] = False
+                    res["reason"] = (
+                        "sample_single_picture_video:"
+                        f"{variety.get('distinct_pictures')} distinct picture(s) "
+                        f"across {variety.get('sampled')} samples"
+                    )
         else:
             try:
                 from scripts import ch2_daily_autopilot as daily_autopilot

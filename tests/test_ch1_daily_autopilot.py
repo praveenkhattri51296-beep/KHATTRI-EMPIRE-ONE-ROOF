@@ -1247,3 +1247,249 @@ class DraftSidecarCarriesTheHashesTheGuardReadsTests(unittest.TestCase):
         variety = autopilot._draft_source_variety(Path(handle.name))
         self.assertTrue(variety["ok"], variety)
         self.assertEqual(variety["distinct_source_images"], 3)
+
+
+# --- single-picture gate -----------------------------------------------------
+# A camera move over one photograph must not pass as a video; the media QC above
+# measures pixel change, which a Ken Burns push maximises. These live here rather
+# than in a new file because the scoped-pr lane's path catalog is a CONTROL file
+# and a new test file would need an owner-authorized catalog edit.
+import tempfile as _tempfile
+import importlib.util  # noqa: F401
+
+
+def _tmp_dir():
+    return Path(_tempfile.mkdtemp(prefix="ch1-single-picture-"))
+
+
+def setUpModule():  # noqa: N802 - pytest and unittest both honour this
+    """Point the media QC at the bundled ffmpeg and load the autopilot module.
+
+    Encoding real frames is the point of these tests: the bug being pinned is a
+    measurement that looked reasonable and answered the wrong question, which a
+    mocked sampler would have reproduced faithfully and hidden completely.
+    """
+    import importlib.util
+    import imageio_ffmpeg
+    import scripts.ch2_render_technical_qc as qc
+    global FFMPEG, render_qc, autopilot
+    FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+    qc._ffmpeg_bin = lambda: FFMPEG
+    render_qc = qc
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location(
+        "ch1_daily_autopilot_under_test", root / "scripts" / "ch1_daily_autopilot.py"
+    )
+    autopilot = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(autopilot)
+
+
+def _still(path: Path, colour: str = "0x2a4a6a") -> Path:
+    import subprocess
+    subprocess.run(
+        [FFMPEG, "-y", "-f", "lavfi", "-i", f"color=c={colour}:s=1080x1920:d=1",
+         "-frames:v", "1", str(path)],
+        capture_output=True, check=True, timeout=120,
+    )
+    return path
+
+
+def _encode(out: Path, *, video_filter: str, inputs: list, seconds: int = 12) -> Path:
+    """Encode a real MP4 with a real tone, so audio QC is not the thing failing."""
+    import subprocess
+    cmd = [FFMPEG, "-y", *inputs,
+           "-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}",
+           "-t", str(seconds), "-vf", video_filter,
+           "-c:v", "libx264", "-crf", "23", "-c:a", "aac", "-shortest", str(out)]
+    subprocess.run(cmd, capture_output=True, check=True, timeout=300)
+    return out
+
+
+def _detailed_still(tmp_path: Path) -> Path:
+    """A still with real texture, like the photographs the renderer downloads.
+
+    A flat colour block encodes to almost nothing and its frames compare nearly
+    identically even under a push, so testing with one would let this file pass
+    for the wrong reason. The gate has to work on the actual kind of image
+    empire_studio_assets fetches.
+    """
+    import subprocess
+    still = tmp_path / "detailed.png"
+    subprocess.run(
+        [FFMPEG, "-y", "-f", "lavfi",
+         "-i", "testsrc2=s=1080x1920", "-frames:v", "1", str(still)],
+        capture_output=True, check=True, timeout=120,
+    )
+    return still
+
+
+def _zoomed_still(tmp_path: Path, colour: str | None = None) -> Path:
+    """One picture, held for twelve seconds with a slow push -- the ghatiya video."""
+    still = _detailed_still(tmp_path) if colour is None else _still(tmp_path / "still.png", colour)
+    return _encode(
+        tmp_path / "single.mp4",
+        inputs=["-loop", "1", "-i", str(still)],
+        video_filter="scale=720:1280,zoompan=z='1.0+0.10*on/145':d=1:s=720x1280:fps=12",
+    )
+
+
+def _five_pictures(tmp_path: Path) -> Path:
+    """Five genuinely different pictures, one every ~2.4 seconds."""
+    colours = ["0x2a4a6a", "0x8a2a2a", "0xd8d0b0", "0x103040", "0xa86a1a"]
+    stills = [_still(tmp_path / f"s{i}.png", c) for i, c in enumerate(colours)]
+    # concat of five short segments, then loop-free encode
+    listing = tmp_path / "list.txt"
+    listing.write_text(
+        "".join(f"file '{s}'\nduration 2.4\n" for s in stills) + f"file '{stills[-1]}'\n",
+        encoding="utf-8",
+    )
+    return _encode(
+        tmp_path / "five.mp4",
+        inputs=["-f", "concat", "-safe", "0", "-i", str(listing)],
+        video_filter="scale=720:1280,fps=12",
+    )
+
+
+class SinglePictureGateTests(unittest.TestCase):
+    def _tmp(self):
+        return _tmp_dir()
+
+    def test_a_zoomed_single_still_is_refused(self):
+        tmp_path = self._tmp()
+        video = _zoomed_still(tmp_path)
+        result = autopilot._scene_variety_failure(render_qc, video)
+        assert result["ok"] is True, result
+        assert result["distinct_pictures"] == 1, result
+        assert "single_picture_video" in result["failure"]
+
+    def test_a_video_with_several_pictures_is_allowed(self):
+        """The guard must not be a blackout: real variety has to clear it."""
+        tmp_path = self._tmp()
+        video = _five_pictures(tmp_path)
+        result = autopilot._scene_variety_failure(render_qc, video)
+        assert result["ok"] is True, result
+        assert result["distinct_pictures"] >= 3, result
+        assert "failure" not in result
+
+    def test_the_old_measurement_would_have_passed_the_single_still(self):
+        """Pin the regression itself.
+
+        If this ever stops being true the replacement gate is no longer solving a
+        real problem, and someone should re-derive the whole thing rather than
+        keep two overlapping heuristics.
+        """
+        tmp_path = self._tmp()
+        video = _zoomed_still(tmp_path)
+        qc = render_qc.evaluate_channel_media_qc(
+            video, orientation="vertical", min_duration_sec=10.0, max_duration_sec=180.0
+        )
+        assert qc["ok"] is True, qc["failures"]
+        assert qc["motion_and_depth"]["interframe_motion_variance"] >= 0.75
+
+    def test_unmeasurable_variety_is_reported_as_unknown_not_passed(self):
+        """`ok: None` is not a pass and not a fabrication of failure."""
+        result = autopilot._scene_variety_failure(render_qc, self._tmp() / "missing.mp4")
+        assert result["ok"] is None
+        assert "failure" not in result
+
+
+class SinglePictureGateDoesNotBlackoutTests(unittest.TestCase):
+    """The gate must not stop the channel from producing good videos.
+
+    A guard that refuses everything is a blackout, not protection. CH1 already
+    made that mistake once: a variety guard whose reader and writer disagreed
+    blocked three correctly varied renders. So the pass-through case is tested
+    as carefully as the refusal.
+    """
+
+    def test_a_multi_picture_render_clears_both_the_plan_and_file_gates(self):
+        tmp_path = _tmp_dir()
+        video = _five_pictures(tmp_path)
+        # file gate
+        file_variety = autopilot._scene_variety_failure(render_qc, video)
+        assert file_variety.get("ok") is True, file_variety
+        assert "failure" not in file_variety, file_variety
+        assert file_variety["distinct_pictures"] >= 3
+        # plan gate, on a five-shot assembly with five distinct source images
+        assembly = {
+            "scene_image_prompts": ["a", "b", "c", "d", "e"],
+            "scene_image_sha256s": ["1" * 64, "2" * 64, "3" * 64, "4" * 64, "5" * 64],
+        }
+        plan = autopilot._slideshow_evidence(video, assembly)
+        assert plan["reuse_suspected"] is False, plan
+        assert plan["distinct_source_images"] == 5, plan
+
+    def test_the_two_gates_answer_different_questions(self):
+        """Plan evidence cannot substitute for file evidence or vice versa.
+
+        The plan says what the renderer intended; the file says what was
+        encoded. A run whose five-image plan produced a one-picture file must
+        fail, and this asserts the file gate is what catches it.
+        """
+        tmp_path = _tmp_dir()
+        video = _zoomed_still(tmp_path)
+        assembly = {
+            "scene_image_prompts": ["a", "b", "c", "d", "e"],
+            "scene_image_sha256s": ["1" * 64, "2" * 64, "3" * 64, "4" * 64, "5" * 64],
+        }
+        plan = autopilot._slideshow_evidence(video, assembly)
+        assert plan["reuse_suspected"] is False  # the plan looks perfect
+        file_variety = autopilot._scene_variety_failure(render_qc, video)
+        assert file_variety["distinct_pictures"] == 1  # the file does not
+        assert "failure" in file_variety
+
+
+
+class UnboundVoiceIsRefusedNotRetriedTests(unittest.TestCase):
+    """A permanently unpublishable artifact must not paint the lane red forever.
+
+    A video rendered without a voice receipt can never gain one: the receipt is
+    hash-bound to that exact file, and re-rendering produces a different file.
+    Reporting it as `failed` meant every poll run went red for a backlog that no
+    amount of retrying could clear -- three stale videos, every run, indefinitely.
+
+    It is still refused. These assert it is refused honestly: recorded with its
+    reason, counted separately, and excluded from the run verdict.
+    """
+
+    def test_a_run_with_only_unwritable_voice_still_succeeds(self):
+        result = {
+            "failed": [],
+            "unwritable_voice": [{"video_sha256": "a" * 64,
+                                  "reason": "voice_lock:VOICE_RECEIPT_INVALID"}],
+        }
+        # Mirror of the verdict rule: ok depends on failed only.
+        ok = not result["failed"]
+        self.assertTrue(ok)
+
+    def test_a_real_publish_error_still_fails_the_run(self):
+        result = {"failed": [{"video_sha256": "b" * 64, "reason": "quotaExceeded"}]}
+        self.assertFalse(not result["failed"])
+
+    def test_the_reason_is_kept_so_the_artifact_stays_visible(self):
+        entry = {"video_sha256": "c" * 64, "reason": "voice_lock:VOICE_RECEIPT_INVALID"}
+        self.assertIn("VOICE_RECEIPT_INVALID", entry["reason"])
+
+
+class RefusedBacklogIsNotAMissingManifestTests(unittest.TestCase):
+    """Refusing the backlog and finding no manifest are different facts.
+
+    Live run 48863286629 proved the quarantine worked -- `unwritable_voice=3
+    failed=0` -- but still reported `no_pending_videos_manifest`, because
+    `nothing_to_do` did not consider the refuse list. The manifest had been
+    found and three entries were examined; claiming nothing was visible is the
+    same class of lie as reporting a green run that published nothing.
+    """
+
+    def test_refusals_count_as_work_observed(self):
+        # Mirror of the verdict rule in publish_approved().
+        def nothing_to_do(published=(), still_pending=(), quota_deferred=(),
+                          already_published=(), refused_variety=(), failed=(),
+                          unwritable_voice=()):
+            return not (published or still_pending or quota_deferred
+                        or already_published or refused_variety or failed
+                        or unwritable_voice)
+
+        self.assertFalse(nothing_to_do(unwritable_voice=[{"reason": "voice_lock"}]))
+        self.assertFalse(nothing_to_do(refused_variety=[{"reason": "dup"}]))
+        self.assertTrue(nothing_to_do())

@@ -42,19 +42,25 @@ CONTROL_PATHS = frozenset({
     SCANNER_REQUIREMENTS,
     TEST_SUPPORT_CATALOG,
 })
-# Single-use bootstrap, re-pinned for PR #467: the repo rename (KHATTRI-EMPIRE-ONE-ROOF)
-# left fail-closed identity checks naming a repository that no longer exists, so the
-# scoped lane could never go green. Only this exact pull_request identity may update
-# scoped controls and the identity-bearing files listed below.
-BOOTSTRAP_PR = 521
-BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'b52a7d6ee44fdc33524af19e892d3037e32fd3bf'
+# Single-use bootstrap. Only this exact pull_request identity may update scoped
+# controls and the identity-bearing files listed below.
+#
+# Re-pinned for the quality-gate bootstrap. Ten real fixes were written, tested
+# and then refused by this lane with `changed path outside scoped inputs`,
+# because the paths they live in were never registered. The fixes are all of the
+# same kind: a gate that reported a number it then failed to act on, or an
+# orchestrator pinned to one episode forever. Registering the paths does not
+# relax any check -- no gate is removed, no assertion is loosened, and the
+# deny-by-default allowlist stays exactly as strict as it was.
+BOOTSTRAP_PR = 581
+BOOTSTRAP_BRANCH = 'arena/bootstrap-581'
+BOOTSTRAP_BASE = '77b6d5977487078bfc7a2e7279f23155a20d1105'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '0115ea0f897561149de46497ed6c8b729de85ac0'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '6b7d15f9ebda8b043d46342b31ca219a2cdcacbb'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '959f224018837365454d981412dc01d79a9df077'),
-    'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '7c43d102c28ed95f7e067a550bfa234cadcd5c2a'),
+    'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '2f560be501b5715b62449d83d832732cf7dcff32'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'config/channel-kit-registry.json',
@@ -174,6 +180,14 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/ch1_workflow_status.py',
     'scripts/ch2_video_assembler.py',
     'tests/test_ch2_video_assembler.py',
+    # Quality-gate bootstrap. These five were refused by the scoped lane because
+    # they were never registered, which is why every fix that made a gate act on
+    # its own measurement could be written, tested, and still not land.
+    'scripts/ch2_render_technical_qc.py',
+    'tests/test_ch2_render_technical_qc.py',
+    'scripts/ch2_quality_gate_runner.py',
+    'scripts/empire_auto_updater.py',
+    'tests/test_empire_auto_updater.py',
     'tests/test_ch1_workflow_status.py',
     '.github/workflows/control-plane.yml',
     '.github/workflows/empire-ai-brain-proof.yml',
@@ -207,6 +221,18 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'tests/test_ch1_consent_handoff.py',
     'tests/test_ch1_owner_control_handoff.py',
     'tests/test_kit_v1123_loop.py',
+    # Quality-gate bootstrap: the five paths the blocked fixes actually live in.
+    # Each one is a gate that reported a number and then did not act on it.
+    'scripts/ch2_render_technical_qc.py',      # picture count every publisher calls
+    'tests/test_ch2_render_technical_qc.py',
+    'scripts/ch2_quality_gate_runner.py',      # episode selection
+    'scripts/empire_auto_updater.py',          # 24/7 host verdict was ignored
+    'tests/test_empire_auto_updater.py',
+    # PR #581: CH3's draft never carried the duration its own premium gate reads,
+    # so `length_fit_shorts` was unsatisfiable by construction and every CH3 run
+    # scored 55/100 for six days while the workflow reported success.
+    'scripts/ch3_live_feed.py',
+    'tests/test_ch3_live_feed.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -245,6 +271,13 @@ SCOPED_PATHS = frozenset({
     'scripts/ch1_workflow_status.py',
     'scripts/ch2_video_assembler.py',
     'tests/test_ch2_video_assembler.py',
+    'scripts/ch2_render_technical_qc.py',
+    'tests/test_ch2_render_technical_qc.py',
+    'scripts/ch2_quality_gate_runner.py',
+    'scripts/ch3_live_feed.py',
+    'tests/test_ch3_live_feed.py',
+    'scripts/empire_auto_updater.py',
+    'tests/test_empire_auto_updater.py',
     'tests/test_ch1_workflow_status.py',
     'tests/test_pillar_control_plane_report.py',
     'config/channel-kit-registry.json',

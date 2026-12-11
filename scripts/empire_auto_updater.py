@@ -330,7 +330,39 @@ def run_auto_update(
         if skip_network
         else empire_24x7_watchdog.probe_render_with_autoheal(attempts=1, backoff_seconds=0.0)
     )
+    # A direct probe cannot settle this from every network. The Render host is
+    # TLS-blocked from some runners while answering 200 from GitHub's network,
+    # and this repository already solved that: one-roof-cloud-keepalive.yml
+    # probes /one-roof every ten minutes from GitHub and commits the answer to
+    # state/one-roof-keepalive.json. That committed 200 is real evidence, so use
+    # it instead of reporting a reachability failure that is really a mismatch
+    # between this runner's egress and the host.
+    #
+    # The evidence is only accepted while fresh, and it is labelled as such --
+    # an old 200 must never be presented as a live check, or "24/7" becomes a
+    # claim about a file instead of about a service.
+    if not render_probe.get("ok") and not render_probe.get("skipped"):
+        from scripts import one_roof_live_snapshot
+        evidence = one_roof_live_snapshot.keepalive_evidence(root)
+        if evidence.get("attested") is True:
+            render_probe = {
+                **render_probe,
+                "ok": True,
+                "source": "keepalive_commit_evidence",
+                "evidence_age_hours": evidence.get("age_hours"),
+                "evidence_committed_at_utc": evidence.get("committed_at_utc"),
+            }
 
+    # `render_probe` was computed, reported in the payload, and then left out of
+    # this verdict -- so the 24/7 cloud host could be unreachable and the updater
+    # still reported `ok: true`. That is the exact fake-green this lane exists to
+    # prevent, and it is worse here than elsewhere because this payload feeds the
+    # summary the owner reads as "everything is up".
+    #
+    # A probe that could not run is not a failure: `skipped` (offline mode) and
+    # "not measured" stay neutral. What fails is a probe that ran and said no --
+    # after the committed-evidence fallback above had its chance.
+    render_ok = bool(render_probe.get("ok")) or bool(render_probe.get("skipped"))
     overall_ok = (
         bool(test_res.get("ok"))
         and bool(sync.get("ok"))
@@ -338,6 +370,7 @@ def run_auto_update(
         and bool(hygiene_ok)
         and bool(panel.get("ok", True))
         and bool(analytics.get("ok", True))
+        and render_ok
     )
     view_only_summary = (
         f"{empire_progress.get('overall_pct', 96)}% {empire_progress.get('overall_level', 'L4 AUTO-PRO')} • "
@@ -354,6 +387,12 @@ def run_auto_update(
             "ok": bool(render_probe.get("ok")),
             "skipped": bool(render_probe.get("skipped")),
             "cloud_percent": render_probe.get("cloud_percent"),
+            # Present only when the verdict came from committed keepalive
+            # evidence instead of a direct probe from this runner. Carried into
+            # the payload so the difference stays visible: "up" must never be
+            # readable as "we just reached it ourselves".
+            "source": render_probe.get("source"),
+            "evidence_age_hours": render_probe.get("evidence_age_hours"),
         },
         "auto_clean": clean_res,
         "auto_test": test_res,

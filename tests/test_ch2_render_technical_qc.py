@@ -325,6 +325,132 @@ class PictureCountIsPartOfTheSharedGateTests(unittest.TestCase):
         )
 
 
+class LuxuryTierMeasuresTheEncodedFileTests(unittest.TestCase):
+    """A tier that a real render cannot reach would be the CH3 55/100 bug again.
+
+    These tests build two actual MP4s with ffmpeg -- one that cuts between
+    distinct compositions, one that is a single still pushed slowly -- and
+    assert the tier separates them. No measurement is mocked.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ffmpeg = render_qc._ffmpeg_bin()
+        if not cls.ffmpeg:
+            raise unittest.SkipTest("ffmpeg unavailable")
+
+    def _render(self, tmp: Path, *, cuts: int, seconds: float) -> Path:
+        import subprocess
+
+        out = tmp / (("cut" if cuts else "still") + ".mp4")
+        pieces = []
+        for index in range(cuts or 1):
+            piece = tmp / f"p{index}.mp4"
+            lift = 40 + index * 30
+            colour = f"0x{lift:02x}{90 + index * 20:02x}{140 - index * 15:02x}"
+            # A graded scene: a dark-to-light vertical gradient plus a bright
+            # block. A single flat colour would fail the luminance gate for a
+            # reason that has nothing to do with editing, so the fixture has to
+            # look like a real composed frame.
+            gradient = (
+                "geq=r='20+200*(Y/H)':g='30+160*(Y/H)':b='60+120*(X/W)'"
+            )
+            subprocess.run(
+                [self.ffmpeg, "-y", "-f", "lavfi",
+                 "-i", f"color=c={colour}:s=720x1280:d=2:r=24",
+                 "-f", "lavfi", "-i", "sine=f=300:d=2,volume=0.8",
+                 "-vf", f"{gradient},drawbox=x={40 + index * 20}:y={100 + index * 30}"
+                        f":w=320:h=320:c=0xffffff:t=fill",
+                 "-t", "2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                 "-c:a", "aac", str(piece)],
+                capture_output=True, check=False,
+            )
+            pieces.append(piece)
+        listing = tmp / "list.txt"
+        listing.write_text(
+            "".join(f"file '{piece}'\n" for piece in pieces), encoding="utf-8")
+        subprocess.run(
+            [self.ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(listing),
+             "-t", str(seconds), "-c", "copy", str(out)],
+            capture_output=True, check=False,
+        )
+        return out
+
+    def test_a_single_still_is_not_luxury(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = self._render(Path(tmp), cuts=0, seconds=8)
+            report = render_qc.evaluate_luxury_grade(video, min_shots=6)
+            self.assertIs(report["ok"], False, report)
+            self.assertEqual(report["tier"], "NOT_LUXURY")
+            self.assertTrue(
+                any("too_few_distinct_pictures" in f for f in report["failures"]),
+                report["failures"],
+            )
+
+    def test_a_real_edit_with_six_compositions_reaches_luxury(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = self._render(Path(tmp), cuts=8, seconds=16)
+            report = render_qc.evaluate_luxury_grade(video, min_shots=6)
+            self.assertIs(report["ok"], True, report)
+            self.assertEqual(report["tier"], "LUXURY")
+            self.assertGreaterEqual(report["measurements"]["distinct_pictures"], 6)
+
+    def test_every_measurement_is_a_real_number(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = self._render(Path(tmp), cuts=8, seconds=16)
+            report = render_qc.evaluate_luxury_grade(video, min_shots=6)
+            for key in ("distinct_pictures", "cuts_per_minute", "avg_shot_change",
+                        "mean_luminance_range", "mean_colour_spread",
+                        "audio_dynamics_db", "duration_seconds"):
+                with self.subTest(key=key):
+                    self.assertIsInstance(report["measurements"][key], (int, float))
+            self.assertGreater(report["measurements"]["samples"], 8)
+
+    def test_unmeasurable_is_reported_as_unmeasured_never_as_luxury(self):
+        missing = Path(tempfile.gettempdir()) / "definitely-not-a-render.mp4"
+        self.assertEqual(render_qc.evaluate_luxury_grade(missing)["ok"], None)
+        self.assertEqual(render_qc.evaluate_luxury_grade(missing)["tier"], "UNMEASURED")
+        with mock.patch.object(render_qc, "_ffmpeg_bin", return_value=None):
+            self.assertIsNone(render_qc.evaluate_luxury_grade(missing)["ok"])
+
+    def test_channel_media_qc_fails_the_render_when_luxury_is_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = self._render(Path(tmp), cuts=0, seconds=8)
+            lenient = render_qc.evaluate_channel_media_qc(
+                video, orientation="vertical", min_duration_sec=4.0,
+                max_duration_sec=180.0, min_distinct_pictures=2,
+            )
+            strict = render_qc.evaluate_channel_media_qc(
+                video, orientation="vertical", min_duration_sec=4.0,
+                max_duration_sec=180.0, min_distinct_pictures=2, require_luxury=True,
+            )
+            self.assertEqual(lenient["luxury"], {})
+            self.assertFalse(strict["ok"], strict)
+            self.assertTrue(
+                any(f.startswith("luxury:") for f in strict["failures"]),
+                strict["failures"],
+            )
+
+    def test_brightness_alone_is_not_picture_variety_for_a_grey_silhouette(self):
+        """Pins the bug that made three palettes read as one picture.
+
+        A grey 8x8 downsample throws hue away, so three grades whose only
+        difference is colour collapse into a single silhouette. The layout
+        palette therefore has to differ in luma as well.
+        """
+        from scripts import ch3_asset_render_engine as engine
+
+        lumas = []
+        for layout, (top, bottom, _a, _b) in engine.CH3_LAYOUT_PALETTES.items():
+            luma_top = 0.2126 * top[0] + 0.7152 * top[1] + 0.0722 * top[2]
+            luma_bot = 0.2126 * bottom[0] + 0.7152 * bottom[1] + 0.0722 * bottom[2]
+            lumas.append((layout, (luma_top + luma_bot) / 2))
+        self.assertEqual(len(lumas), 3)
+        ordered = sorted(lumas, key=lambda row: row[1])
+        self.assertGreater(ordered[1][1] - ordered[0][1], 8.0, ordered)
+        self.assertGreater(ordered[2][1] - ordered[1][1], 8.0, ordered)
+
+
 class NextEpisodeSelectionTests(unittest.TestCase):
     """The workflow pinned tb-s01e01 as a literal, forever.
 

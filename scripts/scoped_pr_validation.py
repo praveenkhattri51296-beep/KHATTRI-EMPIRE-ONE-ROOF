@@ -52,14 +52,14 @@ CONTROL_PATHS = frozenset({
 # orchestrator pinned to one episode forever. Registering the paths does not
 # relax any check -- no gate is removed, no assertion is loosened, and the
 # deny-by-default allowlist stays exactly as strict as it was.
-BOOTSTRAP_PR = 586
-BOOTSTRAP_BRANCH = 'arena/bootstrap-workboard'
-BOOTSTRAP_BASE = 'aa56182653860a15000ae9b1f846f95bf47fa4c5'
+BOOTSTRAP_PR = 588
+BOOTSTRAP_BRANCH = 'arena/bootstrap-pyydeps'
+BOOTSTRAP_BASE = '8dc1148229aaade4253fddcfebf3211522dd5dc7'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', 'cdf2edacd96e4e22859c89755f8c77cc1ac3d902'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '81126ef6d55e167414636ee5d0c58bd97f2b7cf3'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '68833bf115888a0091c438d89b0bc5f1e286ffe0'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'b8a971efb7043c9217e8f31131f4dbd61c9cd8d2'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '2f560be501b5715b62449d83d832732cf7dcff32'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -242,6 +242,10 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     # mirror drifted silently and empire-auto-update's test sweep stayed red.
     'scripts/build_ultimate_workboard.py',
     'tests/test_build_ultimate_workboard.py',
+    # Next: three tests parse workflow YAML, PyYAML is installed nowhere in CI,
+    # so empire-auto-update's sweep errored on imports every single run.
+    'requirements-test.txt',
+    '.github/workflows/empire-auto-update.yml',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -290,6 +294,8 @@ SCOPED_PATHS = frozenset({
     'tests/test_ch3_live_feed_and_publish.py',
     'scripts/build_ultimate_workboard.py',
     'tests/test_build_ultimate_workboard.py',
+    'requirements-test.txt',
+    '.github/workflows/empire-auto-update.yml',
     'scripts/empire_auto_updater.py',
     'tests/test_empire_auto_updater.py',
     'tests/test_ch1_workflow_status.py',

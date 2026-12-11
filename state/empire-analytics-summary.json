@@ -1,19 +1,19 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-10T22:54:52+00:00",
+  "updated_at_utc": "2026-12-11T15:15:22+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 34,
-  "total_video_views": 1840,
-  "total_likes": 15,
+  "tracked_videos": 35,
+  "total_video_views": 1937,
+  "total_likes": 22,
   "channels": {
     "CH1": {
       "status": "OK",
       "tracked_videos": 15,
-      "channel_views": 4007,
-      "subscribers": 26,
-      "top_video_title": "The Dunning-Kruger Effect: Early, shallow exposure to a topic can produce… #shorts",
-      "top_video_views": 67
+      "channel_views": 4009,
+      "subscribers": 27,
+      "top_video_title": "Trauma Bonding: The unpredictability keeps attention locked on the other person's mood #shorts",
+      "top_video_views": 95
     },
     "CH2": {
       "status": "OK",
@@ -34,15 +34,15 @@
     },
     "Instagram": {
       "status": "OK",
-      "tracked_videos": 6,
+      "tracked_videos": 7,
       "channel_views": 0,
       "subscribers": 0,
-      "top_video_title": "How fail-closed QC gates and self-repair loops protect quality on 24/7 autonomous media pi",
+      "top_video_title": "Why dedicated sound design, typography, and color DNA build unmistakable short-form brands",
       "top_video_views": 0
     }
   },
   "self_improve": {
-    "evaluated_count": 34,
+    "evaluated_count": 35,
     "masterpieces": 0,
     "underperformer_unlist_candidates": 4,
     "measured_for_quorum": 0,

@@ -110,6 +110,36 @@ delete operation; its default is network-free dry-run, and writes require a
 private Telegram owner-chat callback bound to the exact action's SHA-256,
 followed by an ETag-bound read-before/write/read-after sequence.
 
+## Bootstrap #576 — quality-gate surface
+
+Ten fixes were written, tested and then refused by this lane with `changed path
+outside scoped inputs`, because the paths they live in were never registered.
+Every one of them is the same failure shape: **a gate that measured something
+and then did not act on it.**
+
+This bootstrap is pinned to PR #576, branch `arena/3c89366c-youtube-uploader`,
+exact base `4dcd85567679a554452aac0e62c52b0fd221c6f9`, and registers exactly five
+paths:
+
+- `scripts/ch2_render_technical_qc.py` — `evaluate_channel_media_qc` is the single
+  gate CH1 publish, CH3 publish, Facebook publish and the premium grade gate all
+  call. Its three visual checks are all satisfied by a slow push over one still
+  (measured: motion 2.921 / diversity 13.254 / contrast 50.141, every one above
+  its floor, on a clip showing one picture). It now counts distinct pictures.
+- `tests/test_ch2_render_technical_qc.py` — the test surface for that gate.
+- `scripts/ch2_quality_gate_runner.py` — the workflow pinned `tb-s01e01` as a
+  literal, so CH2 re-rendered one finished episode for five days and the dedup
+  gate correctly refused it every time while the workflow reported success.
+- `scripts/empire_auto_updater.py` — `render_probe` was computed, written into the
+  payload the owner reads, and then left out of `overall_ok`, so the updater said
+  `ok: true` while the 24/7 cloud host verdict was a failure.
+- `tests/test_empire_auto_updater.py` — the test surface for that verdict.
+
+The base control blobs are re-pinned to `4dcd855`. **No gate is relaxed:** no
+control file is removed, the allowlist stays deny-by-default, `EXCLUDED_PATHS` is
+untouched, and every fix above makes a check stricter or more honest rather than
+weaker.
+
 ## Bootstrap #422 — fourth brain surface
 
 The owner asked for a fourth free brain: Qwen weights running on a free

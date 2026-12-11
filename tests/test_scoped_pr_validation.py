@@ -890,6 +890,10 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/build_ultimate_workboard.py',
             'tests/test_build_ultimate_workboard.py',
         }
+        expected_changes |= {
+            'requirements-test.txt',
+            '.github/workflows/empire-auto-update.yml',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

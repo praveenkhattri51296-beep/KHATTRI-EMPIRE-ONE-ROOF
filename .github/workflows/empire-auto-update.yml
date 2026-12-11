@@ -40,6 +40,12 @@ jobs:
         with:
           python-version: "3.12"
 
+      # The self-test sweep imports PyYAML (three workflow-parsing tests) and
+      # nothing installed it, so every run errored on the import and the whole
+      # auto-update reported failure regardless of the repository's real state.
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements-test.txt
+
       - name: Run 24/7 Empire Auto-Updater & Self-Sync
         env:
           FREE_GPU_ENDPOINT_URL: ${{ vars.FREE_GPU_ENDPOINT_URL }}

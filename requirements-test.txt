@@ -1,3 +1,4 @@
 # Repository test runner and dependencies used by synthetic media-render integration tests.
 -r requirements-render-core.txt
 pytest==9.2.0
+pyyaml==6.0.4

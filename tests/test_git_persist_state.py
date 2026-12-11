@@ -234,7 +234,9 @@ class GitPersistStateTests(unittest.TestCase):
         required = [
             "Produce today's 1 long",
             "Publish videos approved during THIS run",
-            "Publish any already-approved videos",
+            # Renamed by the duplicate-step fix: the second publish step is now
+            # a retry that only runs when the first one failed.
+            "Retry publishing only if the step above failed",
         ]
         for prefix in required:
             step = next((x for x in steps if (x.get("name") or "").startswith(prefix)), None)
@@ -273,7 +275,7 @@ class GitPersistStateTests(unittest.TestCase):
         payload = '{"ok": false, "failed": [{"reason": "YT_CREDENTIALS not set"}]}'
 
         for prefix in ("Publish videos approved during THIS run",
-                       "Publish any already-approved videos"):
+                       "Retry publishing only if the step above failed"):
             step = next(x for x in steps if str(x.get("name", "")).startswith(prefix))
             script = re.sub(r"\$\{\{.*?\}\}", "", step["run"])
             bindir = tempfile.mkdtemp()

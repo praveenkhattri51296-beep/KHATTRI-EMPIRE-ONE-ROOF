@@ -443,6 +443,7 @@ def produce(
     manifest = _load_manifest()
     requested: list[dict[str, Any]] = []
     premium_blocked: list[dict[str, Any]] = []
+    last_slideshow: dict[str, Any] = {}
 
     jobs = [("long", scripts_result["long"], metadata["long"], video_assembler_module.LONG_SIZE)]
     for short_script, short_meta in zip(scripts_result["shorts"], metadata["shorts"]):
@@ -573,6 +574,7 @@ def produce(
                 "caption_chunks": assembly.get("chunks") if isinstance(assembly, dict) else None,
             },
         )
+        last_slideshow = _slideshow_evidence(video_path, assembly)
         premium_grade_gate.record_audit({
             "channel": "CH1",
             "ok": premium_report.get("ok"),
@@ -581,6 +583,10 @@ def produce(
             "graded_at_utc": premium_report.get("graded_at_utc"),
             "subject": slug,
             "failed_criteria": [b["criterion"] for b in premium_report.get("breakdown", []) if not b["passed"]],
+            # Recorded even on a 100/100 pass: 70 of the gate's points are
+            # presence checks, so the score alone cannot tell a real episode from
+            # a slideshow. This is the number that can.
+            "slideshow": last_slideshow,
         })
         if not premium_report.get("ok"):
             premium_blocked.append({"slug": slug, "score": premium_report.get("score"),
@@ -688,7 +694,43 @@ def produce(
         "premium_blocked": premium_blocked,
         "approval_failures": approval_failures,
         "stage1": stage1_result,
+        # The evidence the premium score cannot carry, so a 100/100 slideshow
+        # is distinguishable from a 100/100 episode.
+        "slideshow": last_slideshow,
     }
+
+
+def _slideshow_evidence(video_path: Path, assembly: object) -> dict[str, Any]:
+    """Describe how much of this render is actually motion rather than stills.
+
+    The channel renders still images with a Ken Burns push, so a "video" can be
+    entirely composed of static sources moving inside a crop. That is legitimate
+    for this format, but it has to be VISIBLE rather than inferred from a passing
+    score: the premium gate awards 70 of its 100 points to presence checks
+    (an audio stream exists, a prompt mentions the theme tokens, a title is not
+    empty, caption chunk count > 0), so a slideshow scores 100/100 and looks
+    identical to real footage in the audit trail.
+
+    This reports the ratio of distinct source images to shots, so a run that is
+    one image zoomed for eight minutes reads as 1:1 in the annotation instead of
+    hiding behind a perfect score.
+    """
+    evidence: dict[str, Any] = {"video": str(video_path)}
+    prompts = assembly.get("scene_image_prompts") if isinstance(assembly, dict) else None
+    hashes = assembly.get("scene_image_sha256s") if isinstance(assembly, dict) else None
+    shots = 0
+    if isinstance(prompts, list):
+        shots = len(prompts)
+    distinct = len(set(hashes)) if isinstance(hashes, list) and hashes else 0
+    evidence["shots"] = shots
+    evidence["distinct_source_images"] = distinct
+    if shots and distinct:
+        evidence["images_per_shot"] = round(distinct / shots, 3)
+    # A ratio of 1.0 means every shot is a different source image; well below
+    # that means the same picture is being reused, which is what reads as
+    # "ghatiya" to a viewer no matter what the score says.
+    evidence["reuse_suspected"] = bool(shots > 2 and distinct and (distinct / shots) < 0.5)
+    return evidence
 
 
 def publish_approved() -> dict[str, Any]:
@@ -955,6 +997,12 @@ def _emit_produce_annotation(result: dict[str, Any]) -> None:
         failed = blocked[0].get("failed")
         if isinstance(failed, list) and failed:
             parts.append("failed_criteria=%s" % ",".join(str(x) for x in failed)[:160])
+    slideshow = result.get("slideshow") or {}
+    if isinstance(slideshow, dict) and slideshow.get("shots"):
+        parts.append("shots=%d" % slideshow.get("shots", 0))
+        parts.append("distinct_images=%d" % slideshow.get("distinct_source_images", 0))
+        if slideshow.get("reuse_suspected"):
+            parts.append("SOURCE_IMAGE_REUSE_SUSPECTED")
     if not requested and blocked:
         level, title = "warning", "CH1 PRODUCE nothing became publishable"
     elif not requested:

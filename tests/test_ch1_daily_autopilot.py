@@ -1004,3 +1004,55 @@ class ArtifactDiskProbeTests(unittest.TestCase):
             })
         self.assertIn("manifests_on_disk=0", buffer.getvalue())
         self.assertIn("runtime_dir=False", buffer.getvalue())
+
+
+class SlideshowEvidenceTests(unittest.TestCase):
+    """A 100/100 score cannot tell an episode from a slideshow.
+
+    The premium gate weights 70 of its 100 points on presence checks -- an audio
+    stream exists, the theme tokens appear in a prompt, the title is non-empty,
+    the caption chunk count is above zero. Every one of those passes for a still
+    image pushed across the frame for whole minutes. So the score is recorded
+    alongside evidence of how much of the render is actually distinct imagery,
+    and the annotation says SOURCE_IMAGE_REUSE_SUSPECTED when the same picture is
+    being reused.
+    """
+
+    def test_one_image_reused_across_many_shots_is_flagged(self):
+        evidence = autopilot._slideshow_evidence(
+            Path("/tmp/v.mp4"),
+            {"scene_image_prompts": ["a"] * 10, "scene_image_sha256s": ["h1"]},
+        )
+        self.assertEqual(evidence["shots"], 10)
+        self.assertEqual(evidence["distinct_source_images"], 1)
+        self.assertAlmostEqual(evidence["images_per_shot"], 0.1)
+        self.assertTrue(evidence["reuse_suspected"])
+
+    def test_one_distinct_image_per_shot_is_not_flagged(self):
+        evidence = autopilot._slideshow_evidence(
+            Path("/tmp/v.mp4"),
+            {"scene_image_prompts": ["a", "b", "c"], "scene_image_sha256s": ["h1", "h2", "h3"]},
+        )
+        self.assertEqual(evidence["distinct_source_images"], 3)
+        self.assertFalse(evidence["reuse_suspected"])
+
+    def test_missing_assembly_evidence_does_not_raise(self):
+        for assembly in (None, {}, {"scene_image_prompts": None}):
+            evidence = autopilot._slideshow_evidence(Path("/tmp/v.mp4"), assembly)
+            self.assertFalse(evidence["reuse_suspected"])
+
+    def test_the_annotation_reports_the_counts_and_the_flag(self):
+        import io
+        from contextlib import redirect_stdout
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            autopilot._emit_produce_annotation({
+                "dry_run": False, "requested": [{"kind": "long"}],
+                "premium_blocked": [], "approval_failures": [],
+                "slideshow": {"shots": 10, "distinct_source_images": 1,
+                              "reuse_suspected": True},
+            })
+        output = buffer.getvalue()
+        self.assertIn("shots=10", output)
+        self.assertIn("distinct_images=1", output)
+        self.assertIn("SOURCE_IMAGE_REUSE_SUSPECTED", output)

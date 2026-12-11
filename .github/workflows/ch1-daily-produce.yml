@@ -59,6 +59,45 @@ jobs:
       - name: Install render dependencies
         run: pip install -r requirements-render.txt
 
+      # Whether the channel can fetch a real photograph is not something to
+      # guess at. When Pollinations, NASA and Wikimedia are all unreachable the
+      # renderer falls back to a procedural plate, and the fallback's plates all
+      # look alike -- measured 0.89-10.17 apart on an 8x8 luma scale against a
+      # 26.0 threshold, while hashing as distinct images. That is how a slideshow
+      # passes every evidence check. This records the actual reachability every
+      # cycle as an annotation, so a run that produced synthetic plates says so
+      # instead of leaving it to be inferred from a video nobody watched.
+      - name: Probe visual sources (evidence, never fatal)
+        continue-on-error: true
+        run: |
+          python - <<'PROBE'
+          import json, sys, urllib.request
+          sys.path.insert(0, ".")
+          results = {}
+          # Pollinations: the primary source.
+          try:
+              req = urllib.request.Request(
+                  "https://image.pollinations.ai/prompt/noir%20alley?width=256&height=256",
+                  headers={"User-Agent": "KhattriEmpireProbe/1.0"},
+              )
+              with urllib.request.urlopen(req, timeout=25) as r:
+                  results["pollinations"] = f"ok:{len(r.read(4096))}b"
+          except Exception as exc:
+              results["pollinations"] = f"fail:{type(exc).__name__}"
+          # Wikimedia: the editorial fallback the studio now always tries.
+          try:
+              from scripts import empire_studio_assets as studio
+              phrase = studio._search_phrase_from_prompt(
+                  "lone silhouette under a streetlight in a rainy alley, noir"
+              )
+              data = studio._fetch_wikimedia_image(phrase)
+              results["wikimedia"] = f"ok:{len(data)//1024}kb" if data else "fail:empty"
+              results["wikimedia_phrase"] = phrase
+          except Exception as exc:
+              results["wikimedia"] = f"fail:{type(exc).__name__}"
+          print("::notice::visual_sources " + json.dumps(results))
+          PROBE
+
       - name: Produce today's 1 long + 2 shorts and request Telegram approval (with self-heal retry)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

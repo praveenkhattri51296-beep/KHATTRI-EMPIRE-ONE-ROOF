@@ -110,7 +110,7 @@ delete operation; its default is network-free dry-run, and writes require a
 private Telegram owner-chat callback bound to the exact action's SHA-256,
 followed by an ETag-bound read-before/write/read-after sequence.
 
-## Bootstrap #582 — CH3 draft surface
+## Bootstrap #581 — CH3 draft surface
 
 CH3's draft never carried `duration_seconds`, and the premium grade gate's
 `length_fit_shorts` criterion requires `10.0 <= duration_seconds <= 180.0`. The

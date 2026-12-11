@@ -871,7 +871,7 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_empire_auto_updater.py',
         }
         expected_changes |= {
-            # PR #582: CH3's draft never carried the duration its own premium gate
+            # PR #581: CH3's draft never carried the duration its own premium gate
             # reads, so `length_fit_shorts` was unsatisfiable by construction.
             'scripts/ch3_live_feed.py',
             'tests/test_ch3_live_feed.py',

@@ -362,7 +362,7 @@ jobs:
           # orchestrator pinned to one episode forever. Registering the paths does not
           # relax any check -- no gate is removed, no assertion is loosened, and the
           # deny-by-default allowlist stays exactly as strict as it was.
-          BOOTSTRAP_PR = 582
+          BOOTSTRAP_PR = 581
           BOOTSTRAP_BRANCH = 'arena/bootstrap-581'
           BOOTSTRAP_BASE = '77b6d5977487078bfc7a2e7279f23155a20d1105'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
@@ -538,7 +538,7 @@ jobs:
               'scripts/ch2_quality_gate_runner.py',      # episode selection
               'scripts/empire_auto_updater.py',          # 24/7 host verdict was ignored
               'tests/test_empire_auto_updater.py',
-              # PR #582: CH3's draft never carried the duration its own premium gate reads,
+              # PR #581: CH3's draft never carried the duration its own premium gate reads,
               # so `length_fit_shorts` was unsatisfiable by construction and every CH3 run
               # scored 55/100 for six days while the workflow reported success.
               'scripts/ch3_live_feed.py',

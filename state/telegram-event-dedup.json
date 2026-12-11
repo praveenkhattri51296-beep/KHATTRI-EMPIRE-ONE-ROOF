@@ -324,6 +324,12 @@
       "status": "ERROR",
       "ts": 1796473222.429099
     },
+    "d1b0c22087f681baca64f4c0": {
+      "event": "Pipeline Error",
+      "lane": "CH1 (UNFORTUNATELY HUMAN)",
+      "status": "ERROR",
+      "ts": 1797016747.856605
+    },
     "d6a9f9095181966787e5bb61": {
       "event": "100% L5 GOD TIER \u2022 Reel",
       "lane": "INSTAGRAM",

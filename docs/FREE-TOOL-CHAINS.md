@@ -1,6 +1,6 @@
 # FREE TOOL FALLBACK CHAINS — only what is really wired
 
-Generated `2026-12-12T07:54:27+00:00` · **4/4 chains have a live hop** · **3 failover-tested** · paid service used: **False**
+Generated `2026-12-12T10:35:52+00:00` · **4/4 chains have a live hop** · **3 failover-tested** · paid service used: **False**
 
 | Chain | Live now | Backup | Failover test |
 |---|---|---|---|
@@ -20,6 +20,7 @@ Generated `2026-12-12T07:54:27+00:00` · **4/4 chains have a live hop** · **3 f
 | Groq free tier | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | same adapter module, OpenAI-compatible endpoint |
 | GitHub Models | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | token is host-pinned; refused off models.github.ai |
 | Qwen on free Kaggle/Colab T4 (own tunnel) | **WIRED_NO_KEY** | `scripts/qwen_local_brain.py` | weights verified from HF at run time; tunnel is the owner's free T4 |
+| FreeLLMAPI gateway (own tunnel, 87 free providers) | **WIRED_NO_KEY** | `scripts/free_llm_adapter.py` | opt-in last hop; gateway holds its own provider keys, MIT, self-hosted |
 
 ### gpu_render — render keyframes and motion on free compute
 
@@ -49,7 +50,7 @@ Generated `2026-12-12T07:54:27+00:00` · **4/4 chains have a live hop** · **3 f
 
 ## Lifetime tool pins
 
-**14 tools pinned** · every pin points at a real file: **yes** · card-required tools: **none**
+**15 tools pinned** · every pin points at a real file: **yes** · card-required tools: **none**
 
 Pins live in `config/free-tool-pins.json`. Anything the owner listed but which has no adapter in this repository is recorded there under `not_pinned_because_not_present`, never as coverage.
 

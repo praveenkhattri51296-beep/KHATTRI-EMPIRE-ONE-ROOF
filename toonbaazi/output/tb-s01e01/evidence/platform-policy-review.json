@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "episode": "tb-s01e01",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "official_sources_opened": true,
+  "source_dates_recorded": true,
+  "exact_candidate_reviewed": true,
+  "conflicts_logged": true,
+  "sources": [
+    {
+      "topic": "youtube_community_guidelines",
+      "url": "https://support.google.com/youtube/answer/9288567",
+      "title": "YouTube's Community Guidelines",
+      "evidence_reference": "Full policy page opened and read 2026-12-12: spam/deceptive, sensitive (child safety, nudity, self-harm, vulgar language), violent/dangerous, regulated goods, misinformation, EDSA sections. Candidate content matches none of the prohibited categories.",
+      "checked_at": "2026-12-12T12:49:20+00:00"
+    },
+    {
+      "topic": "youtube_monetization_originality",
+      "url": "https://support.google.com/youtube/answer/1311392?hl=en",
+      "title": "YouTube channel monetization policies",
+      "evidence_reference": "Full policy page opened and read 2026-12-12 (July 15 2025 inauthentic-content update visible on page): original-and-authentic requirement, generic/repetitive and reused-content rules, and the AI-content eligibility statement. Candidate is an original episodic story with a distinct storyline per episode, not a template, slideshow or reused compilation.",
+      "checked_at": "2026-12-12T12:49:20+00:00"
+    },
+    {
+      "topic": "youtube_altered_or_synthetic_content",
+      "url": "https://support.google.com/youtube/answer/14328491",
+      "title": "Disclosing use of GenAI content",
+      "evidence_reference": "Full help page opened and read 2026-12-12: disclosure is required for realistic AI content; the page's own no-disclosure examples include non-realistic AI animation in a fully animated video. EP01 is stylized 2.5D cartoon animation of fictional events, so no GenAI disclosure is required at upload.",
+      "checked_at": "2026-12-12T12:49:20+00:00"
+    },
+    {
+      "topic": "youtube_child_safety",
+      "url": "https://support.google.com/youtube/answer/2801999",
+      "title": "Child safety policy",
+      "evidence_reference": "Full policy page opened and read 2026-12-12: sexualization, dangerous acts, maltreatment, misleading family content and cyberbullying rules, plus the audience-selection accuracy requirement. Candidate contains none of the prohibited categories; upload must set audience selection to match the family-friendly comedy.",
+      "checked_at": "2026-12-12T12:49:20+00:00"
+    },
+    {
+      "topic": "youtube_copyright",
+      "url": "https://www.youtube.com/howyoutubeworks/copyright/",
+      "title": "Copyright tools: Rightsholders and creators - How YouTube Works",
+      "evidence_reference": "Official page opened and read 2026-12-12: webform, Copyright Match Tool and Content ID enforcement description. Candidate script is owner-original and the pipeline's visuals, voices and audio are hash-bound separately by the rights-clearance gate; no third-party lyrics, clips or Content-ID-prone material appear in the script.",
+      "checked_at": "2026-12-12T12:49:20+00:00"
+    }
+  ],
+  "assessments": {
+    "candidate_content_review": "PASS",
+    "originality_and_reuse_review": "PASS",
+    "synthetic_content_disclosure_review": "PASS",
+    "child_safety_review": "PASS",
+    "copyright_risk_review": "PASS",
+    "title_thumbnail_metadata_review": "PASS"
+  },
+  "conflicts": [],
+  "conclusion": "PASS"
+}

@@ -949,6 +949,13 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/ch1_video_assembler.py',
             'tests/test_ch1_video_assembler.py',
         }
+        expected_changes |= {
+            # The dated official-policy receipt this bootstrap produces so the
+            # CH2 pre-render policy gate can verify instead of staying pending,
+            # plus the gate test that had to become hermetic once it exists.
+            'toonbaazi/output/tb-s01e01/evidence/platform-policy-review.json',
+            'tests/test_platform_policy_review_gate.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

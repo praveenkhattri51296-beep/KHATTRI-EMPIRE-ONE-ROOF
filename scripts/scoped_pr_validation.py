@@ -301,6 +301,11 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     # registration that lets the distinct-scene fix land reviewed.
     'scripts/ch1_video_assembler.py',
     'tests/test_ch1_video_assembler.py',
+    # The dated official-policy receipt this bootstrap produces so the CH2
+    # pre-render policy gate can verify instead of staying pending, plus the
+    # gate test that had to become hermetic once the receipt exists.
+    'toonbaazi/output/tb-s01e01/evidence/platform-policy-review.json',
+    'tests/test_platform_policy_review_gate.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -633,6 +638,7 @@ SCOPED_PATHS = frozenset({
     'tests/test_guardian_fixture_runner.py',
     'tests/test_guardian_probe.py',
     'tests/test_guardian_retry_policy.py',
+    'tests/test_platform_policy_review_gate.py',
     'tests/test_heartbeat_watchdog_v1140.py',
     'tests/test_kit_epoch.py',
     'tests/test_kit_v1123.py',
@@ -677,6 +683,7 @@ SCOPED_PATHS = frozenset({
     'tests/test_ch3_readiness_gate.py',
     'tests/test_v1_delete_audit.py',
     'toonbaazi/characters.json',
+    'toonbaazi/output/tb-s01e01/evidence/platform-policy-review.json',
     'toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json',
     'toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json',
     'toonbaazi/production/episodes/tb-s01e01/active-animatic-retention-packet.json',

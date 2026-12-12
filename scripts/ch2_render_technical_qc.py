@@ -417,6 +417,7 @@ def evaluate_strict_quality_gate(
     ffmpeg = _ffmpeg_bin()
     audio_stats: dict[str, Any] = {}
     motion_stats: dict[str, Any] = {}
+    picture_variety: dict[str, Any] = {}
     if ffmpeg and video_path.is_file():
         audio_stats = _measure_audio_stats(video_path, ffmpeg)
         if audio_stats["mean_volume_db"] < MIN_AUDIO_MEAN_DB:

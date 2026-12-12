@@ -52,14 +52,14 @@ CONTROL_PATHS = frozenset({
 # orchestrator pinned to one episode forever. Registering the paths does not
 # relax any check -- no gate is removed, no assertion is loosened, and the
 # deny-by-default allowlist stays exactly as strict as it was.
-BOOTSTRAP_PR = 591
-BOOTSTRAP_BRANCH = 'arena/bootstrap-backtest'
-BOOTSTRAP_BASE = 'f87e2581b1d6d7f94d5f8dcd0f03c155443fb790'
+BOOTSTRAP_PR = 595
+BOOTSTRAP_BRANCH = 'arena/bootstrap-fb'
+BOOTSTRAP_BASE = '17d19f7e1cef474e1a55d51be09ec0dcb09e4bf9'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '1570624d4feab39f38392bb8df535a8d8f99117b'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '0ce3d86d9c6a94258127eb141edee1f901b8fb60'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '46592aba19a152ced66cff9cea8e410d30abd3d4'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'a8ec975a30ca21c94371ad202eed5bbb2c0e0379'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '2f560be501b5715b62449d83d832732cf7dcff32'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -250,6 +250,10 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     # type -- so the trading lane has something that can be tested at all.
     'scripts/offline_backtest_engine.py',
     'tests/test_offline_backtest_engine.py',
+    # Next: Facebook renders were gated on their manifest only, never on the
+    # encoded MP4, so a flat video could pass every check that ran.
+    'scripts/facebook_asset_render_engine.py',
+    '.github/workflows/facebook-daily-produce.yml',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -302,6 +306,8 @@ SCOPED_PATHS = frozenset({
     '.github/workflows/empire-auto-update.yml',
     'scripts/offline_backtest_engine.py',
     'tests/test_offline_backtest_engine.py',
+    'scripts/facebook_asset_render_engine.py',
+    '.github/workflows/facebook-daily-produce.yml',
     'scripts/empire_auto_updater.py',
     'tests/test_empire_auto_updater.py',
     'tests/test_ch1_workflow_status.py',

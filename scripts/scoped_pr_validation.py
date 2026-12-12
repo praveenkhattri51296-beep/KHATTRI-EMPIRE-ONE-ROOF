@@ -45,18 +45,18 @@ CONTROL_PATHS = frozenset({
 # Single-use bootstrap. Only this exact pull_request identity may update scoped
 # controls and the identity-bearing files listed below.
 #
-# Re-pinned for the publish-gate drift audit (PR #600). #599 landed the lock; this
-# lands the check that every path to an upload call actually reads it, plus the
-# three unguarded upload helpers that check found. Same rule as before: paths are
-# registered, no check is relaxed, and the deny-by-default allowlist is unchanged.
-BOOTSTRAP_PR = 600
+# Re-pinned for PR #602: the auto-approve switch now yields to the owner lock,
+# and a read-only exposure record answers "what actually went out". Same rule as
+# every bootstrap before it -- paths are registered, no check is relaxed, and the
+# deny-by-default allowlist is unchanged.
+BOOTSTRAP_PR = 602
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'fdd84d79bd6451130d7cff92b44c6856b5f36ec7'
+BOOTSTRAP_BASE = '59a427130ef3e04e68a3391780548f9575504adc'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', '0c171b77fe0e8500c6253377d8da2bcfdda20bce'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', '3988b139fe7b66c872aa71403a01ac2b34a7b22b'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', 'edab95c0f152f31a5dcdd63282beed3757cec4e7'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '0c0b05f79da46804ab218b47713584e120ba7f7a'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '2f560be501b5715b62449d83d832732cf7dcff32'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -289,6 +289,14 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/publish_gate_drift_audit.py',
     'tests/test_publish_gate_drift_audit.py',
     'scripts/empire_auto_updater.py',
+    # Two more of the same kind: the auto-approve switch must yield to the owner
+    # lock, and the read-only exposure record must exist to answer "what went
+    # out" without guessing.
+    'scripts/ch1_telegram_publish_gate.py',
+    'tests/test_ch1_telegram_publish_gate.py',
+    'tests/test_ch1_daily_autopilot.py',
+    'scripts/publish_exposure_audit.py',
+    'tests/test_publish_exposure_audit.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -713,6 +721,10 @@ SCOPED_PATHS = frozenset({
     'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
     'scripts/publish_gate_drift_audit.py',
     'tests/test_publish_gate_drift_audit.py',
+    'scripts/ch1_telegram_publish_gate.py',
+    'tests/test_ch1_telegram_publish_gate.py',
+    'scripts/publish_exposure_audit.py',
+    'tests/test_publish_exposure_audit.py',
 })
 # Names are used only for tree metadata and absence/alias checks, not for blob
 # reads. Unknown historical aliases cannot be ruled out by this list.

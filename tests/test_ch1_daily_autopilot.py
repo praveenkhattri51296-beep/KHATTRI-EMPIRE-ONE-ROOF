@@ -82,6 +82,21 @@ def _write_bank(root: Path, topics: list[dict]) -> None:
     bank_path.write_text(json.dumps({"topics": topics}), encoding="utf-8")
 
 
+def _owner_open():
+    """Open the owner publish lock for cases about auto-approve.
+
+    auto_approve_enabled() now yields to the owner lock. The shipped LOCKED state
+    is pinned by tests/test_owner_publish_lock.py and
+    tests/test_ch1_telegram_publish_gate.py; these cases are about what the
+    autopilot does when the owner HAS authorized the lane.
+    """
+    from scripts import owner_publish_lock
+    return mock.patch.object(
+        owner_publish_lock, "evaluate",
+        return_value={"authorized": True, "state": "OWNER_AUTHORIZED", "reason": None},
+    )
+
+
 class ProduceTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -131,7 +146,7 @@ class ProduceTests(unittest.TestCase):
 
     def test_produces_three_videos_and_requests_three_approvals(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "request_approval", return_value=True) as req:
             result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
         self.assertTrue(result["ok"])
@@ -149,7 +164,7 @@ class ProduceTests(unittest.TestCase):
         must not be reported as a clean success.
         """
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "request_approval", return_value=False):
             result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
         self.assertFalse(result["ok"], "a failed approval send must not report ok:true")
@@ -170,7 +185,7 @@ class ProduceTests(unittest.TestCase):
         response body.
         """
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "request_approval", return_value=False):
             result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
         failures = result["approval_failures"]
@@ -204,7 +219,7 @@ class ProduceTests(unittest.TestCase):
         """Three failed videos must not triple the outbound API traffic."""
         calls = []
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "request_approval", return_value=False), \
              mock.patch.object(autopilot, "_telegram_send_diagnosis",
                                side_effect=lambda *a: calls.append(1) or "probe") as probe:
@@ -283,7 +298,7 @@ class ProduceTests(unittest.TestCase):
         """
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat",
                "CH1_AUTOPILOT_AUTO_APPROVE": "true"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "request_approval") as req, \
              mock.patch.object(approval_gate, "record_auto_approval",
                                return_value=True) as rec:
@@ -298,7 +313,7 @@ class ProduceTests(unittest.TestCase):
         """A failed notification must not discard a fully approved render."""
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat",
                "CH1_AUTOPILOT_AUTO_APPROVE": "true"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "record_auto_approval", return_value=False), \
              mock.patch.object(autopilot, "_telegram_send_diagnosis", return_value="probe"):
             result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
@@ -311,7 +326,7 @@ class ProduceTests(unittest.TestCase):
     def test_tap_mode_still_fails_when_the_approval_never_arrives(self):
         """With the switch OFF the Telegram tap is the only path: stay fatal."""
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "auto_approve_enabled", return_value=False), \
              mock.patch.object(approval_gate, "request_approval", return_value=False), \
              mock.patch.object(autopilot, "_telegram_send_diagnosis", return_value="probe"):
@@ -321,7 +336,7 @@ class ProduceTests(unittest.TestCase):
 
     def test_stage1_autorun_result_is_included_and_never_blocks_production(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "request_approval", return_value=True):
             result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
         self.assertTrue(result["ok"])
@@ -333,7 +348,7 @@ class ProduceTests(unittest.TestCase):
 
     def test_manifest_file_written_with_three_pending_entries(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "request_approval", return_value=True):
             autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
         manifest = json.loads(autopilot.MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -341,7 +356,7 @@ class ProduceTests(unittest.TestCase):
 
     def test_video_files_actually_exist_on_disk(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "request_approval", return_value=True):
             result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
         manifest = json.loads(autopilot.MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -383,7 +398,7 @@ class ProduceTests(unittest.TestCase):
 
     def test_forced_topic_id_is_used(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "request_approval", return_value=True):
             result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler(), forced_topic_id="sample-topic")
         self.assertEqual(result["topic_id"], "sample-topic")
@@ -588,7 +603,7 @@ class PublishApprovedTests(unittest.TestCase):
         self.assertEqual(len(result["failed"]), 1)
     def test_publish_sends_fyi_notification_when_telegram_env_is_set(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
-        with mock.patch.dict("os.environ", env, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", env, clear=True), \
              mock.patch.object(approval_gate, "poll_approvals", return_value=0), \
              mock.patch.object(approval_gate, "resend_stale_pending", return_value=0), \
              mock.patch.object(approval_gate, "is_approved", return_value=True), \
@@ -667,7 +682,7 @@ class PublishApprovedTests(unittest.TestCase):
         owner genuinely tapped Approve on. With the owner's auto-approve
         switch on, publish_approved() must still publish by consulting
         auto_approve_enabled() directly, not only through is_approved()."""
-        with mock.patch.dict("os.environ", {approval_gate.AUTO_APPROVE_ENV: "true"}, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", {approval_gate.AUTO_APPROVE_ENV: "true"}, clear=True), \
              mock.patch.object(approval_gate, "is_approved", return_value=False), \
              mock.patch.object(publisher, "publish", return_value={"ok": True, "video_id": "yt999"}) as pub:
             result = autopilot.publish_approved()
@@ -710,7 +725,7 @@ class PublishApprovedTests(unittest.TestCase):
             approved_at_publish_time["value"] = approval_gate.is_approved(video_sha)
             return {"ok": True, "video_id": "yt777"}
 
-        with mock.patch.dict("os.environ", {approval_gate.AUTO_APPROVE_ENV: "true"}, clear=True), \
+        with _owner_open(), mock.patch.dict("os.environ", {approval_gate.AUTO_APPROVE_ENV: "true"}, clear=True), \
              mock.patch.object(approval_gate, "STATE_PATH", gate_state), \
              mock.patch.object(publisher, "publish", side_effect=fake_publish) as pub:
             result = autopilot.publish_approved()
@@ -1234,7 +1249,7 @@ class LegacyUnprovenRenderIsNotUploadedTests(unittest.TestCase):
         video.write_bytes(b"x" * 2048)
         self.manifest = {"pending": {"ab" * 32: entry}}
         autopilot.MANIFEST_PATH.write_text(json.dumps(self.manifest), encoding="utf-8")
-        with mock.patch.dict("os.environ", {"CH1_AUTOPILOT_AUTO_APPROVE": "true",
+        with _owner_open(), mock.patch.dict("os.environ", {"CH1_AUTOPILOT_AUTO_APPROVE": "true",
                                             "TELEGRAM_BOT_TOKEN": "",
                                             "TELEGRAM_CHAT_ID": ""}), \
                 mock.patch.object(autopilot.approval_gate, "is_published", return_value=False), \

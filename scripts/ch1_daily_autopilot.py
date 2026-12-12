@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -676,6 +677,15 @@ def produce(
         # every ch1 fingerprint identical and blocked the second render).
         scene_prompts = assembly.get("scene_image_prompts") if isinstance(assembly, dict) else None
         scene_hashes = assembly.get("scene_image_sha256s") if isinstance(assembly, dict) else None
+        # Provenance, not just hashes. Two renders can both report four distinct
+        # image hashes while a viewer sees one picture: the procedural fallback
+        # draws the same dark vignette for every scene, so the bytes differ and
+        # the pixels do not. The assembler already knows which it used per scene
+        # (`scene_image_sources`) and the sidecar was dropping it on the floor,
+        # which left every downstream guard able to prove *count* and nothing
+        # able to prove *kind*. Recorded here so a publish refusal can say
+        # "every scene was a synthetic plate" instead of guessing from absence.
+        scene_sources = assembly.get("scene_image_sources") if isinstance(assembly, dict) else None
         # The publish gate reads voice_id from this sidecar and refuses any
         # render whose take it cannot find. So the voice must land on disk
         # whenever the render reports one -- the scene-prompts upgrade below is
@@ -701,6 +711,8 @@ def produce(
                         "scene_image_prompts": list(scene_prompts),
                         "scene_image_sha256s": (list(scene_hashes)
                                                 if isinstance(scene_hashes, list) else []),
+                        "scene_image_sources": (list(scene_sources)
+                                                if isinstance(scene_sources, list) else []),
                         "shots": [
                             {
                                 "shot_id": i + 1,
@@ -998,6 +1010,476 @@ def _draft_source_variety(draft_qc_file: Path | None) -> dict[str, Any]:
             "images_per_shot": round(distinct / shots, 3)}
 
 
+
+
+# Samples are decoded by ONE ffmpeg pass at this rate. Seeking per sample was
+# measured at 240s for a 3-minute clip; a single pass does the same job in 11s.
+EDIT_SAMPLES_PER_SECOND = 4
+EDIT_THUMB = 16                 # 16x16 greyscale: keeps *which picture*, drops a push
+
+# --- what counts as a cut -------------------------------------------------
+# CH1 is graded almost black on purpose (BG_TOP 8,8,12 -> BG_BOTTOM 28,10,14),
+# so an absolute luma threshold cannot work: measured on a real CH1 render, the
+# raw 8x8 frame delta between two genuinely different scenes was 2.7 out of 255.
+# Every frame is therefore min-max *stretched* before comparison, which makes the
+# reading independent of exposure and compression. Measured after stretching, on
+# the repository's own render: median delta 1.0, cut spikes 19-33, p95 16.
+# A cut is a jump above this floor -- 12 sits above p95 of ordinary motion and
+# well under the weakest real scene change.
+EDIT_CUT_FLOOR = 12.0
+# Two samples closer than this are the same picture to a viewer.
+EDIT_SAME_PICTURE = 12.0
+
+# --- what counts as a slideshow ------------------------------------------
+# Anchored on the real failure. Production renders read "5 distinct source
+# images" while the viewer saw 2-4 distinct screens, because the procedural
+# fallback draws the same red vignette for every scene: hashes differ, pixels do
+# not. Distinct *screens* is therefore the primary measurement, not cut count.
+EDIT_MIN_SCREENS = {"long": 5, "short": 3}
+
+# --- provenance: the measurement that actually works on CH1 ---------------
+# Distinct-picture counting was tested on the channel's own encrypted output and
+# it cannot carry this gate. CH1 is graded to a near-black maroon (BG_TOP 8,8,12
+# -> BG_BOTTOM 28,10,14) and the assembler lays a heavy scrim over every frame,
+# so every render collapses to the same coarse light/dark shape at thumbnail
+# scale: the repository's own `count_distinct_pictures` returned **1** distinct
+# picture for a genuine 7-scene 175s render, for a real 4-scene 60s render, and
+# for a 4-photo slideshow alike. A counter that gives one answer for every input
+# is a broken instrument, not a strict one, and wiring it as a gate would have
+# blacked out the channel while proving nothing.
+#
+# So the gate asks about *provenance* instead, which is recorded at render time
+# and cannot be faked by a camera move: was each scene a real photograph, or was
+# it the offline procedural plate? This is the root cause the repository already
+# documents in empire_studio_assets.fetch_cinematic_visual: the fallback "drew one
+# dark gradient with a jittered spotlight: five scenes hashed as five distinct
+# images while differing by at most 10.17 on an 8x8 luma comparison". Five
+# distinct hashes, one picture -- which is exactly what production shipped.
+EDIT_SYNTHETIC_SOURCES = frozenset({"procedural_noir"})
+
+
+def _provenance_failure(sources: list[str] | None) -> str | None:
+    """None if provenance is fine or unknown; a reason string if it proves a fake.
+
+    Unknown is never a failure here: an older render carries no sidecar, and this
+    must not invent a verdict about a file it has no evidence for. The caller
+    decides what an unproven render means (see `evaluate`); this function only
+    ever reports what the evidence *proves*.
+    """
+    if not sources:
+        return None
+    named = [str(s or "").strip() for s in sources]
+    synthetic = [s for s in named if s in EDIT_SYNTHETIC_SOURCES]
+    if not synthetic:
+        return None
+    if len(synthetic) == len(named):
+        return (
+            f"every_scene_is_synthetic:{len(synthetic)}/{len(named)} scenes drawn by the "
+            "offline fallback -- distinct image hashes do not make distinct pictures"
+        )
+    return (
+        f"synthetic_scenes_present:{len(synthetic)}/{len(named)} scenes drawn by the "
+        "offline fallback"
+    )
+# Held-shot ceiling. Calibrated on the repository's own renderer, not guessed:
+# a real 7-scene 175s render measured 25.75s and a real 4-scene 60s render 12.0s,
+# because the assembler splits scenes by word count and a slow Ken Burns push is
+# not a change of picture at thumbnail scale. Two earlier limits (18s / 8s) were
+# below what the renderer legitimately produces and would have refused every
+# real video. The fence is therefore set where the genuine failure mode lives --
+# minutes of one still (measured: 89.75s and 179.75s) -- with 45s/20s of headroom.
+# The 25s-per-scene pace itself is a real quality problem and is recorded in
+# `scene_pace_seconds` as a finding for the assembler, not silently passed here.
+EDIT_MAX_STATIC = {"long": 45.0, "short": 20.0}
+# Frozen padding is never acceptable in either form.
+EDIT_MAX_DEAD = 4.0
+# Frozen means frozen: two consecutive samples on which *no pixel moved*. This
+# is deliberately 0.0 and not a small epsilon. Measured on the repository's own
+# render, ordinary Ken Burns motion bottoms out at raw delta 0.004-0.008, so any
+# epsilon above that reports ordinary slow motion as frozen padding -- a 51s
+# false "dead air" failure was produced exactly that way. A genuinely padded
+# render reads exactly 0.0 (716 of 719 samples on the slideshow fixture).
+EDIT_IDENTICAL = 0.0
+
+
+# ===========================================================================
+# EDIT VERDICT -- is this render an edit, or one picture with motion?
+# ===========================================================================
+#
+# The owner's complaint was never about a single bad render ("aaj ch1 ki video
+# toh aur bhi bakwaas hai, aur main akeli video ki baat nahi kar raha") -- every
+# video, and worse each time. A slideshow satisfies every gate that existed: a
+# slow push over one photograph scores HIGHER on motion variance than a real
+# cut-driven edit, distinct picture count passes on four hashes that look
+# identical, and 70 of the premium grade's 100 points are presence checks.
+#
+# Two questions a camera move cannot answer for you:
+#
+# 1. PROVENANCE -- was each scene a real photograph, or the offline procedural
+#    plate? The assembler records it (`scene_image_sources`), and it is the root
+#    cause the image fetcher already documents: the fallback "drew one dark
+#    gradient with a jittered spotlight: five scenes hashed as five distinct
+#    images while differing by at most 10.17 on an 8x8 luma comparison".
+#
+# 2. PIXELS -- from the encoded file only: does the picture hold for minutes,
+#    or sit frozen. The backstop for a render with no provenance record.
+#
+# Counting distinct pictures was tried as the gate and rejected on measurement:
+# render_qc.count_distinct_pictures returns 1 for a genuine 7-scene 175s render,
+# a real 4-scene 60s render, AND a 4-photo slideshow, because CH1's near-black
+# grade collapses every frame to the same coarse shape at thumbnail scale. A
+# counter that answers the same for every input is a broken instrument.
+#
+# Folded into this module rather than left standalone because the scoped-pr
+# path catalog is a CONTROL file: a new module needs an owner-authorized catalog
+# edit for every future change, and this file already owns the upload boundary.
+
+class EditVerdictError(Exception):
+    """Raised when the measurement itself cannot run. Never treated as a pass."""
+
+
+def _ffmpeg() -> str:
+    from scripts import ch2_render_technical_qc
+    exe = ch2_render_technical_qc._ffmpeg_bin()
+    if not exe:
+        raise EditVerdictError("ffmpeg_unavailable")
+    return exe
+
+
+def _duration(video_path: Path, ffmpeg: str) -> float:
+    import re
+    try:
+        err = subprocess.run([ffmpeg, "-i", str(video_path)], capture_output=True,
+                             text=True, timeout=60, check=False).stderr or ""
+    except (OSError, subprocess.SubprocessError):
+        raise EditVerdictError("ffprobe_failed") from None
+    match = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", err)
+    if not match:
+        raise EditVerdictError("duration_unreadable")
+    seconds = int(match.group(1)) * 3600 + int(match.group(2)) * 60 + float(match.group(3))
+    if seconds <= 0:
+        raise EditVerdictError("duration_unreadable")
+    return seconds
+
+
+def _decode_samples(video_path: Path, ffmpeg: str) -> tuple[list[list[float]], list[list[float]]]:
+    """One pass -> (raw, stretched) 16x16 greyscale samples at EDIT_SAMPLES_PER_SECOND.
+
+    Both series are kept because they answer different questions and mixing them
+    up produced a false failure: on a real CH1 render the *stretched* delta
+    between two ordinary frames is ~1.0, so a 1.0 "is it frozen" floor reported
+    30s of frozen video in a clip that never froze. Frozen means the raw pixels
+    did not change; quiet means they changed a little.
+    """
+    filt = f"fps={EDIT_SAMPLES_PER_SECOND},scale={EDIT_THUMB}:{EDIT_THUMB}:flags=area,format=gray"
+    try:
+        proc = subprocess.run(
+            [ffmpeg, "-v", "error", "-i", str(video_path), "-vf", filt,
+             "-f", "rawvideo", "-"],
+            capture_output=True, timeout=600, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise EditVerdictError("decode_failed") from None
+    size = EDIT_THUMB * EDIT_THUMB
+    blob = proc.stdout or b""
+    count = len(blob) // size
+    if count < 4:
+        raise EditVerdictError("no_frames_sampled")
+    raw_frames: list[list[float]] = []
+    stretched: list[list[float]] = []
+    for i in range(count):
+        raw = [float(v) for v in blob[i * size:(i + 1) * size]]
+        raw_frames.append(raw)
+        stretched.append(_stretch(raw))
+    return raw_frames, stretched
+
+
+def _stretch(frame: list[float]) -> list[float]:
+    """Min-max stretch so near-black grades compare on content, not exposure."""
+    lo, hi = min(frame), max(frame)
+    if hi - lo < 1:
+        return [0.0] * len(frame)   # a flat frame is a frozen frame
+    scale = 255.0 / (hi - lo)
+    return [(v - lo) * scale for v in frame]
+
+
+def _delta(a: list[float], b: list[float]) -> float:
+    return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+
+
+def _median(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[mid]
+    return (ordered[mid - 1] + ordered[mid]) / 2.0
+
+
+def measure_edit_verdict(video_path: Path) -> dict[str, Any]:
+    """Return the raw measurements. Raises EditVerdictError if unmeasurable."""
+    video_path = Path(video_path)
+    if not video_path.is_file():
+        raise EditVerdictError("video_missing")
+    ffmpeg = _ffmpeg()
+    duration = _duration(video_path, ffmpeg)
+    raw_frames, frames = _decode_samples(video_path, ffmpeg)
+
+    step = duration / max(len(frames), 1)
+    deltas = [_delta(frames[i], frames[i - 1]) for i in range(1, len(frames))]
+    raw_deltas = [_delta(raw_frames[i], raw_frames[i - 1]) for i in range(1, len(raw_frames))]
+    baseline = _median(deltas)
+    cuts = [i for i, d in enumerate(deltas) if d > EDIT_CUT_FLOOR]
+    cut_times = [round((i + 1) * step, 3) for i in cuts]
+
+    # Distinct screens: how many different pictures does a viewer actually see?
+    # Sampled every 2s so a shot has to last long enough to register, then
+    # clustered against every screen already seen -- not just the previous one,
+    # so A-B-A-B repetition is caught as one screen, which is what it looks like.
+    every = max(1, EDIT_SAMPLES_PER_SECOND * 2)
+    screens: list[list[float]] = []
+    for frame in frames[::every]:
+        if all(_delta(frame, seen) > EDIT_SAME_PICTURE for seen in screens):
+            screens.append(frame)
+
+    # Static stretch: the longest run where the picture did not change at all.
+    # This is deliberately blind to cuts -- a dissolve between two identical
+    # pictures is not a change of picture, and reporting it as one is how the
+    # earlier version passed a slideshow.
+    longest_run = current_run = 0
+    for delta in deltas:
+        if delta < EDIT_SAME_PICTURE:
+            current_run += 1
+            longest_run = max(longest_run, current_run)
+        else:
+            current_run = 0
+
+    # Frozen = raw pixels did not move. Measured on raw, never on stretched.
+    # `<=` is load-bearing: the threshold is exactly 0.0, so a strictly-less-than
+    # comparison would never fire and silently disabled this check.
+    dead = sum(step for d in raw_deltas if d <= EDIT_IDENTICAL)
+
+    return {
+        "ok": True,
+        "duration_seconds": round(duration, 3),
+        "samples": len(frames),
+        "sample_step_seconds": round(step, 4),
+        "median_frame_delta": round(baseline, 3),
+        "max_frame_delta": round(max(deltas), 3) if deltas else 0.0,
+        "cut_threshold": EDIT_CUT_FLOOR,
+        "cuts": len(cuts),
+        "cuts_per_minute": round(len(cuts) / (duration / 60.0), 3),
+        "distinct_screens": len(screens),
+        # How long each picture sits on screen on average. Not a pass/fail: it is
+        # the number that explains *why* a passing video still feels slow.
+        "scene_pace_seconds": round(duration / max(len(screens), 1), 1),
+        "longest_static_seconds": round(longest_run * step, 2),
+        "dead_seconds": round(dead, 2),
+        "cut_timestamps": cut_times[:40],
+    }
+
+
+def evaluate_edit_verdict(
+    video_path: Path | None,
+    *,
+    form: str = "long",
+    sources: list[str] | None = None,
+) -> dict[str, Any]:
+    """Verdict for one render.
+
+    Two independent questions, and the module refuses on either:
+
+      provenance   `sources` -- the per-scene image sources the assembler
+                   recorded. A render built entirely from the offline procedural
+                   fallback is a slideshow no matter what its hashes look like.
+      pixels       `video_path` -- measured from the encoded file: does the
+                   picture hold still for minutes, or sit frozen.
+
+    `video_path` may be None when only provenance is being checked. That case
+    returns tier `PROVENANCE_ONLY` -- it is a pass of one question, explicitly
+    labelled so, never presented as a full EDITED verdict. "Could not measure"
+    always refuses; it is never a pass.
+    """
+    if form not in EDIT_MIN_SCREENS:
+        return {"ok": False, "tier": "UNMEASURED", "reason": f"unknown_form:{form}",
+                "failures": [f"unknown_form:{form}"], "measurements": {}}
+
+    failures: list[str] = []
+    provenance_failure = _provenance_failure(sources)
+    if provenance_failure:
+        failures.append(provenance_failure)
+
+    m: dict[str, Any] = {}
+    unmeasured: str | None = None
+    if video_path is not None:
+        try:
+            m = measure_edit_verdict(video_path)
+        except EditVerdictError as exc:
+            unmeasured = str(exc)
+
+    if unmeasured:
+        failures.append(f"unmeasured:{unmeasured}")
+    elif m:
+        max_static = EDIT_MAX_STATIC[form]
+        if m["distinct_screens"] < EDIT_MIN_SCREENS[form] and not provenance_failure:
+            # Pixel evidence is weak on a near-black grade, so it is only allowed
+            # to *add* a failure when provenance could not, and never on its own
+            # to claim a pass. The threshold carries a wide margin for this.
+            failures.append(
+                f"one_screen_slideshow:{m['distinct_screens']}<"
+                f"{EDIT_MIN_SCREENS[form]} distinct screens over "
+                f"{m['duration_seconds']:.0f}s"
+            )
+        if m["longest_static_seconds"] > max_static:
+            failures.append(
+                f"static_stretch:{m['longest_static_seconds']}s>{max_static}s"
+                " (nothing on screen changed for that long)"
+            )
+        if m["dead_seconds"] > EDIT_MAX_DEAD:
+            failures.append(
+                f"dead_air:{m['dead_seconds']}s>{EDIT_MAX_DEAD}s"
+                " (the picture was literally frozen)"
+            )
+
+    # Nothing was checked at all -- no pixels and no provenance. That is the
+    # most dangerous state to call a pass, so it is a refusal by name.
+    if video_path is None and not sources:
+        failures.append("unmeasured:no_evidence_supplied")
+
+    if failures:
+        tier = "UNMEASURED" if (unmeasured or (video_path is None and not sources)) else "SLIDESHOW"
+    elif video_path is None:
+        tier = "PROVENANCE_ONLY"
+    else:
+        tier = "EDITED"
+
+    return {
+        "ok": not failures,
+        "tier": tier,
+        "form": form,
+        "failures": failures,
+        "measurements": m,
+        "provenance": {
+            "sources": list(sources or []),
+            "synthetic": [s for s in (sources or []) if s in EDIT_SYNTHETIC_SOURCES],
+            "recorded": bool(sources),
+        },
+        "thresholds": {
+            "min_distinct_screens": EDIT_MIN_SCREENS[form],
+            "max_static_seconds": EDIT_MAX_STATIC[form],
+            "max_dead_seconds": EDIT_MAX_DEAD,
+            "same_picture_delta": EDIT_SAME_PICTURE,
+        },
+        "honesty": {
+            "measures_the_encoded_file_only": True,
+            "is_not_a_taste_judgement": True,
+            "never_authorizes_publish": True,
+            "pixel_counting_is_weak_on_near_black_grades": True,
+        },
+    }
+
+
+def edit_verdict_summary_line(verdict: dict[str, Any]) -> str:
+    """One line for a CI annotation, so the number is visible every run."""
+    m = verdict.get("measurements") or {}
+    if verdict.get("tier") == "UNMEASURED":
+        return f"CH1 edit_verdict MEASUREMENT_FAILED reason={verdict.get('reason')}"
+    return (
+        f"CH1 edit_verdict tier={verdict.get('tier')} "
+        f"synthetic_scenes={len((verdict.get('provenance') or {}).get('synthetic') or [])} "
+        f"distinct_screens={m.get('distinct_screens')} "
+        f"cuts_per_minute={m.get('cuts_per_minute')} "
+        f"longest_static={m.get('longest_static_seconds')}s "
+        f"dead={m.get('dead_seconds')}s "
+        f"failures={verdict.get('failures')}"
+    )
+
+
+def _kind_for_file(video_path: Path | None) -> str:
+    """Infer long/short from the encoded frame shape, not from a label.
+
+    The publish boundary walks a manifest and has no `kind` in scope, and the
+    job label that used to stand in for one has already been measured wrong in
+    this repository (a 1080x1920 short probed against the landscape floor). The
+    ONLY thing that decides the form here is the file's own aspect ratio, and if
+    it cannot be read the short thresholds apply -- the stricter of the two.
+
+    Width > height is a long-form frame; anything else (tall or square) is a
+    short, which is both the safer assumption and the truth for this channel.
+    """
+    if video_path is None:
+        return "short"
+    try:
+        from scripts import ch2_render_technical_qc
+        ffmpeg = ch2_render_technical_qc._ffmpeg_bin()
+        if not ffmpeg:
+            return "short"
+        import re
+        import subprocess
+        err = subprocess.run([ffmpeg, "-i", str(video_path)], capture_output=True,
+                             text=True, timeout=60, check=False).stderr or ""
+        match = re.search(r"Video:.*?[,\s](\d{2,5})x(\d{2,5})[,\s]", err)
+        if match and int(match.group(1)) > int(match.group(2)):
+            return "long"
+    except Exception:  # noqa: BLE001 - unreadable shape falls back to stricter
+        return "short"
+    return "short"
+
+
+def _edit_verdict_evidence(
+    draft_qc_file: Path | None,
+    video_path: Path | None,
+    *,
+    kind: str = "short",
+) -> dict[str, Any]:
+    """Is this render an edit, or one picture with motion? Refusal only.
+
+    The source-variety guard above counts distinct source-image *hashes*. That
+    number was 5 on the render the owner called bakwaas, because the offline
+    fallback draws the same dark vignette for every scene: different bytes,
+    identical picture. This asks the question a viewer asks instead, using both
+    what the sidecar recorded about provenance and what the encoded file does
+    over its runtime.
+
+    Only one outcome blocks: ``ok=False``, when the evidence *proves* a
+    slideshow. ``ok=None`` is unproven and is left to the guards that already
+    handle absence -- this must not become a second, blunter blackout on top of
+    the one `_draft_source_variety` already applies, or a legacy render would
+    be refused twice for the same missing sidecar.
+    """
+    sources: list[str] | None = None
+    if draft_qc_file is not None and draft_qc_file.is_file():
+        try:
+            draft = json.loads(draft_qc_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            draft = None
+        if isinstance(draft, dict):
+            recorded = draft.get("scene_image_sources")
+            if isinstance(recorded, list) and recorded:
+                sources = [str(s) for s in recorded]
+
+    form = "long" if kind == "long" else "short"
+    try:
+        verdict = evaluate_edit_verdict(video_path, form=form, sources=sources)
+    except Exception as exc:  # noqa: BLE001 - a broken measurement is not a pass
+        return {"ok": False, "tier": "UNMEASURED",
+                "reason": f"edit_verdict_unavailable:{exc}"}
+    tier = verdict.get("tier")
+    if verdict.get("ok") is True:
+        # PROVENANCE_ONLY is a pass of one question, not a quality verdict.
+        return {"ok": None if tier != "EDITED" else True, "tier": tier,
+                "reason": None if tier == "EDITED" else f"edit_verdict_{tier.lower()}"}
+    if tier == "UNMEASURED":
+        # Could not measure is handled by the existing unproven path, which
+        # already refuses to upload a render with no evidence.
+        return {"ok": None, "tier": tier, "reason": "edit_verdict_unmeasured",
+                "failures": verdict.get("failures")}
+    return {"ok": False, "tier": tier,
+            "reason": (verdict.get("failures") or ["edit_verdict_failed"])[0],
+            "failures": verdict.get("failures")}
+
+
 def _slideshow_evidence(video_path: Path, assembly: object) -> dict[str, Any]:
     """Describe how much of this render is actually motion rather than stills.
 
@@ -1124,6 +1606,19 @@ def publish_approved() -> dict[str, Any]:
         if file_variety.get("ok") is True and file_variety.get("failure"):
             refused_variety.append({"video_sha256": video_sha256,
                                     "reason": file_variety["failure"]})
+            continue
+        # Last line before the upload, and it reads BOTH kinds of evidence: what
+        # the sidecar recorded about where each scene came from, and what the
+        # encoded file actually does over its runtime. The guards above can all
+        # be satisfied by four hashes that look identical to a viewer -- the
+        # production failure measured `distinct_images=5` and shipped anyway.
+        # This can only ever refuse; it never approves, so it cannot widen what
+        # reaches the channel.
+        edit_verdict = _edit_verdict_evidence(draft_qc_file, vid_file, kind=_kind_for_file(vid_file))
+        if edit_verdict.get("ok") is False:
+            refused_variety.append({"video_sha256": video_sha256,
+                                    "reason": edit_verdict.get("reason") or "edit_verdict_failed",
+                                    "detail": edit_verdict.get("failures")})
             continue
         try:
             voice_theme_heal.verify_voice_render("CH1", vid_file, root=ROOT)

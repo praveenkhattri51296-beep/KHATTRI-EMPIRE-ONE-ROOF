@@ -252,6 +252,7 @@ def publish_video(
     dry_run: bool = False,
     root: Path = ROOT,
     require_strict_qc: bool = True,
+    require_luxury: bool = True,
 ) -> dict[str, Any]:
     root = Path(root).resolve()
     readiness = facebook_readiness_gate.evaluate(root)
@@ -346,9 +347,20 @@ def publish_video(
     if any(isinstance(r, dict) and r.get("video_sha256") == digest for r in (dedup_state.get("sent_renders") or [])):
         raise FacebookPublishRefused("persistent_dedup_blocked:duplicate_video_sha256")
 
+    # Last line of defence: measure the exact bytes about to be uploaded. The
+    # renderer already does this, but the renderer is not the only way a file can
+    # reach this function (--video is accepted from the CLI and a manifest can be
+    # pre-existing), and a graded manifest is not a graded video. An
+    # unmeasurable file is refused, never waved through.
+    media_qc: dict[str, Any] = {}
     if require_strict_qc:
         media_qc = ch2_render_technical_qc.evaluate_channel_media_qc(
-            video_path, orientation="vertical", min_duration_sec=10.0, max_duration_sec=180.0
+            video_path,
+            orientation="vertical",
+            min_duration_sec=10.0,
+            max_duration_sec=180.0,
+            min_distinct_pictures=6 if require_luxury else 2,
+            require_luxury=require_luxury,
         )
         if not media_qc.get("ok"):
             raise FacebookPublishRefused(f"strict_media_qc_failed:{media_qc.get('failures')}")
@@ -416,6 +428,13 @@ def publish_video(
             "page_post_text_preserved": True,
             "page_post_text_sha256": hashlib.sha256(upload_description.encode("utf-8")).hexdigest(),
             "recommended_caption_applied": False,
+            "media_qc": {
+                "measured_encoded_file": True,
+                "verdict": media_qc.get("verdict"),
+                "luxury_tier": (media_qc.get("luxury") or {}).get("tier"),
+                "audio_stats": media_qc.get("audio_stats"),
+                "picture_variety": media_qc.get("picture_variety"),
+            },
         }
     except urllib.error.HTTPError as exc:
         try:
@@ -472,6 +491,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--description", help="accepted only when it exactly matches the CH2 release-bound page copy")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--verify-creds", action="store_true")
+    parser.add_argument(
+        "--no-require-luxury", action="store_true",
+        help="diagnostics only: grade motion/audio without the measured luxury tier",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -481,6 +504,7 @@ def main(argv: list[str] | None = None) -> int:
             title=args.title,
             description=args.description,
             dry_run=args.dry_run,
+            require_luxury=not args.no_require_luxury,
         )
         if args.verify_creds:
             cred_check = verify_credentials()

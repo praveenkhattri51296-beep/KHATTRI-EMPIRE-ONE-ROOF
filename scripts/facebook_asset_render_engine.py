@@ -49,6 +49,45 @@ def _load_sibling(name: str):
     return module
 
 
+def _measure_encoded_variant(out_path: Path, *, require_luxury: bool) -> dict[str, Any]:
+    """Grade the file that would actually be posted, not the manifest about it.
+
+    Every previous Facebook gate in this repo read a JSON document and then
+    reported the render as sound. A manifest cannot be too quiet, cannot be a
+    single still for twenty seconds, and cannot be a slow push over one image --
+    so none of those things could ever fail here. This measures the encoded MP4
+    with the same deterministic CH3 media QC (audio loudness, motion, scene
+    diversity, distinct pictures, and optionally the measured luxury tier).
+
+    ``ok`` is True only for a real PASS. An unmeasurable file (no ffmpeg, no
+    decodable frames) is a failure, never a pass: "could not tell" is exactly
+    the video the owner does not want published.
+    """
+    if not out_path.is_file() or out_path.stat().st_size <= 0:
+        return {"ok": False, "reason": "encoded_variant_missing", "failures": ["encoded_variant_missing"]}
+    try:
+        media_qc = _load_sibling("ch2_render_technical_qc.py")
+    except Exception as exc:  # noqa: BLE001 - an unavailable gate is a closed hold
+        return {
+            "ok": False,
+            "reason": "media_qc_module_unavailable",
+            "failures": [f"media_qc_module_unavailable:{type(exc).__name__}"],
+        }
+    report = media_qc.evaluate_channel_media_qc(
+        out_path,
+        orientation="vertical",
+        min_duration_sec=10.0,
+        max_duration_sec=180.0,
+        min_distinct_pictures=6 if require_luxury else 2,
+        require_luxury=require_luxury,
+    )
+    return report if isinstance(report, dict) else {
+        "ok": False,
+        "reason": "media_qc_report_invalid",
+        "failures": ["media_qc_report_invalid"],
+    }
+
+
 def _sha256(path: Path) -> str | None:
     try:
         digest = hashlib.sha256()
@@ -176,7 +215,10 @@ def _atomic_write_json(path: Path, value: dict[str, Any]) -> None:
 
 
 def render_facebook_variant(
-    *, root: Path = ROOT, output_path: Path | None = None
+    *,
+    root: Path = ROOT,
+    output_path: Path | None = None,
+    require_luxury: bool = True,
 ) -> dict[str, Any]:
     root = Path(root).resolve()
     eligible = facebook_crosspost_engine.eligible_source_assets(root)
@@ -386,6 +428,31 @@ def render_facebook_variant(
         out_path.unlink(missing_ok=True)
         return {"ok": False, "state": "QUALITY_GATE_REJECTED", "rendered": False, "qc": qc}
 
+    # The manifest gate above judges the paperwork. This one measures the encoded
+    # file: audio loudness, motion, scene diversity, distinct pictures, and the
+    # luxury tier. A flat, quiet, or single-picture cut deletes here instead of
+    # reaching the Page queue.
+    media_qc = _measure_encoded_variant(out_path, require_luxury=require_luxury)
+    if media_qc.get("ok") is not True:
+        out_path.unlink(missing_ok=True)
+        return {
+            "ok": False,
+            "state": "MEDIA_QC_REJECTED",
+            "rendered": False,
+            "media_qc": media_qc,
+            "failures": list(media_qc.get("failures") or []),
+            "publishing_performed": False,
+        }
+    manifest["media_qc_state"] = "PASS_ENCODED_FILE_MEASURED"
+    manifest["media_qc"] = {
+        "ok": True,
+        "verdict": media_qc.get("verdict"),
+        "luxury_tier": (media_qc.get("luxury") or {}).get("tier"),
+        "audio_stats": media_qc.get("audio_stats"),
+        "picture_variety": media_qc.get("picture_variety"),
+        "failures": [],
+    }
+
     first_post_manifest = {
         "schema": "FACEBOOK_FIRST_POST_MANIFEST_V1",
         "post_id": post_id,
@@ -432,6 +499,7 @@ def render_facebook_variant(
         "variant_manifest_path": str(variant_rel).replace("\\", "/"),
         "video_sha256": rendered_hash,
         "qc": qc,
+        "media_qc": manifest["media_qc"],
         "external_network_calls": 0,
         "publishing_performed": False,
     }
@@ -439,8 +507,10 @@ def render_facebook_variant(
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    output = Path(argv[0]) if argv else None
-    report = render_facebook_variant(output_path=output)
+    require_luxury = "--no-require-luxury" not in argv
+    argv = [a for a in argv if a != "--no-require-luxury"]
+    output = Path(argv[0]) if argv and not argv[0].startswith("-") else None
+    report = render_facebook_variant(output_path=output, require_luxury=require_luxury)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0 if report.get("ok") else 1
 

@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-12T05:01:14+00:00",
+  "updated_at_utc": "2026-12-12T09:41:52+00:00",
   "ok": true,
   "repository_ok": true,
   "cloud_host": {
@@ -10,11 +10,11 @@
   },
   "empire_progress": {
     "production_avg_pct": 87,
-    "infra_pct": 100,
-    "overall_pct": 94,
+    "infra_pct": 92,
+    "overall_pct": 90,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "94% L4 AUTO-PRO \u2022 296 PASS \u2022 75/75 Sync \u2022 CI 11/11 \u2022 Cloud ATTESTED",
+  "view_only_summary": "90% L4 AUTO-PRO \u2022 300 PASS \u2022 75/75 Sync \u2022 CI 11/11 \u2022 PublishLock OK \u2022 Cloud ATTESTED",
   "render_probe": {
     "ok": true,
     "skipped": false,
@@ -30,7 +30,7 @@
   "auto_test": {
     "ok": true,
     "skipped": false,
-    "tests_ran": 296,
+    "tests_ran": 300,
     "returncode": 0
   },
   "ci_contract_audit": {
@@ -44,6 +44,26 @@
     "invalid_json_files": [],
     "ch1_protected_intact": true
   },
+  "publish_gate_drift": {
+    "schema": "EMPIRE_PUBLISH_GATE_DRIFT_V1",
+    "generated_at_utc": "2026-12-12T09:41:35.951538+00:00",
+    "ok": true,
+    "gates_checked": 6,
+    "locked_lanes": [
+      "ch1",
+      "ch2",
+      "ch3",
+      "facebook",
+      "instagram"
+    ],
+    "findings": [],
+    "honesty": {
+      "static_ast_analysis_only": true,
+      "proves_a_locked_lane_publishes_nothing": false,
+      "proves_the_lock_is_the_only_path_to_upload": false,
+      "note": "Confirms every publish entry point consults the lock first and the lock is well formed. It cannot prove a determined caller with credentials will not call the provider directly."
+    }
+  },
   "tight_sync_score": "75/75",
   "allocated_crew_sum": 200,
   "hygiene_ok": true,
@@ -55,28 +75,28 @@
   "ch3_feed_count": 7,
   "free_gpu_mode": "CACHED_GPU_KEYFRAMES",
   "token_lifecycle": {
-    "ok": true,
-    "healthy_count": 6,
+    "ok": false,
+    "healthy_count": 5,
     "configured_count": 6
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
     "tracked_videos": 36,
-    "total_video_views": 2268
+    "total_video_views": 2418
   },
   "live_signal_count": 7,
   "top_live_signals": [
     {
       "source": "NASA Breaking",
-      "title": "Historical Wind Tunnel Gallery"
+      "title": "APOD: 2026 December 12 \u2013 Phaethon\u2019s Brood"
     },
     {
       "source": "BBC Technology",
-      "title": "Ryanair reports data breach, affecting half a million passengers"
+      "title": "Ryanair and Jet2 hit by data breach on 575,000 passengers"
     },
     {
       "source": "Hacker News",
-      "title": "Cosmopolitan v5.0"
+      "title": "How Diplomats See the World"
     },
     {
       "source": "MIT News AI & Tech",
@@ -92,7 +112,7 @@
     },
     {
       "source": "NASA Breaking",
-      "title": "Basic Object Motion"
+      "title": "Historical Wind Tunnel Gallery"
     }
   ],
   "honesty_boundaries": {

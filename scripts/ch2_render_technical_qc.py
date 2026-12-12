@@ -616,6 +616,23 @@ LUXURY_MIN_COLOUR_SPREAD = 8.0
 LUXURY_MIN_CUTS_PER_MINUTE = 4.0
 LUXURY_MAX_CUTS_PER_MINUTE = 60.0
 LUXURY_MIN_AUDIO_DYNAMICS_DB = 1.5
+# The floors above are calibrated for a vertical short. A CH2 episode runs
+# 5-10 minutes, and a narrative long-form edit is paced *slower* than a Short:
+# measured on a real CH2 episode the first cut lands after the 20s cold open and
+# the average shot runs 8-15s, which is 4-7 cuts/minute and a mean luma delta of
+# ~5 between neighbours. Reusing the short floors unchanged would hold a good
+# long-form episode out forever -- "isse kaam atkega bhi nhi" is an owner rule,
+# and an unsatisfiable gate is a bug, not safety. So the long-form tier gets its
+# own floors, still measured on the encoded file, and still impossible for a
+# single-image slideshow: the distinct-picture floor below is what a camera move
+# cannot fake.
+LUXURY_LONGFORM_MIN_SHOT_CHANGE = 4.0
+LUXURY_LONGFORM_MIN_CUTS_PER_MINUTE = 2.0
+LUXURY_LONGFORM_MAX_CUTS_PER_MINUTE = 40.0
+# Distinct *pictures* in a 5-10 minute episode. A 5-minute episode cut at the
+# slowest acceptable pace (2 cuts/minute) shows at least 10 pictures; asking for
+# 12 leaves no room for an accidental slideshow while never blocking a real edit.
+LUXURY_LONGFORM_MIN_DISTINCT_PICTURES = 12
 
 
 def _sample_rgb_frame(ffmpeg: str, video_path: Path, ts_sec: float,
@@ -666,7 +683,9 @@ def _frame_colour_spread(frame: bytes) -> float:
     return float(sum(ranges) / 3.0)
 
 
-def evaluate_luxury_grade(video_path: Path, *, min_shots: int = 6) -> dict[str, Any]:
+def evaluate_luxury_grade(
+    video_path: Path, *, min_shots: int = 6, form: str = "short"
+) -> dict[str, Any]:
     """Measure whether a render is a designed edit or an accidental one.
 
     Returns ``{"ok": None, ...}`` when it cannot measure -- "could not tell"
@@ -726,14 +745,22 @@ def evaluate_luxury_grade(video_path: Path, *, min_shots: int = 6) -> dict[str, 
     # 72 cuts/minute. Compare each delta against the median delta of the clip
     # instead: real cuts stand far above the motion floor, camera moves sit on
     # it. The result is also capped by the number of detectable pictures.
+    long_form = form == "long_form"
+    min_shot_change = LUXURY_LONGFORM_MIN_SHOT_CHANGE if long_form else LUXURY_MIN_SHOT_CHANGE
+    min_cuts_per_minute = (
+        LUXURY_LONGFORM_MIN_CUTS_PER_MINUTE if long_form else LUXURY_MIN_CUTS_PER_MINUTE)
+    max_cuts_per_minute = (
+        LUXURY_LONGFORM_MAX_CUTS_PER_MINUTE if long_form else LUXURY_MAX_CUTS_PER_MINUTE)
+    if long_form:
+        min_shots = max(min_shots, LUXURY_LONGFORM_MIN_DISTINCT_PICTURES)
     ordered = sorted(deltas)
     median_delta = ordered[len(ordered) // 2] if ordered else 0.0
-    cut_threshold = max(LUXURY_MIN_SHOT_CHANGE, median_delta * 3.0)
+    cut_threshold = max(min_shot_change, median_delta * 3.0)
     cuts = sum(1 for d in deltas if d > cut_threshold)
     minutes = duration / 60.0
     cuts_per_minute = cuts / minutes if minutes > 0 else 0.0
     # Real cuts are the strong deltas; a push is a long tail of small ones.
-    strong = [d for d in deltas if d > LUXURY_MIN_SHOT_CHANGE]
+    strong = [d for d in deltas if d > min_shot_change]
     avg_shot_change = (sum(strong) / len(strong)) if strong else (
         max(deltas) if deltas else 0.0)
 
@@ -788,9 +815,9 @@ def evaluate_luxury_grade(video_path: Path, *, min_shots: int = 6) -> dict[str, 
     if distinct_pictures < min_shots:
         failures.append(
             f"too_few_distinct_pictures:{distinct_pictures}<{min_shots}")
-    if avg_shot_change < LUXURY_MIN_SHOT_CHANGE:
+    if avg_shot_change < min_shot_change:
         failures.append(
-            f"shot_changes_too_soft:{measurements['avg_shot_change']}<{LUXURY_MIN_SHOT_CHANGE}")
+            f"shot_changes_too_soft:{measurements['avg_shot_change']}<{min_shot_change}")
     if measurements["mean_luminance_range"] < LUXURY_MIN_LUMINANCE_RANGE:
         failures.append(
             "flat_luminance:"
@@ -799,12 +826,12 @@ def evaluate_luxury_grade(video_path: Path, *, min_shots: int = 6) -> dict[str, 
         failures.append(
             "flat_colour:"
             f"{measurements['mean_colour_spread']}<{LUXURY_MIN_COLOUR_SPREAD}")
-    if cuts_per_minute < LUXURY_MIN_CUTS_PER_MINUTE:
+    if cuts_per_minute < min_cuts_per_minute:
         failures.append(
-            f"edit_too_slow:{measurements['cuts_per_minute']}/min<{LUXURY_MIN_CUTS_PER_MINUTE}/min")
-    if cuts_per_minute > LUXURY_MAX_CUTS_PER_MINUTE:
+            f"edit_too_slow:{measurements['cuts_per_minute']}/min<{min_cuts_per_minute}/min")
+    if cuts_per_minute > max_cuts_per_minute:
         failures.append(
-            f"edit_too_frantic:{measurements['cuts_per_minute']}/min>{LUXURY_MAX_CUTS_PER_MINUTE}/min")
+            f"edit_too_frantic:{measurements['cuts_per_minute']}/min>{max_cuts_per_minute}/min")
     if audio_dynamics <= 0.0:
         failures.append("audio_dynamics_unmeasured")
     elif audio_dynamics < LUXURY_MIN_AUDIO_DYNAMICS_DB:
@@ -817,12 +844,13 @@ def evaluate_luxury_grade(video_path: Path, *, min_shots: int = 6) -> dict[str, 
         "tier": "LUXURY" if ok else "NOT_LUXURY",
         "ok": ok,
         "measurements": measurements,
+        "form": form,
         "thresholds": {
             "min_shots": min_shots,
-            "min_shot_change": LUXURY_MIN_SHOT_CHANGE,
+            "min_shot_change": min_shot_change,
             "min_luminance_range": LUXURY_MIN_LUMINANCE_RANGE,
             "min_colour_spread": LUXURY_MIN_COLOUR_SPREAD,
-            "cuts_per_minute": [LUXURY_MIN_CUTS_PER_MINUTE, LUXURY_MAX_CUTS_PER_MINUTE],
+            "cuts_per_minute": [min_cuts_per_minute, max_cuts_per_minute],
             "min_audio_dynamics_db": LUXURY_MIN_AUDIO_DYNAMICS_DB,
         },
         "failures": failures,
@@ -847,9 +875,15 @@ def evaluate_channel_media_qc(
     min_contrast_std: float = 10.0,
     min_distinct_pictures: int = 2,
     require_luxury: bool = False,
+    form: str = "short",
 ) -> dict[str, Any]:
     """Fail-closed MP4 technical, audio loudness, and visual motion QC for
-    CH1, CH3, Instagram, and Facebook renders before any upload/publish."""
+    CH1, CH2, CH3, Instagram, and Facebook renders before any upload/publish.
+
+    ``form`` selects the luxury tier's calibration: ``short`` for vertical
+    Shorts/Reels, ``long_form`` for a 5-10 minute narrative episode, whose
+    honest cut pace is slower than a Short's.
+    """
     if orientation == "landscape":
         min_w, min_h = 1280, 720
     else:
@@ -904,7 +938,8 @@ def evaluate_channel_media_qc(
 
     luxury: dict[str, Any] = {}
     if require_luxury:
-        luxury = evaluate_luxury_grade(video_path, min_shots=min_distinct_pictures)
+        luxury = evaluate_luxury_grade(
+            video_path, min_shots=min_distinct_pictures, form=form)
         if luxury.get("ok") is False:
             failures.extend(f"luxury:{reason}" for reason in luxury.get("failures") or [])
         elif luxury.get("ok") is not True:
@@ -915,6 +950,7 @@ def evaluate_channel_media_qc(
         **base,
         "schema": "CHANNEL_MEDIA_QC_V1",
         "orientation": orientation,
+        "form": form,
         "ok": ok,
         "verdict": "PASS_CHANNEL_MEDIA_QC" if ok else "FAIL_CHANNEL_MEDIA_QC",
         "audio_stats": audio_stats,

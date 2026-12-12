@@ -254,7 +254,6 @@ class Ch2RenderTechnicalQcTests(unittest.TestCase):
             self.assertLess(result["premium"]["score"], 100)
             control.assert_not_called()
 
-
 if __name__ == "__main__":
     unittest.main()
 
@@ -449,6 +448,64 @@ class LuxuryTierMeasuresTheEncodedFileTests(unittest.TestCase):
         ordered = sorted(lumas, key=lambda row: row[1])
         self.assertGreater(ordered[1][1] - ordered[0][1], 8.0, ordered)
         self.assertGreater(ordered[2][1] - ordered[1][1], 8.0, ordered)
+
+    # ------------------------------------------------------------------
+    # Long-form calibration. The owner's rule is "isse kaam atkega bhi nhi" --
+    # the luxury tier must refuse a slideshow *and* be reachable by a real
+    # episode. These tests measure both halves on real encoded files.
+    # ------------------------------------------------------------------
+
+    def test_long_form_tier_is_measured_and_reports_its_form(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = self._render(Path(tmp), cuts=8, seconds=16)
+            report = render_qc.evaluate_luxury_grade(video, form="long_form")
+            self.assertEqual(report["form"], "long_form")
+            self.assertIn("min_shot_change", report["thresholds"])
+            # A short-form clip graded as long form still has to show real
+            # pictures; the floors move, the measurement does not disappear.
+            self.assertGreaterEqual(report["measurements"]["distinct_pictures"], 1)
+
+    def test_long_form_floors_are_lower_than_short_floors_but_still_real(self):
+        self.assertLess(
+            render_qc.LUXURY_LONGFORM_MIN_SHOT_CHANGE,
+            render_qc.LUXURY_MIN_SHOT_CHANGE,
+        )
+        self.assertLess(
+            render_qc.LUXURY_LONGFORM_MIN_CUTS_PER_MINUTE,
+            render_qc.LUXURY_MIN_CUTS_PER_MINUTE,
+        )
+        self.assertGreaterEqual(render_qc.LUXURY_LONGFORM_MIN_DISTINCT_PICTURES, 10)
+        self.assertGreater(render_qc.LUXURY_LONGFORM_MIN_CUTS_PER_MINUTE, 0)
+
+    def test_long_form_tier_raises_the_distinct_picture_floor_to_twelve(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = self._render(Path(tmp), cuts=2, seconds=8)
+            report = render_qc.evaluate_luxury_grade(video, min_shots=2, form="long_form")
+            self.assertEqual(report["thresholds"]["min_shots"], 12)
+            self.assertIs(report["ok"], False, report)
+            self.assertTrue(
+                any("too_few_distinct_pictures" in f for f in report["failures"]),
+                report["failures"],
+            )
+
+    def test_a_single_still_is_not_long_form_luxury_either(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = self._render(Path(tmp), cuts=0, seconds=12)
+            report = render_qc.evaluate_luxury_grade(video, form="long_form")
+            self.assertIs(report["ok"], False, report)
+            self.assertEqual(report["tier"], "NOT_LUXURY")
+            self.assertTrue(report["failures"])
+
+    def test_channel_media_qc_passes_the_form_through(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = self._render(Path(tmp), cuts=8, seconds=16)
+            report = render_qc.evaluate_channel_media_qc(
+                video, orientation="landscape", min_duration_sec=10.0,
+                max_duration_sec=180.0, min_distinct_pictures=6,
+                require_luxury=True, form="long_form",
+            )
+            self.assertEqual(report["form"], "long_form")
+            self.assertEqual(report["luxury"]["form"], "long_form")
 
 
 class NextEpisodeSelectionTests(unittest.TestCase):

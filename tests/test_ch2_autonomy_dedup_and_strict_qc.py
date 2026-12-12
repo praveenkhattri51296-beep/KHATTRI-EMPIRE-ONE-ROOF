@@ -36,6 +36,24 @@ def _premium_100_report() -> dict:
         return premium_gate.evaluate("CH2")
 
 
+def _luxury_pass(*_args, **_kwargs) -> dict:
+    """The encoded-file luxury tier, stubbed to a measured PASS.
+
+    These tests are about the runner's branching, not about pixels; the real
+    measurement is covered in tests/test_ch2_render_technical_qc.py and in the
+    Facebook integration test, both of which drive real ffmpeg.
+    """
+    return {
+        "schema": "LUXURY_GRADE_V1",
+        "form": "long_form",
+        "tier": "LUXURY",
+        "ok": True,
+        "measurements": {"distinct_pictures": 24, "cuts_per_minute": 6.0},
+        "thresholds": {},
+        "failures": [],
+    }
+
+
 class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
     def test_ch2_visual_style_locked_autonomy_unlocked_and_sample_loop_disabled(self) -> None:
         style_lock = json.loads((ROOT / "toonbaazi" / "visual-style-lock.json").read_text(encoding="utf-8"))
@@ -165,6 +183,7 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
             with (
                 mock.patch.object(qg_runner.assembler, "render_mp4", return_value={"ok": True, "voice_sources": ["voice_cue_locked"]}),
                 mock.patch.object(qg_runner.tech_qc, "evaluate_strict_quality_gate", side_effect=[bad_qc, good_qc]),
+                mock.patch.object(qg_runner.tech_qc, "evaluate_luxury_grade", side_effect=_luxury_pass),
                 mock.patch.object(qg_runner, "_apply_auto_fix", return_value=(True, "re_normalized_audio_loudnorm_-14lufs", {"engine": "rig2d", "fps": 24})),
                 mock.patch.object(qg_runner.daily_autopilot, "evaluate_ch2_premium", return_value=premium_pass),
             ):
@@ -255,9 +274,15 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
         self.assertTrue(renderer.call_args.kwargs["require_neural_lipsync"])
         self.assertFalse(renderer.call_args.kwargs["allow_same_base_reuse"])
         self.assertEqual(
-            result["engine_chain"][-2:],
-            ["ch2_video_assembler_with_rig2d_or_blender3d", "strict_render_qc_and_premium_100_gate"],
+            result["engine_chain"][-3:],
+            [
+                "ch2_video_assembler_with_rig2d_or_blender3d",
+                "strict_render_qc_and_premium_100_gate",
+                "measured_long_form_luxury_tier",
+            ],
         )
+        # The pipeline asks for the measured luxury tier, not just the strict gate.
+        self.assertTrue(renderer.call_args.kwargs["require_luxury"])
 
     def test_d14_neural_partial_coverage_blocks_assembler(self) -> None:
         plan_report = {
@@ -307,6 +332,7 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
                     with (
                         mock.patch.object(qg_runner.assembler, "render_mp4", return_value={"ok": True}),
                         mock.patch.object(qg_runner.tech_qc, "evaluate_strict_quality_gate", return_value=qc_report),
+                        mock.patch.object(qg_runner.tech_qc, "evaluate_luxury_grade", side_effect=_luxury_pass),
                     ):
                         result = qg_runner.run_fresh_episode_with_quality_gate(
                             episode="tb-s01e01",
@@ -346,6 +372,7 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
                 mock.patch.object(qg_runner.tech_qc, "evaluate_strict_quality_gate", return_value={
                     "ok": True, "failures": [], "sha256": "a" * 64,
                 }),
+                mock.patch.object(qg_runner.tech_qc, "evaluate_luxury_grade", side_effect=_luxury_pass),
                 mock.patch.object(qg_runner.daily_autopilot, "evaluate_ch2_premium", return_value=malformed),
             ):
                 result = qg_runner.run_fresh_episode_with_quality_gate(
@@ -374,6 +401,7 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
             with (
                 mock.patch.object(qg_runner.assembler, "render_mp4", return_value=render_result),
                 mock.patch.object(qg_runner.tech_qc, "evaluate_strict_quality_gate", return_value={"ok": True, "failures": []}),
+                mock.patch.object(qg_runner.tech_qc, "evaluate_luxury_grade", side_effect=_luxury_pass),
                 mock.patch.object(qg_runner.daily_autopilot, "evaluate_ch2_premium", return_value=premium_fail),
             ):
                 result = qg_runner.run_fresh_episode_with_quality_gate(
@@ -422,10 +450,113 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
         self.assertNotIn("CH2_YT_TOKENS_MAIN", workflow)
         self.assertNotIn("dry_run == false", workflow)
 
+    def test_ch2_lane_is_never_green_without_a_render_candidate(self) -> None:
+        """`exit 0` must mean a real candidate, and a refusal must be red.
+
+        The lane used to `exit 0` whenever the stage was a pre-render gate, which
+        is honest for missing owner evidence -- but the same shape let a premium
+        gate refuse every render for days while the job stayed green. A finished
+        render that is then refused has to fail loudly, and a zero exit with no
+        candidate has to fail too.
+        """
+        workflow = (ROOT / ".github/workflows/ch2-daily-produce.yml").read_text(encoding="utf-8")
+        self.assertIn('stage" = "premium_gate"', workflow)
+        self.assertIn('stage" = "strict_quality_gate_failed"', workflow)
+        self.assertIn('stage" = "post_render_dedup"', workflow)
+        self.assertIn("This is a quality failure, not a safe block.", workflow)
+        self.assertIn('stage" != "render_candidate_ready"', workflow)
+        self.assertIn("exited 0 without a render candidate", workflow)
+        # The two genuinely safe blocks stay safe blocks.
+        self.assertIn('stage" = "pre_render_gates"', workflow)
+        self.assertIn('stage" = "neural_animation_preflight"', workflow)
+
     def test_all_active_cron_workflows_pass_ci_contract_audit(self) -> None:
         audit = updater.audit_ci_and_state_contracts()
         self.assertTrue(audit["ok"], audit)
         self.assertTrue(audit["ch1_protected_intact"])
+
+    def test_luxury_refusal_is_a_quality_failure_not_a_pass(self) -> None:
+        """A measured flat render must block, and say so with real numbers."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            out_mp4 = tmp / "ep01.mp4"
+            _make_valid_mp4(out_mp4)
+            flat = {
+                "schema": "LUXURY_GRADE_V1",
+                "form": "long_form",
+                "tier": "NOT_LUXURY",
+                "ok": False,
+                "measurements": {"distinct_pictures": 1, "cuts_per_minute": 0.0},
+                "thresholds": {},
+                "failures": ["too_few_distinct_pictures:1<12", "edit_too_slow:0.0/min<2.0/min"],
+            }
+            with (
+                mock.patch.object(qg_runner.assembler, "render_mp4", return_value={"ok": True}),
+                mock.patch.object(qg_runner.tech_qc, "evaluate_strict_quality_gate", return_value={"ok": True, "failures": []}),
+                mock.patch.object(qg_runner.tech_qc, "evaluate_luxury_grade", return_value=flat),
+                mock.patch.object(qg_runner.daily_autopilot, "evaluate_ch2_premium", return_value=_premium_100_report()),
+            ):
+                res = qg_runner.run_fresh_episode_with_quality_gate(
+                    episode="tb-s01e01",
+                    out_mp4=out_mp4,
+                    allow_same_base_reuse=True,
+                    max_retries=0,
+                    state_path=tmp / "state.json",
+                )
+            self.assertFalse(res["ok"])
+            self.assertFalse(res["telegram_allowed"])
+            self.assertEqual(res["stage"], "strict_quality_gate_failed")
+            joined = " ".join(res["failures"])
+            self.assertIn("luxury:too_few_distinct_pictures", joined)
+            self.assertEqual(res["qc"]["luxury"]["tier"], "NOT_LUXURY")
+
+    def test_luxury_tier_is_asked_for_the_long_form_calibration(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            out_mp4 = tmp / "ep01.mp4"
+            _make_valid_mp4(out_mp4)
+            with (
+                mock.patch.object(qg_runner.assembler, "render_mp4", return_value={"ok": True}),
+                mock.patch.object(qg_runner.tech_qc, "evaluate_strict_quality_gate", return_value={"ok": True, "failures": []}),
+                mock.patch.object(qg_runner.tech_qc, "evaluate_luxury_grade", side_effect=_luxury_pass) as luxury,
+                mock.patch.object(qg_runner.daily_autopilot, "evaluate_ch2_premium", return_value=_premium_100_report()),
+            ):
+                qg_runner.run_fresh_episode_with_quality_gate(
+                    episode="tb-s01e01",
+                    out_mp4=out_mp4,
+                    allow_same_base_reuse=True,
+                    max_retries=0,
+                    state_path=tmp / "state.json",
+                )
+            self.assertEqual(luxury.call_args.kwargs["form"], "long_form")
+            self.assertEqual(
+                luxury.call_args.kwargs["min_shots"],
+                qg_runner.tech_qc.LUXURY_LONGFORM_MIN_DISTINCT_PICTURES,
+            )
+            self.assertEqual(luxury.call_args.args[0], out_mp4)
+
+    def test_unmeasured_luxury_is_blocked_never_assumed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            out_mp4 = tmp / "ep01.mp4"
+            _make_valid_mp4(out_mp4)
+            with (
+                mock.patch.object(qg_runner.assembler, "render_mp4", return_value={"ok": True}),
+                mock.patch.object(qg_runner.tech_qc, "evaluate_strict_quality_gate", return_value={"ok": True, "failures": []}),
+                mock.patch.object(
+                    qg_runner.tech_qc, "evaluate_luxury_grade",
+                    return_value={"ok": None, "reason": "ffmpeg_unavailable", "tier": "UNMEASURED"},
+                ),
+            ):
+                res = qg_runner.run_fresh_episode_with_quality_gate(
+                    episode="tb-s01e01",
+                    out_mp4=out_mp4,
+                    allow_same_base_reuse=True,
+                    max_retries=0,
+                    state_path=tmp / "state.json",
+                )
+            self.assertFalse(res["ok"])
+            self.assertIn("luxury_unmeasured:ffmpeg_unavailable", " ".join(res["failures"]))
 
 
 if __name__ == "__main__":

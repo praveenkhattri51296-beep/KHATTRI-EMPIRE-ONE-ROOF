@@ -317,6 +317,55 @@ def _scene_variety_failure(render_qc: object, video_path: Path) -> dict:
     return result
 
 
+def _chapter_rhythm(render_qc: object, video_path: Path, distinct: int, *, kind: str = "short") -> dict:
+    """CH1's own luxury axis: does an explainer keep introducing new material?
+
+    A factual episode is allowed to hold one interview shot or one graph for a
+    long time -- that is how a documentary looks, not a ghatiya edit. What it may
+    not do is look the same for its whole runtime. CH1's tier therefore measures
+    pictures *per minute* on the encoded file: a five-minute episode that shows
+    four distinct pictures fails, no matter how pretty they are, and a real
+    explainer that cuts to a new chart or shot every ten seconds passes.
+
+    Returns ``ok: None`` when the count cannot be taken. "Could not tell" is
+    never reported as a pass.
+    """
+    if distinct <= 0:
+        return {"ok": None, "reason": "distinct_pictures_unmeasured"}
+    counter = getattr(render_qc, "count_distinct_pictures", None)
+    if not callable(counter):
+        return {"ok": None, "reason": "picture_counter_unavailable"}
+    try:
+        report = counter(video_path, samples=min(240, max(16, distinct * 2)))
+    except Exception:  # noqa: BLE001 - an unavailable measurement is a closed hold
+        return {"ok": None, "reason": "picture_count_raised"}
+    if not isinstance(report, dict) or report.get("ok") is not True:
+        return {"ok": None, "reason": (report or {}).get("reason") or "picture_count_unmeasured"}
+    measured = int(report.get("distinct_pictures") or 0)
+    duration = float(report.get("duration_seconds") or 0.0)
+    if duration <= 0:
+        return {"ok": None, "reason": "duration_unreadable"}
+    per_minute = measured / (duration / 60.0)
+    # A factual channel changes picture far less often than a Short does. A
+    # long-form explainer that puts a new chart or shot up every 30 seconds is
+    # doing real work (2/minute); a Short that holds one visual is not, so the
+    # short floor is higher. Both floors are *reachable by the channel's own
+    # render output* -- an unsatisfiable gate is a bug, not safety.
+    floor = 2.0 if kind == "long" else 4.0
+    ok = per_minute >= floor
+    return {
+        "ok": ok,
+        "tier": "LUXURY" if ok else "NOT_LUXURY",
+        "distinct_pictures": measured,
+        "duration_seconds": round(duration, 3),
+        "pictures_per_minute": round(per_minute, 2),
+        "floor_pictures_per_minute": floor,
+        "kind": kind,
+        "failure": None if ok else (
+            f"same_picture_wall:{per_minute:.2f}/min<{floor:.1f}/min"),
+    }
+
+
 def _channel_media_qc(render_qc: object, video_path: Path, *, kind: str) -> dict:
     """Judge a render against a real resolution floor, never a guessed one.
 
@@ -707,6 +756,27 @@ def produce(
                     "reason": f"ch1_single_picture:{kind}:{variety['failure']}",
                     "scene_variety": variety,
                 }
+
+            # CH1's own luxury tier. The single-picture check above stops a
+            # slideshow; it does not stop a video that shows six pictures and
+            # then sits on them. This measures pictures *per minute* on the
+            # encoded file, so a five-minute explainer with four visuals fails
+            # while a real one that introduces new material throughout passes.
+            # Unmeasurable is a refusal here, not a pass: this is the tier the
+            # owner asked for precisely so nothing flat can reach the channel.
+            rhythm = _chapter_rhythm(
+                render_qc, video_path, int(variety.get("distinct_pictures") or 0), kind=kind)
+            if rhythm.get("ok") is not True:
+                return {
+                    "ok": False,
+                    "reason": f"ch1_luxury_tier:{kind}:{rhythm.get('failure') or rhythm.get('reason')}",
+                    "chapter_rhythm": rhythm,
+                }
+            print(
+                "::notice::CH1 luxury kind=%s pictures=%s per_minute=%s"
+                % (kind, rhythm.get("distinct_pictures"), rhythm.get("pictures_per_minute")),
+                file=sys.stderr,
+            )
             # ok is None means the picture count could not be measured. That is
             # recorded, never silently treated as a pass; the render still has
             # to clear the premium gate and the owner's approval.

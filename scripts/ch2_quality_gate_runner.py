@@ -249,6 +249,7 @@ def run_fresh_episode_with_quality_gate(
     max_retries: int = 2,
     require_neural_lipsync: bool = True,
     allow_same_base_reuse: bool = False,
+    require_luxury: bool = True,
     state_path: Path = DEFAULT_STATE_PATH,
     dedup_state_path: Path = render_dedup.DEFAULT_STATE_PATH,
 ) -> dict[str, Any]:
@@ -333,6 +334,28 @@ def run_fresh_episode_with_quality_gate(
             "ok": False,
             "failures": ["strict_quality_gate_report_invalid"],
         }
+        # The strict gate answers "is this file technically sound". It is
+        # satisfied by one photograph pushed slowly for five minutes -- the exact
+        # video the owner called ghatiya. Grade the encoded episode on the
+        # long-form luxury tier as well: distinct pictures, cut pace, graded
+        # luminance/colour, and real audio dynamics. Measured, never inferred.
+        if require_luxury and isinstance(last_qc, dict):
+            luxury = tech_qc.evaluate_luxury_grade(
+                out_mp4, min_shots=tech_qc.LUXURY_LONGFORM_MIN_DISTINCT_PICTURES,
+                form="long_form",
+            )
+            last_qc = dict(last_qc)
+            last_qc["luxury"] = luxury
+            if luxury.get("ok") is False:
+                last_qc["ok"] = False
+                last_qc["failures"] = list(last_qc.get("failures") or []) + [
+                    f"luxury:{reason}" for reason in luxury.get("failures") or []
+                ]
+            elif luxury.get("ok") is not True:
+                last_qc["ok"] = False
+                last_qc["failures"] = list(last_qc.get("failures") or []) + [
+                    f"luxury_unmeasured:{luxury.get('reason')}"
+                ]
         qc_failures = last_qc.get("failures")
         if not isinstance(qc_failures, list) or not all(isinstance(item, str) for item in qc_failures):
             last_qc = {
@@ -687,6 +710,7 @@ def run_d14_full_auto_pipeline(
         max_retries=max_retries,
         require_neural_lipsync=True,
         allow_same_base_reuse=False,
+        require_luxury=True,
         state_path=state_path,
         dedup_state_path=dedup_state_path,
     )
@@ -714,6 +738,7 @@ def run_d14_full_auto_pipeline(
             "viseme_timing_engine_via_neural_and_assembler",
             "ch2_video_assembler_with_rig2d_or_blender3d",
             "strict_render_qc_and_premium_100_gate",
+            "measured_long_form_luxury_tier",
         ],
         "boundaries": {
             "claims_human_animatic_review": False,
@@ -757,6 +782,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--allow-non-neural-lipsync", action="store_true")
     parser.add_argument("--allow-same-base-reuse", action="store_true")
+    parser.add_argument(
+        "--no-require-luxury", action="store_true",
+        help="diagnostics only: skip the measured long-form luxury tier",
+    )
     args = parser.parse_args(argv)
 
     # `--episode auto` resolves through the bank instead of a pinned literal.
@@ -839,6 +868,7 @@ def main(argv: list[str] | None = None) -> int:
             max_retries=args.max_retries,
             require_neural_lipsync=not args.allow_non_neural_lipsync,
             allow_same_base_reuse=args.allow_same_base_reuse,
+            require_luxury=not args.no_require_luxury,
         )
     print(json.dumps(res, indent=2))
     return 0 if res.get("ok") else 1

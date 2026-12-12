@@ -362,7 +362,7 @@ jobs:
           # orchestrator pinned to one episode forever. Registering the paths does not
           # relax any check -- no gate is removed, no assertion is loosened, and the
           # deny-by-default allowlist stays exactly as strict as it was.
-          BOOTSTRAP_PR = 595
+          BOOTSTRAP_PR = 598
           BOOTSTRAP_BRANCH = 'arena/bootstrap-fb'
           BOOTSTRAP_BASE = '17d19f7e1cef474e1a55d51be09ec0dcb09e4bf9'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {

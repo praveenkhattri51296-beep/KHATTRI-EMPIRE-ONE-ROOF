@@ -363,7 +363,7 @@ jobs:
           # relax any check -- no gate is removed, no assertion is loosened, and the
           # deny-by-default allowlist stays exactly as strict as it was.
           BOOTSTRAP_PR = 598
-          BOOTSTRAP_BRANCH = 'arena/bootstrap-fb'
+          BOOTSTRAP_BRANCH = 'arena/bootstrap-fb-qc'
           BOOTSTRAP_BASE = '17d19f7e1cef474e1a55d51be09ec0dcb09e4bf9'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
               '.github/workflows/control-plane.yml': ('100644', 'blob', '0ce3d86d9c6a94258127eb141edee1f901b8fb60'),

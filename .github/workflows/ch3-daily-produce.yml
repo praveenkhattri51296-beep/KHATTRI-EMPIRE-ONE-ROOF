@@ -110,7 +110,7 @@ jobs:
             sleep 4
           done
           cat runtime/ch3-autopilot/render.json
-          python3 scripts/ch2_render_technical_qc.py "$VIDEO_PATH" --channel-media-qc --orientation vertical --min-duration-sec 10 --max-duration-sec 180 > runtime/ch3-autopilot/media-qc.json
+          python3 scripts/ch2_render_technical_qc.py "$VIDEO_PATH" --channel-media-qc --require-luxury --orientation vertical --min-duration-sec 10 --max-duration-sec 180 > runtime/ch3-autopilot/media-qc.json
           cat runtime/ch3-autopilot/media-qc.json
           set +e
           python3 scripts/telegram_render_dedup.py --check --channel ch3 --video "$VIDEO_PATH" --draft "$DRAFT_PATH" > runtime/ch3-autopilot/dedup.json

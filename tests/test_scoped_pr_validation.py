@@ -931,6 +931,10 @@ class ScopedMetadataTests(unittest.TestCase):
             # The same change lands the CH2 luxury tier on the render QC it runs.
             '.github/workflows/ch2-daily-produce.yml',
             'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
+            # The drift audit, and the 24/7 loop that now runs it.
+            'scripts/publish_gate_drift_audit.py',
+            'tests/test_publish_gate_drift_audit.py',
+            'scripts/empire_auto_updater.py',
         }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must

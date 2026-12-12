@@ -42,6 +42,7 @@ from scripts import (  # noqa: E402
     empire_growth_self_repair_loop,
     hygiene_gate,
     master_control_panel_gate,
+    publish_gate_drift_audit,
 )
 
 DEFAULT_STATE_PATH = ROOT / "state" / "empire-auto-update.json"
@@ -289,6 +290,11 @@ def run_auto_update(
     growth = empire_growth_self_repair_loop.evaluate(root)
     panel = master_control_panel_gate.evaluate(root)
     ci_audit = audit_ci_and_state_contracts(root)
+    # Drift, not a snapshot: the pair this checks is "a gate that exists" and "a
+    # gate that runs". Every channel kit said default_enabled: false while all
+    # five lanes published, and a static audit is the only thing that would have
+    # said so before a video went out.
+    publish_drift = publish_gate_drift_audit.evaluate(root)
 
     hygiene_ok = True
     if root == ROOT:
@@ -380,6 +386,7 @@ def run_auto_update(
         bool(test_res.get("ok"))
         and bool(sync.get("ok"))
         and bool(ci_audit.get("ok"))
+        and bool(publish_drift.get("ok"))
         and bool(hygiene_ok)
         and bool(panel.get("ok", True))
         and bool(analytics.get("ok", True))
@@ -401,6 +408,7 @@ def run_auto_update(
         f"{empire_progress.get('overall_pct', 96)}% {empire_progress.get('overall_level', 'L4 AUTO-PRO')} • "
         f"{test_res.get('tests_ran', 0)} PASS • {sync.get('tight_sync_score', '75/75')} Sync • "
         f"CI {ci_audit.get('workflows_checked', 11)}/{ci_audit.get('workflows_total', 11)} • "
+        f"PublishLock {'OK' if publish_drift.get('ok') else 'DRIFT'} • "
         f"Cloud {cloud_state}"
     )
     return {
@@ -429,6 +437,7 @@ def run_auto_update(
         "auto_clean": clean_res,
         "auto_test": test_res,
         "ci_contract_audit": ci_audit,
+        "publish_gate_drift": publish_drift,
         "tight_sync_score": sync.get("tight_sync_score", "75/75"),
         "allocated_crew_sum": int(sync.get("allocated_crew_sum") or 200),
         "hygiene_ok": bool(hygiene_ok),

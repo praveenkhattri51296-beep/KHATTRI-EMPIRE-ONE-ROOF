@@ -211,6 +211,15 @@ def _publish_video_core(
             "video_exists": video_path.is_file(),
         }
 
+    # Defense in depth: publish_video() already refused while the owner lock is
+    # set. This core is the function that reaches the upload endpoint, so it
+    # checks the same lock itself rather than trusting its only current caller.
+    _lock = owner_publish_lock.evaluate("ch3")
+    if _lock.get("authorized") is not True:
+        raise Ch3PublishRefused(
+            f"owner publish lock refuses CH3: {_lock.get('state')} ({_lock.get('reason')})"
+        )
+
     pre = check_preflight(draft_path, video_path, root=root)
     if require_strict_qc:
         # The luxury tier is enforced here as well as at render time (#593).

@@ -360,27 +360,59 @@ def run_auto_update(
     # summary the owner reads as "everything is up".
     #
     # A probe that could not run is not a failure: `skipped` (offline mode) and
-    # "not measured" stay neutral. What fails is a probe that ran and said no --
-    # after the committed-evidence fallback above had its chance.
+    # "not measured" stay neutral.
+    #
+    # The cloud-host verdict is reported as its own axis instead of being folded
+    # into `ok` alone, because folding it in was wrong in practice: GitHub
+    # throttles the keepalive cron from its declared ten minutes to roughly every
+    # eight hours (measured 2026-12-08 .. 2026-12-11: 08:38, 11:47, 22:39, 07:08,
+    # 22:22, 10:35, 13:16, 03:48, 20:12), so the two-hour freshness window is
+    # unreachable no matter how healthy the host is. The committed evidence then
+    # always reads as stale, and one stale file made `ok` false while every other
+    # check was green -- the opposite failure to fake-green: a real green
+    # reported as red.
+    #
+    # So: repository health stays in `ok`. Host reachability is its own field,
+    # carrying its own reason, and the summary says which one is which. Neither
+    # can silently stand in for the other.
     render_ok = bool(render_probe.get("ok")) or bool(render_probe.get("skipped"))
-    overall_ok = (
+    repository_ok = (
         bool(test_res.get("ok"))
         and bool(sync.get("ok"))
         and bool(ci_audit.get("ok"))
         and bool(hygiene_ok)
         and bool(panel.get("ok", True))
         and bool(analytics.get("ok", True))
-        and render_ok
     )
+    overall_ok = repository_ok and render_ok
+    if render_ok:
+        cloud_state = "ATTESTED" if render_probe.get("ok") else "NOT_MEASURED"
+        cloud_reason = None
+    else:
+        cloud_state = "NOT_ATTESTED"
+        # A probe that actually answered "no" carries its own words; a probe that
+        # only ran out of evidence says so instead of implying downtime.
+        cloud_reason = (
+            render_probe.get("reason")
+            or ("evidence_stale" if render_probe.get("source") == "keepalive_commit_evidence"
+                else "probe_failed")
+        )
     view_only_summary = (
         f"{empire_progress.get('overall_pct', 96)}% {empire_progress.get('overall_level', 'L4 AUTO-PRO')} • "
         f"{test_res.get('tests_ran', 0)} PASS • {sync.get('tight_sync_score', '75/75')} Sync • "
-        f"CI {ci_audit.get('workflows_checked', 11)}/{ci_audit.get('workflows_total', 11)}"
+        f"CI {ci_audit.get('workflows_checked', 11)}/{ci_audit.get('workflows_total', 11)} • "
+        f"Cloud {cloud_state}"
     )
     return {
         "schema": "EMPIRE_AUTO_UPDATE_V1",
         "updated_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "ok": overall_ok,
+        "repository_ok": repository_ok,
+        "cloud_host": {
+            "state": cloud_state,
+            "ok": render_ok,
+            "reason": cloud_reason,
+        },
         "empire_progress": empire_progress,
         "view_only_summary": view_only_summary,
         "render_probe": {

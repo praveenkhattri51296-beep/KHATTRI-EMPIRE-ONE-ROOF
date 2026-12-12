@@ -124,7 +124,38 @@ class CloudHostVerdictMustNotBeFakeGreenTests(unittest.TestCase):
     def test_the_probe_is_part_of_the_verdict(self):
         src = self._verdict()
         self.assertIn("render_ok", src)
+        # The cloud verdict is its own axis, published as `cloud_host`, and it
+        # is still combined into `ok` -- neither half may be dropped.
         self.assertIn("and render_ok", src)
+        self.assertIn('"cloud_host"', src)
+
+    def test_repository_health_and_cloud_reachability_are_reported_separately(self):
+        """A throttled cron must not turn a healthy repository red.
+
+        GitHub runs the ten-minute keepalive cron roughly every eight hours in
+        practice (measured 2026-12-08 .. 2026-12-11), so the two-hour freshness
+        window can never be met and the committed evidence always reads stale.
+        Folding that into `ok` reported a real green as red -- the opposite of
+        fake green, and just as wrong. Both answers must therefore be visible
+        on their own axis.
+        """
+        src = self._verdict()
+        self.assertIn("repository_ok", src)
+        self.assertIn("cloud_state", src)
+        self.assertIn('cloud_state = "NOT_ATTESTED"', src)
+        # A probe that ran out of evidence says so instead of implying downtime.
+        self.assertIn("evidence_stale", src)
+
+    def test_the_summary_names_the_cloud_state(self):
+        src = self._verdict()
+        self.assertIn("Cloud {cloud_state}", src)
+
+    def test_a_stale_evidence_probe_is_not_reported_as_the_host_being_down(self):
+        # `reason` for a stale-evidence probe is about the evidence, not the host.
+        from pathlib import Path
+        from scripts import empire_auto_updater as au
+        src = Path(au.__file__).read_text(encoding="utf-8")
+        self.assertIn('"evidence_stale" if render_probe.get("source") == "keepalive_commit_evidence"', src)
 
     def test_skipped_probe_stays_neutral(self):
         # Offline mode and unmeasured states must not fail the lane.
@@ -151,54 +182,3 @@ class CloudHostVerdictMustNotBeFakeGreenTests(unittest.TestCase):
         self.assertIn("evidence.get(\"attested\") is True", src)
 
 
-class CloudHostVerdictMustNotBeFakeGreenTests(unittest.TestCase):
-    """The 24/7 host verdict was computed, reported, and then ignored.
-
-    `run_auto_update` probed the cloud host, put the answer in `render_probe`,
-    and left it out of `overall_ok`. So while that host was unreachable this
-    payload still said `ok: true` -- and this payload is what the owner reads as
-    "everything is up". A probe result that is displayed but not counted is
-    worse than no probe: it looks like monitoring.
-    """
-
-    def _src(self):
-        from pathlib import Path
-        from scripts import empire_auto_updater as au
-        return Path(au.__file__).read_text(encoding="utf-8")
-
-    def test_the_probe_is_part_of_the_verdict(self):
-        src = self._src()
-        self.assertIn("render_ok", src)
-        self.assertIn("and render_ok", src)
-
-    def test_skipped_probe_stays_neutral(self):
-        # Offline mode and unmeasured states must not fail the lane.
-        for state in ({"ok": True, "skipped": True}, {"ok": True}):
-            self.assertTrue(bool(state.get("ok")) or bool(state.get("skipped")))
-
-    def test_a_refused_probe_fails_the_lane(self):
-        state = {"ok": False, "skipped": False}
-        self.assertFalse(bool(state.get("ok")) or bool(state.get("skipped")))
-
-    def test_evidence_fallback_is_labelled_and_freshness_bounded(self):
-        """Committed evidence may substitute, but must never masquerade.
-
-        The Render host is TLS-blocked from some runners while answering 200 from
-        GitHub's network, and one-roof-cloud-keepalive.yml already records that
-        answer in state/one-roof-keepalive.json. Using it is honest only if the
-        payload says so and only while it is fresh.
-        """
-        src = self._src()
-        self.assertIn('"source": render_probe.get("source")', src)
-        self.assertIn("keepalive_evidence", src)
-        self.assertIn('evidence.get("attested") is True', src)
-
-    def test_the_fallback_only_uses_stale_evidence_when_it_is_not_stale(self):
-        from scripts import one_roof_live_snapshot as snap
-        from datetime import datetime, timezone, timedelta
-        now = datetime(2026, 12, 11, 20, 0, tzinfo=timezone.utc)
-        # A committed answer older than the freshness bound is not a live check.
-        self.assertGreater(
-            (now - now + timedelta(hours=4)).total_seconds(),
-            snap.KEEPALIVE_FRESH.total_seconds(),
-        )

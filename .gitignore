@@ -64,3 +64,7 @@ dist/
 runtime/
 live-status.html
 live-readiness.json
+
+# Third-party agent skill packs installed locally from pinned sources
+# (e.g. instagram-agent-skill); agent-local tooling, never a pull-request change.
+.claude/skills/

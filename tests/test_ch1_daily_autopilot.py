@@ -1572,3 +1572,308 @@ class RefusedBacklogIsNotAMissingManifestTests(unittest.TestCase):
         self.assertFalse(nothing_to_do(unwritable_voice=[{"reason": "voice_lock"}]))
         self.assertFalse(nothing_to_do(refused_variety=[{"reason": "dup"}]))
         self.assertTrue(nothing_to_do())
+
+
+# --- edit verdict refusal ----------------------------------------------------
+# The source-variety guard counts distinct image *hashes*, and the render the
+# owner called bakwaas had five of them: the offline fallback draws the same
+# dark vignette for every scene, so the bytes differ and the picture does not.
+# This guard reads provenance and pixels instead, and can only ever refuse.
+class TestEditVerdictRefusal(unittest.TestCase):
+    """The shipped failure must be refused; a real render must not be."""
+
+    def _sidecar(self, sources, hashes=None):
+        import tempfile
+        handle = tempfile.NamedTemporaryFile(suffix=".json", delete=False)
+        payload = {
+            "scene_image_prompts": ["p"] * len(sources),
+            "scene_image_sha256s": hashes or [f"h{i}" for i in range(len(sources))],
+            "scene_image_sources": sources,
+        }
+        handle.write(json.dumps(payload).encode())
+        handle.close()
+        self.addCleanup(Path(handle.name).unlink)
+        return Path(handle.name)
+
+    def test_every_scene_synthetic_is_refused(self):
+        result = autopilot._edit_verdict_evidence(
+            self._sidecar(["procedural_noir"] * 4), None, kind="short")
+        self.assertIs(result["ok"], False)
+        self.assertIn("every_scene_is_synthetic", result["reason"])
+
+    def test_real_sources_are_not_refused(self):
+        result = autopilot._edit_verdict_evidence(
+            self._sidecar(["wikimedia_commons"] * 4), None, kind="short")
+        self.assertIn(result["ok"], (True, None))
+        self.assertNotIn("synthetic", str(result.get("reason")))
+
+    def test_no_sidecar_is_unproven_not_refused_twice(self):
+        """Absence is already handled by the source-variety guard.
+
+        Turning "no sidecar" into a second refusal here would black out every
+        legacy render for a reason that guard has already reported.
+        """
+        result = autopilot._edit_verdict_evidence(None, None, kind="short")
+        self.assertIsNone(result["ok"])
+
+    def test_a_missing_video_is_unproven_not_a_refusal(self):
+        result = autopilot._edit_verdict_evidence(
+            self._sidecar(["wikimedia_commons"] * 3), Path("no-such.mp4"), kind="short")
+        self.assertIsNone(result["ok"])
+
+    def test_the_guard_never_returns_a_publish_approval(self):
+        """Refusal only: it must never claim a render is good to publish."""
+        for sources in (["procedural_noir"] * 4, ["wikimedia_commons"] * 4, []):
+            result = autopilot._edit_verdict_evidence(
+                self._sidecar(sources) if sources else None, None, kind="long")
+            self.assertNotIn("approved", str(result).lower())
+
+    def test_produce_records_provenance_for_the_guard_to_read(self):
+        """The guard reads scene_image_sources; the producer must write it."""
+        import inspect
+        self.assertIn('"scene_image_sources"', inspect.getsource(autopilot.produce),
+                      "produce() must record per-scene provenance, or the "
+                      "edit-verdict guard can only ever see absence")
+
+
+# --- edit verdict (folded in: the scoped path catalog is a control file) -----
+# Is this render an edit, or one picture with motion? Two jobs: refuse a render
+# built from the offline procedural plates, and refuse one whose pixels prove it
+# is not an edit. The measurements run on synthetic frame data, so these are
+# deterministic and need no ffmpeg, no network and no video fixtures. The
+# thresholds they exercise were calibrated against this repository's own
+# renderer, and that calibration is pinned below so a later "small tweak" cannot
+# quietly make the gate unusable.
+#
+# The honesty rules have their own tests because they are the whole point:
+# "could not measure" is never a pass, "nothing measured at all" is never a
+# pass, and a verdict never authorizes a publish.
+import pytest  # noqa: E402
+
+from scripts import ch1_daily_autopilot as EVM  # noqa: E402
+
+# ---------------------------------------------------------------------------
+# synthetic frame builders -- deterministic, no ffmpeg
+# ---------------------------------------------------------------------------
+def _flat(value: int) -> list[float]:
+    return [float(value)] * (EVM.EDIT_THUMB * EVM.EDIT_THUMB)
+
+
+def _ramp(offset: int) -> list[float]:
+    """A gradient: changing the offset is a real change of picture."""
+    cells = EVM.EDIT_THUMB * EVM.EDIT_THUMB
+    return [float((i * 3 + offset) % 256) for i in range(cells)]
+
+
+def _scene_sequence(scenes: int, samples_per_scene: int, jitter: float = 0.0):
+    """Frames that hold one picture per scene, with optional tiny drift."""
+    raw, stretched = [], []
+    for scene in range(scenes):
+        base = _ramp(scene * 61)
+        for step in range(samples_per_scene):
+            frame = [v + jitter * (step % 3) for v in base]
+            raw.append(frame)
+            stretched.append(EVM._stretch(frame))
+    return raw, stretched
+
+
+@pytest.fixture
+def fake_decode(monkeypatch):
+    """Install synthetic samples in place of the ffmpeg decode."""
+
+    def install(raw, stretched):
+        monkeypatch.setattr(EVM, "_ffmpeg", lambda: "/fake/ffmpeg")
+        monkeypatch.setattr(EVM, "_duration", lambda path, exe: float(len(raw)) / EVM.EDIT_SAMPLES_PER_SECOND)
+        monkeypatch.setattr(EVM, "_decode_samples", lambda path, exe: (raw, stretched))
+        monkeypatch.setattr(Path, "is_file", lambda self: True)
+
+    return install
+
+
+# ---------------------------------------------------------------------------
+# provenance -- the measurement that actually carries the gate
+# ---------------------------------------------------------------------------
+def test_every_scene_synthetic_is_a_slideshow():
+    verdict = EVM.evaluate_edit_verdict(None, form="short", sources=["procedural_noir"] * 4)
+    assert verdict["ok"] is False
+    assert verdict["tier"] == "SLIDESHOW"
+    assert any(f.startswith("every_scene_is_synthetic:4/4") for f in verdict["failures"])
+
+
+def test_every_scene_synthetic_is_refused_even_without_a_video():
+    """The failing production render is refused on provenance alone."""
+    verdict = EVM.evaluate_edit_verdict(None, form="long", sources=["procedural_noir"] * 5)
+    assert verdict["ok"] is False
+    assert verdict["tier"] == "SLIDESHOW"
+
+
+def test_real_photograph_sources_are_not_synthetic():
+    sources = ["pollinations_flux", "wikimedia_commons", "cached_disk", "nasa_images"]
+    assert EVM._provenance_failure(sources) is None
+
+
+def test_partial_synthetic_is_reported_but_not_the_same_alarm():
+    reason = EVM._provenance_failure(["wikimedia_commons", "procedural_noir", "wikimedia_commons"])
+    assert reason is not None
+    assert reason.startswith("synthetic_scenes_present:1/3")
+
+
+def test_absent_provenance_proves_nothing():
+    """No record is not evidence of a fake -- it must not claim one."""
+    assert EVM._provenance_failure([]) is None
+    assert EVM._provenance_failure(None) is None
+
+
+def test_provenance_alone_does_not_claim_an_edited_verdict():
+    verdict = EVM.evaluate_edit_verdict(None, form="long", sources=["wikimedia_commons"] * 7)
+    assert verdict["ok"] is True
+    assert verdict["tier"] == "PROVENANCE_ONLY"
+    assert verdict["tier"] != "EDITED"
+
+
+# ---------------------------------------------------------------------------
+# pixels
+# ---------------------------------------------------------------------------
+def test_a_held_single_picture_is_refused_on_pixels(fake_decode):
+    raw, stretched = _scene_sequence(scenes=1, samples_per_scene=200, jitter=0.5)
+    fake_decode(raw, stretched)
+    verdict = EVM.evaluate_edit_verdict(Path("held.mp4"), form="long", sources=["wikimedia_commons"] * 5)
+    assert verdict["ok"] is False
+    assert any(f.startswith("one_screen_slideshow") for f in verdict["failures"])
+
+
+def test_many_scenes_with_motion_pass(fake_decode):
+    raw, stretched = _scene_sequence(scenes=8, samples_per_scene=24, jitter=1.5)
+    fake_decode(raw, stretched)
+    verdict = EVM.evaluate_edit_verdict(Path("edited.mp4"), form="long", sources=["wikimedia_commons"] * 8)
+    assert verdict["ok"] is True, verdict["failures"]
+    assert verdict["tier"] == "EDITED"
+    assert verdict["measurements"]["distinct_screens"] >= EVM.EDIT_MIN_SCREENS["long"]
+
+
+def test_frozen_padding_is_dead_air(fake_decode):
+    raw, stretched = _scene_sequence(scenes=6, samples_per_scene=20, jitter=1.5)
+    # 20 identical samples at the same picture = frozen, not merely still.
+    raw += [_flat(9.0)] * 40
+    stretched += [EVM._stretch(_flat(9.0))] * 40
+    fake_decode(raw, stretched)
+    verdict = EVM.evaluate_edit_verdict(Path("padded.mp4"), form="short", sources=["wikimedia_commons"] * 6)
+    assert any(f.startswith("dead_air") for f in verdict["failures"])
+
+
+def test_dead_air_is_measured_on_raw_pixels_not_stretched(fake_decode):
+    """A quiet sway is not frozen video.
+
+    The stretched series normalises every frame, so ordinary motion in a
+    near-black render reads ~1.0 there. Measuring frozen-ness on the stretched
+    series produced a false 51s dead-air failure on a real CH1 render; frozen is
+    only true when the raw pixels are unchanged.
+    """
+    raw, stretched = _scene_sequence(scenes=8, samples_per_scene=20, jitter=0.02)
+    fake_decode(raw, stretched)
+    verdict = EVM.evaluate_edit_verdict(Path("sway.mp4"), form="long", sources=["wikimedia_commons"] * 8)
+    assert verdict["measurements"]["dead_seconds"] == 0.0
+
+
+# ---------------------------------------------------------------------------
+# honesty: unmeasured is never a pass
+# ---------------------------------------------------------------------------
+def test_missing_video_file_is_unmeasured_and_refuses():
+    verdict = EVM.evaluate_edit_verdict(Path("definitely-not-here.mp4"), form="short", sources=["wikimedia_commons"])
+    assert verdict["ok"] is False
+    assert verdict["tier"] == "UNMEASURED"
+    assert any("video_missing" in f for f in verdict["failures"])
+
+
+def test_no_evidence_at_all_is_unmeasured_and_refuses():
+    verdict = EVM.evaluate_edit_verdict(None, form="long", sources=None)
+    assert verdict["ok"] is False
+    assert verdict["tier"] == "UNMEASURED"
+    assert "unmeasured:no_evidence_supplied" in verdict["failures"]
+
+
+def test_unknown_form_is_unmeasured():
+    verdict = EVM.evaluate_edit_verdict(None, form="epic", sources=["wikimedia_commons"])
+    assert verdict["ok"] is False
+    assert verdict["tier"] == "UNMEASURED"
+
+
+def test_decode_failure_is_unmeasured_not_a_pass(monkeypatch):
+    monkeypatch.setattr(EVM, "_ffmpeg", lambda: "/fake/ffmpeg")
+    monkeypatch.setattr(EVM, "_duration", lambda path, exe: 60.0)
+
+    def boom(path, exe):
+        raise EVM.EditVerdictError("decode_failed")
+
+    monkeypatch.setattr(EVM, "_decode_samples", boom)
+    monkeypatch.setattr(Path, "is_file", lambda self: True)
+    verdict = EVM.evaluate_edit_verdict(Path("x.mp4"), form="long", sources=["wikimedia_commons"] * 6)
+    assert verdict["ok"] is False
+    assert verdict["tier"] == "UNMEASURED"
+
+
+def test_flat_frame_stretches_to_zero_not_to_noise():
+    """A flat frame has no content to compare; it must not be amplified."""
+    assert set(EVM._stretch(_flat(8.0))) == {0.0}
+    assert set(EVM._stretch(_flat(200.0))) == {0.0}
+
+
+def test_stretch_removes_exposure_from_the_comparison():
+    """Same picture at two exposures must compare as the same picture."""
+    dark = [float(v * 0.2) for v in _ramp(0)]
+    bright = [float(min(255, v * 0.9 + 20)) for v in _ramp(0)]
+    assert EVM._delta(EVM._stretch(dark), EVM._stretch(bright)) < EVM.EDIT_SAME_PICTURE
+
+
+# ---------------------------------------------------------------------------
+# contract: a verdict never publishes
+# ---------------------------------------------------------------------------
+def test_verdict_never_authorizes_publish(fake_decode):
+    raw, stretched = _scene_sequence(scenes=8, samples_per_scene=20, jitter=1.5)
+    fake_decode(raw, stretched)
+    verdict = EVM.evaluate_edit_verdict(Path("ok.mp4"), form="long", sources=["wikimedia_commons"] * 8)
+    assert verdict["ok"] is True
+    assert verdict["honesty"]["never_authorizes_publish"] is True
+    assert verdict["honesty"]["pixel_counting_is_weak_on_near_black_grades"] is True
+    assert "approved" not in str(verdict).lower()
+
+
+def test_summary_line_names_the_tier_and_the_synthetic_count(fake_decode):
+    raw, stretched = _scene_sequence(scenes=8, samples_per_scene=20, jitter=1.5)
+    fake_decode(raw, stretched)
+    verdict = EVM.evaluate_edit_verdict(Path("ok.mp4"), form="long", sources=["procedural_noir"] * 8)
+    line = EVM.edit_verdict_summary_line(verdict)
+    assert "tier=SLIDESHOW" in line
+    assert "synthetic_scenes=8" in line
+
+
+# ---------------------------------------------------------------------------
+# shipped-fact guard: the calibration these thresholds rest on
+# ---------------------------------------------------------------------------
+def test_thresholds_stay_calibrated_to_the_real_renderer():
+    """Pin the numbers the thresholds were measured against.
+
+    A real 7-scene 175s render measured 25.75s longest static stretch; a real
+    4-scene 60s render measured 12.0s. The ceiling must stay above both or the
+    gate refuses the channel's own legitimate output -- which is a bug, not
+    safety. Genuine slideshows measured 89.75s and 179.75s, so there is a wide
+    gap to sit in.
+    """
+    assert EVM.EDIT_MAX_STATIC["long"] > 25.75
+    assert EVM.EDIT_MAX_STATIC["short"] > 12.0
+    assert EVM.EDIT_MAX_STATIC["long"] < 89.75
+    assert EVM.EDIT_MAX_STATIC["short"] < 89.75
+
+
+def test_dead_air_floor_is_exactly_zero_movement():
+    """A non-zero epsilon reports ordinary slow motion as frozen video.
+
+    Real Ken Burns motion bottoms out at raw delta 0.004-0.008 on the
+    repository's own render, so any epsilon above that is a false alarm.
+    """
+    assert EVM.EDIT_IDENTICAL == 0.0
+
+
+def test_synthetic_sources_is_a_closed_known_set():
+    """Only sources that are provably a generated plate may be listed."""
+    assert EVM.EDIT_SYNTHETIC_SOURCES == {"procedural_noir"}

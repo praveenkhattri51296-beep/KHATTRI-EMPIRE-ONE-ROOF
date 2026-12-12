@@ -87,6 +87,18 @@ def _write_wav(path: Path, seconds: float, sample_rate: int = 8000, amplitude: f
         wf.writeframes(pcm.tobytes())
 
 
+
+def _engine():
+    """The renderer module, loaded the same way the rest of this file loads it."""
+    spec = importlib.util.spec_from_file_location(
+        "ch3_asset_render_engine_under_test",
+        ROOT / "scripts" / "ch3_asset_render_engine.py",
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 class TestRenderShotsVideo:
     def test_renders_a_real_playable_mp4_without_audio(self, tmp_path):
         draft = _passing_draft()
@@ -284,6 +296,64 @@ class TestNoSlideshowWhenStudioMissing:
         b = engine._ch3_fallback_ken_burns(
             img, width=360, height=640, progress=1.0, shot_index=1)
         assert a.size == b.size == (360, 640)
+
+
+class TheFallbackAudioIsLevelledLikeTheNarratedOneTests(unittest.TestCase):
+    """Both audio paths must hand the encoder the same loudness contract.
+
+    Measured on a real fallback render before this test existed: -36.0 dB mean
+    and -26.6 dB peak, against a -34/-18 floor. Channel media QC rejected the
+    file -- correctly. The cause was that only the narrated path ran loudnorm.
+    """
+
+    def test_a_fallback_pad_is_normalised_before_it_is_returned(self):
+        import subprocess
+        import tempfile
+
+        engine = _engine()
+        if not engine._ffmpeg_exe():
+            raise unittest.SkipTest("ffmpeg unavailable")
+
+        draft = {
+            "shots": [{"narration": f"line {i}"} for i in range(6)],
+            "edition_index": 1,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "fallback.mp4"
+            result = engine.render_ch3_cinema_short(
+                draft, out, enable_tts=False, require_tts=False,
+            )
+            self.assertTrue(result["ok"], result)
+            self.assertFalse(result["used_tts"])
+
+            ffmpeg = engine._ffmpeg_exe()
+            probe = subprocess.run(
+                [ffmpeg, "-i", str(out), "-af", "volumedetect", "-f", "null", "-"],
+                capture_output=True, text=True, timeout=120,
+            )
+            self.assertIn("mean_volume", probe.stderr, probe.stderr[-400:])
+            import re
+
+            mean = float(re.search(r"mean_volume:\s*(-?[\d.]+) dB", probe.stderr).group(1))
+            peak = float(re.search(r"max_volume:\s*(-?[\d.]+) dB", probe.stderr).group(1))
+            # Same floors channel media QC applies.
+            self.assertGreater(mean, -34.0, f"mean {mean} dB is too quiet")
+            self.assertGreater(peak, -18.0, f"peak {peak} dB is too quiet")
+
+    def test_the_silent_fallback_still_produces_a_playable_file(self):
+        engine = _engine()
+        if not engine._ffmpeg_exe():
+            raise unittest.SkipTest("ffmpeg unavailable")
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "fallback.mp4"
+            result = engine.render_ch3_cinema_short(
+                {"shots": [{"narration": "one"} for _ in range(6)], "edition_index": 1},
+                out, enable_tts=False, require_tts=False,
+            )
+            self.assertTrue(result["ok"], result)
+            self.assertGreater(out.stat().st_size, 1024)
 
 
 class ScenePlateVarietyTests(unittest.TestCase):

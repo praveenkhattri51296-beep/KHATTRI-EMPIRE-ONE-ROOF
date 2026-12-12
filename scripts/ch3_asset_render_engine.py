@@ -756,6 +756,29 @@ def _ch3_synthesize_audio(
         cursor += 4.0
     pad_wav = work_dir / "ch3_fallback_pad.wav"
     _ch3_pad_wav(pad_wav, max(cursor, 1.0), cut_times=[w[0] for w in windows[1:]])
+
+    # The narration path above runs loudnorm; this fallback used to return its
+    # pad untrimmed and unlevelled, which measured -36.0 dB mean / -26.6 dB peak
+    # on a real render against a -34/-18 floor. Channel media QC then rejected
+    # the file for being too quiet -- a real failure, but one caused by the
+    # missing normalisation stage rather than by the audio being wrong.
+    #
+    # Normalise here too so both paths hand the encoder the same loudness
+    # contract. If a machine has no ffmpeg able to run loudnorm, the original
+    # pad is returned unchanged rather than a broken file being invented, and
+    # QC still gets to decide.
+    normalised = work_dir / "ch3_fallback_pad_norm.wav"
+    try:
+        proc = subprocess.run(
+            [ffmpeg, "-y", "-i", str(pad_wav),
+             "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+             "-ar", "48000", "-ac", "2", str(normalised)],
+            capture_output=True, check=False, timeout=120,
+        )
+        if proc.returncode == 0 and normalised.is_file() and normalised.stat().st_size > 44:
+            pad_wav = normalised
+    except (OSError, subprocess.SubprocessError):
+        pass
     return pad_wav, windows, False, "none"
 
 

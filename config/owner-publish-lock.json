@@ -12,7 +12,7 @@
     "ch2": {"authorized": false, "note": "no publisher is wired; stays unwired"},
     "ch3": {"authorized": false, "note": "was publishing a synthetic-tone render"},
     "facebook": {"authorized": false, "note": "no Page binding approved"},
-    "instagram": {"authorized": false, "note": "owner cancelled the old content direction"}
+    "instagram": {"authorized": false, "note": "owner cancelled the old content direction; the new combo direction (sample preview 2026-12-12) is also on hold until the owner's explicit GO"}
   },
   "what_still_runs": [
     "rendering and every quality gate",

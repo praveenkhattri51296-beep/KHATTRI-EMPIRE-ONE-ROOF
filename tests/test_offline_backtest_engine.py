@@ -21,8 +21,12 @@ from scripts import offline_backtest_engine as engine  # noqa: E402
 
 
 def _series(closes: list[float]) -> list[dict]:
+    """One bar per day starting 2024-01-01, ISO dates, strictly increasing."""
+    from datetime import date, timedelta
+
+    start = date(2024, 1, 1)
     return [
-        {"date": f"2024-01-{index + 1:02d}", "close": float(value)}
+        {"date": (start + timedelta(days=index)).isoformat(), "close": float(value)}
         for index, value in enumerate(closes)
     ]
 
@@ -177,6 +181,104 @@ class TheBacktestChargesRealCostsTests(unittest.TestCase):
     def test_too_few_bars_are_refused_rather_than_answered(self):
         with self.assertRaises(engine.TradingEngineRefused):
             engine.backtest(_series([100, 101]), strategy="sma_cross")
+
+
+class TheEngineReadsAFreeCsvAsWellAsJsonTests(unittest.TestCase):
+    """Stooq daily CSVs are free and keyless, so they are the offline source."""
+
+    def _write(self, tmp: str, text: str) -> Path:
+        path = Path(tmp) / "prices.csv"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_a_stooq_csv_is_parsed_oldest_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, (
+                "Date,Open,High,Low,Close,Volume\n"
+                "2024-01-03,1,2,1,101.2,10\n"
+                "2024-01-02,1,2,1,100.5,10\n"
+            ))
+            bars = engine.load_bars(path)
+            self.assertEqual([row["close"] for row in bars], [100.5, 101.2])
+            self.assertEqual(bars[0]["date"], "2024-01-02")
+
+    def test_a_truncated_row_is_refused_not_dropped(self):
+        # Dropping it would quietly shorten the tested period.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, (
+                "Date,Open,High,Low,Close,Volume\n"
+                "2024-01-02,1,2,1,100.5,10\n"
+                "2024-01-03,1,2,1,,10\n"
+            ))
+            with self.assertRaises(engine.TradingEngineRefused) as caught:
+                engine.load_bars(path)
+            self.assertEqual(caught.exception.code, "csv_row_incomplete")
+
+    def test_a_non_numeric_close_is_refused_with_its_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, (
+                "Date,Open,High,Low,Close,Volume\n"
+                "2024-01-02,1,2,1,oops,10\n"
+            ))
+            with self.assertRaises(engine.TradingEngineRefused) as caught:
+                engine.load_bars(path)
+            self.assertEqual(caught.exception.code, "csv_close_not_numeric")
+            self.assertIn("line 2", caught.exception.detail)
+
+    def test_a_csv_without_date_or_close_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self._write(tmp, "Day,Price\n2024-01-02,100\n")
+            with self.assertRaises(engine.TradingEngineRefused) as caught:
+                engine.load_bars(path)
+            self.assertEqual(caught.exception.code, "csv_missing_date_or_close")
+
+
+class StaleDataIsReportedNotAssumedFreshTests(unittest.TestCase):
+    """A backtest over a dead series looks exactly like one over a live series."""
+
+    def test_a_recent_series_is_fresh(self):
+        bars = _series([100, 101, 102])
+        # Bars are 2024-01-01..03, so 01-05 is two days after the last bar.
+        report = engine.staleness(bars, as_of="2024-01-05", max_stale_days=7)
+        self.assertIs(report["ok"], True, report)
+        self.assertEqual(report["stale_days"], 2)
+
+    def test_an_old_series_is_named_stale(self):
+        bars = _series([100, 101, 102])
+        report = engine.staleness(bars, as_of="2026-01-01", max_stale_days=7)
+        self.assertIs(report["ok"], False)
+        self.assertEqual(report["reason"], "data_is_stale")
+
+    def test_a_future_dated_series_is_refused(self):
+        bars = _series([100, 101, 102])
+        report = engine.staleness(bars, as_of="2023-01-01")
+        self.assertIs(report["ok"], False)
+        self.assertEqual(report["reason"], "data_is_from_the_future")
+
+    def test_an_unparseable_as_of_is_refused(self):
+        with self.assertRaises(engine.TradingEngineRefused):
+            engine.staleness(_series([100, 101, 102]), as_of="last tuesday")
+
+    def test_the_cli_exits_non_zero_on_stale_data_but_still_prints(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bars.json"
+            path.write_text(json.dumps(_series([100 + i for i in range(80)])),
+                            encoding="utf-8")
+            import os
+            # Mirror the engine's own refusal list, so this exercises the
+            # backtest rather than tripping the credential guard on the
+            # runner's own GH_TOKEN.
+            env = {k: v for k, v in os.environ.items()
+                   if not any(h in k.upper() for h in engine._CREDENTIAL_HINTS)}
+            proc = subprocess.run(
+                [sys.executable, "scripts/offline_backtest_engine.py", str(path),
+                 "--as-of", "2030-01-01"],
+                cwd=ROOT, capture_output=True, text=True, env=env, timeout=120,
+            )
+            self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+            payload = json.loads(proc.stdout)
+            self.assertIs(payload["freshness"]["ok"], False)
+            self.assertIs(payload["ok"], False)
 
 
 class TheReportNeverClaimsALiveEdgeTests(unittest.TestCase):

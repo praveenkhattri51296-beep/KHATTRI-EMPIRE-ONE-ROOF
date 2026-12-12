@@ -1,6 +1,5 @@
 {
   "paths": [
-    ".github/workflows/ch2-daily-produce.yml",
     ".github/workflows/channel-readiness-notify.yml",
     ".github/workflows/non-ch1-channel-kit-operations.yml",
     ".github/workflows/one-roof-cloud-keepalive.yml",

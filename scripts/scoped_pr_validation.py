@@ -280,6 +280,10 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     '.github/workflows/ch3-daily-produce.yml',
     '.github/workflows/instagram-daily-produce.yml',
     'tests/test_cross_channel_quality_and_dedup.py',
+    # Same change: the CH2 lane's luxury tier lands on the render QC it runs and
+    # the workflow flag that turns it on for a real episode.
+    '.github/workflows/ch2-daily-produce.yml',
+    'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -700,6 +704,8 @@ SCOPED_PATHS = frozenset({
     '.github/workflows/ch3-daily-produce.yml',
     '.github/workflows/instagram-daily-produce.yml',
     'tests/test_cross_channel_quality_and_dedup.py',
+    '.github/workflows/ch2-daily-produce.yml',
+    'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
 })
 # Names are used only for tree metadata and absence/alias checks, not for blob
 # reads. Unknown historical aliases cannot be ruled out by this list.

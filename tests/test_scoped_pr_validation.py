@@ -898,6 +898,10 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/offline_backtest_engine.py',
             'tests/test_offline_backtest_engine.py',
         }
+        expected_changes |= {
+            'scripts/facebook_asset_render_engine.py',
+            '.github/workflows/facebook-daily-produce.yml',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

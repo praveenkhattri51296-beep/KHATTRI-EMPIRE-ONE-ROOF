@@ -93,16 +93,58 @@ def _credential_names(environ: dict[str, str] | None = None) -> list[str]:
     return sorted(found)
 
 
+def _parse_stooq_csv(text: str) -> list[dict[str, Any]]:
+    """Parse a Stooq daily CSV (free, no key): Date,Open,High,Low,Close,Volume.
+
+    Order is oldest-first after sorting. Rows whose close is missing or is not a
+    number are refused rather than dropped, so a truncated download cannot
+    silently shorten the tested period. ``Date``/``Close`` headers are matched
+    case-insensitively so a renamed column is a clear error, not a wrong parse.
+    """
+    import csv as _csv
+    import io
+
+    reader = _csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        raise TradingEngineRefused("bars_not_csv")
+    lookup = {name.strip().casefold(): name for name in reader.fieldnames}
+    date_key = lookup.get("date")
+    close_key = lookup.get("close")
+    if not date_key or not close_key:
+        raise TradingEngineRefused("csv_missing_date_or_close")
+
+    bars: list[dict[str, Any]] = []
+    for line_no, row in enumerate(reader, start=2):
+        date = (row.get(date_key) or "").strip()
+        close = (row.get(close_key) or "").strip()
+        if not date and not close:
+            continue
+        if not date or not close:
+            raise TradingEngineRefused("csv_row_incomplete", f"line {line_no}")
+        try:
+            value = float(close)
+        except ValueError:
+            raise TradingEngineRefused("csv_close_not_numeric", f"line {line_no}") from None
+        bars.append({"date": date, "close": value})
+    bars.sort(key=lambda row: row["date"])
+    return bars
+
+
 def load_bars(source: Path | str | list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Parse and validate a price series. Refuses anything ambiguous."""
     if isinstance(source, (str, Path)):
         path = Path(source)
         try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
         except OSError as exc:
             raise TradingEngineRefused("bars_unreadable", type(exc).__name__) from None
-        except json.JSONDecodeError:
-            raise TradingEngineRefused("bars_not_json") from None
+        if path.suffix.lower() in (".csv", ".txt"):
+            raw = _parse_stooq_csv(text)
+        else:
+            try:
+                raw = json.loads(text)
+            except json.JSONDecodeError:
+                raise TradingEngineRefused("bars_not_json") from None
     else:
         raw = source
 
@@ -329,6 +371,38 @@ def backtest(
     }
 
 
+def staleness(bars: list[dict[str, Any]], *, as_of: str, max_stale_days: int = 7) -> dict[str, Any]:
+    """Report how far the last bar is from ``as_of`` (an ISO date).
+
+    A backtest over a series that stopped updating months ago looks exactly
+    like a backtest over a live one. This makes the gap a number in the payload
+    instead of something the reader has to notice. It never fetches anything:
+    the caller supplies ``as_of``.
+    """
+    from datetime import date
+
+    try:
+        today = date.fromisoformat(as_of)
+    except ValueError:
+        raise TradingEngineRefused("invalid_as_of", as_of) from None
+    last = bars[-1]["date"][:10]
+    try:
+        last_date = date.fromisoformat(last)
+    except ValueError:
+        raise TradingEngineRefused("bar_date_not_iso", last) from None
+    days = (today - last_date).days
+    return {
+        "schema": "BACKTEST_FRESHNESS_V1",
+        "as_of": as_of,
+        "last_bar": last,
+        "stale_days": days,
+        "max_stale_days": max_stale_days,
+        "ok": 0 <= days <= max_stale_days,
+        "reason": None if 0 <= days <= max_stale_days else (
+            "data_is_from_the_future" if days < 0 else "data_is_stale"),
+    }
+
+
 def compare_strategies(
     bars: list[dict[str, Any]],
     *,
@@ -361,6 +435,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--slow", type=int, default=50)
     parser.add_argument("--lookback", type=int, default=20)
     parser.add_argument("--cost-bps", type=float, default=5.0)
+    parser.add_argument("--as-of", default=None,
+                        help="ISO date used to report how stale the data is")
+    parser.add_argument("--max-stale-days", type=int, default=7)
     args = parser.parse_args(argv)
 
     credentials = _credential_names()
@@ -389,6 +466,16 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": False, "refused": exc.code, "detail": exc.detail},
                          indent=1))
         return 1
+
+    if args.as_of:
+        fresh = staleness(bars, as_of=args.as_of, max_stale_days=args.max_stale_days)
+        report["freshness"] = fresh
+        if not fresh["ok"]:
+            # A stale series still prints, so the caller can see why it refused,
+            # but it does not exit 0 as if the result were usable.
+            report["ok"] = False
+            print(json.dumps(report, indent=1))
+            return 3
 
     report["ok"] = True
     print(json.dumps(report, indent=1))

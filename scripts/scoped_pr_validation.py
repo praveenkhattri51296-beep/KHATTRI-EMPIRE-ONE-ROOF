@@ -297,6 +297,10 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'tests/test_ch1_daily_autopilot.py',
     'scripts/publish_exposure_audit.py',
     'tests/test_publish_exposure_audit.py',
+    # The offline fallback renderer and its regression suite: the bootstrap
+    # registration that lets the distinct-scene fix land reviewed.
+    'scripts/ch1_video_assembler.py',
+    'tests/test_ch1_video_assembler.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -725,6 +729,8 @@ SCOPED_PATHS = frozenset({
     'tests/test_ch1_telegram_publish_gate.py',
     'scripts/publish_exposure_audit.py',
     'tests/test_publish_exposure_audit.py',
+    'scripts/ch1_video_assembler.py',
+    'tests/test_ch1_video_assembler.py',
 })
 # Names are used only for tree metadata and absence/alias checks, not for blob
 # reads. Unknown historical aliases cannot be ruled out by this list.

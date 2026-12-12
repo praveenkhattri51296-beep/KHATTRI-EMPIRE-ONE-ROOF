@@ -943,6 +943,12 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/publish_exposure_audit.py',
             'tests/test_publish_exposure_audit.py',
         }
+        expected_changes |= {
+            # The offline fallback renderer and its regression suite: distinct
+            # per-seed scene compositions, registered so the fix lands reviewed.
+            'scripts/ch1_video_assembler.py',
+            'tests/test_ch1_video_assembler.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

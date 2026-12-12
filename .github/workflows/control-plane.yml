@@ -607,6 +607,10 @@ jobs:
               'tests/test_ch1_daily_autopilot.py',
               'scripts/publish_exposure_audit.py',
               'tests/test_publish_exposure_audit.py',
+              # The offline fallback renderer and its regression suite: the bootstrap
+              # registration that lets the distinct-scene fix land reviewed.
+              'scripts/ch1_video_assembler.py',
+              'tests/test_ch1_video_assembler.py',
           })
 
           SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -1035,6 +1039,8 @@ jobs:
               'tests/test_ch1_telegram_publish_gate.py',
               'scripts/publish_exposure_audit.py',
               'tests/test_publish_exposure_audit.py',
+              'scripts/ch1_video_assembler.py',
+              'tests/test_ch1_video_assembler.py',
           })
           # Names are used only for tree metadata and absence/alias checks, not for blob
           # reads. Unknown historical aliases cannot be ruled out by this list.
@@ -2624,6 +2630,7 @@ jobs:
                                           'scripts/ch1_secrets_dropbox_sync.py',
                                           'scripts/ch1_session_observer.py',
                                           'scripts/ch1_telegram_publish_gate.py',
+                                          'scripts/ch1_video_assembler.py',
                                           'scripts/ch1_voiceover.py',
                                           'scripts/ch1_workflow_status.py',
                                           'scripts/ch1_youtube_consent_handoff.py',
@@ -2736,6 +2743,7 @@ jobs:
                                           'tests/test_ch1_script_writer.py',
                                           'tests/test_ch1_session_observer.py',
                                           'tests/test_ch1_telegram_publish_gate.py',
+                                          'tests/test_ch1_video_assembler.py',
                                           'tests/test_ch1_verifier.py',
                                           'tests/test_ch1_verifier_v10.py',
                                           'tests/test_ch1_voiceover.py',

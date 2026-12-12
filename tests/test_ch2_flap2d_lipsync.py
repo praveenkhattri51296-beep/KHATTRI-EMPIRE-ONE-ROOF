@@ -23,7 +23,13 @@ from scripts import ch2_neural_animate as neural_anim
 from scripts import viseme_timing_engine as vte
 
 np = pytest.importorskip("numpy")
-cv2 = pytest.importorskip("cv2")
+try:
+    cv2 = pytest.importorskip("cv2")
+except BaseException as exc:  # noqa: BLE001
+    # unittest discovery (the CI runner) does not honour pytest's Skipped,
+    # so translate it or the whole module errors instead of skipping.
+    import unittest
+    raise unittest.SkipTest(f"OpenCV (cv2) not installed: {exc}") from exc
 
 ROOT = Path(__file__).resolve().parents[1]
 

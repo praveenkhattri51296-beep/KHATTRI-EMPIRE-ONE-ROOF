@@ -27,6 +27,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -164,6 +165,51 @@ def _parse_yt_creds(creds_raw: str, tok_raw: str) -> tuple[tuple[str, str, str] 
     return (cid, csec, rtok), "OK"
 
 
+@dataclass(frozen=True)
+class OAuthErrorDetail:
+    """What Google's token endpoint actually said, parsed for action."""
+
+    code: str
+    description: str
+    http_status: int | None
+    error_id: str
+
+
+def _oauth_error_id(payload: object) -> str:
+    """Google's opaque error_id (e.g. 4/e101...), the handle support asks for."""
+    if type(payload) is not dict:
+        return ""
+    for key in ("error_id", "errorId"):
+        value = payload.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def oauth_error_detail(payload: object, http_status: int | None = None) -> OAuthErrorDetail | None:
+    """Parse an OAuth error body; None when the body is not one.
+
+    invalid_grant whose description names a revocation maps to the precise
+    invalid_grant_token_revoked code, so the parsed view distinguishes a
+    revoked grant from a wrong client or a bad clock even though the lane
+    mode keeps the provider's own HTTP_<code>.
+    """
+    if type(payload) is not dict:
+        return None
+    code = str(payload.get("error") or "")
+    description = str(payload.get("error_description") or "")
+    if not code and not description:
+        return None
+    if code == "invalid_grant" and "revoked" in description.lower():
+        code = "invalid_grant_token_revoked"
+    return OAuthErrorDetail(
+        code=code,
+        description=description,
+        http_status=http_status,
+        error_id=_oauth_error_id(payload),
+    )
+
+
 def check_youtube_lane(lane: str, creds_env: str, tok_env: str) -> dict[str, Any]:
     creds_raw = os.environ.get(creds_env, "")
     tok_raw = os.environ.get(tok_env, "")
@@ -215,8 +261,22 @@ def check_youtube_lane(lane: str, creds_env: str, tok_env: str) -> dict[str, Any
             }
         return {"lane": lane, "ok": False, "configured": True, "mode": "NO_ACCESS_TOKEN"}
     except urllib.error.HTTPError as exc:
-        detail = _redact(exc.read().decode("utf-8", errors="replace"), secrets)
-        return {"lane": lane, "ok": False, "configured": True, "mode": f"HTTP_{exc.code}", "detail": detail}
+        raw = exc.read().decode("utf-8", errors="replace")
+        detail = _redact(raw, secrets)
+        result: dict[str, Any] = {
+            "lane": lane, "ok": False, "configured": True,
+            "mode": f"HTTP_{exc.code}", "detail": detail,
+        }
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            parsed = None
+        err = oauth_error_detail(parsed, exc.code)
+        if err is not None and err.error_id:
+            # The provider's opaque error_id is what support tickets quote;
+            # without it a lane reads as a bare HTTP_400 with no handle.
+            result["oauth_error_id"] = err.error_id
+        return result
     except Exception as exc:  # noqa: BLE001
         return {"lane": lane, "ok": False, "configured": True, "mode": "NETWORK_ERROR", "detail": _redact(str(exc), secrets)}
 
@@ -451,6 +511,8 @@ def _write_redacted_state(path: Path, report: dict[str, Any]) -> None:
                 # refresh token from a wrong client or a bad clock; the detail
                 # is what turns that into a one-line fix. Absent on success.
                 **({"detail": str(c["detail"])[:400]} if c.get("detail") else {}),
+                **({"oauth_error_id": str(c["oauth_error_id"])[:120]}
+                   if c.get("oauth_error_id") else {}),
             }
             for c in lanes
         },

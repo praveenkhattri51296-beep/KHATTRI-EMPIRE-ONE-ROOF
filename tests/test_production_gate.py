@@ -491,7 +491,9 @@ class ProductionGateTests(unittest.TestCase):
         self.assertFalse(failures)
         self.assertEqual(report["overall"], "PENDING")
         self.assertFalse(report["release_ready"])
-        self.assertEqual(report["counts"], {"verified": 0, "pending": 7, "blocked": 0})
+        # Receipt 0d94940 (platform-policy-review) shipped with PR606: the
+        # expected set is verified=1 / pending=6 / blocked=0 from here on.
+        self.assertEqual(report["counts"], {"verified": 1, "pending": 6, "blocked": 0})
         self.assertFalse(any(report["boundaries"].values()))
 
     def test_complete_privacy_minimal_receipts_can_pass(self):

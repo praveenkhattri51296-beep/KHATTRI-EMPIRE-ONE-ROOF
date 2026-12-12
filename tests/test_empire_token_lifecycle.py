@@ -151,6 +151,7 @@ class EmpireTokenLifecycleTests(unittest.TestCase):
 
         detail = (
             '{"error":"invalid_grant","error_description":"Token has been expired or revoked.",'
+            '"error_id":"4/e101_access_denied",'
             '"echoed_client_id":"cid_secret_123","echoed_secret":"rtok_secret_789"}'
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -163,7 +164,7 @@ class EmpireTokenLifecycleTests(unittest.TestCase):
                 "expiring_count": 0,
                 "lanes": [
                     {"lane": "CH1", "ok": False, "configured": True, "mode": "HTTP_400",
-                     "detail": detail},
+                     "detail": detail, "oauth_error_id": "4/e101_access_denied"},
                     {"lane": "CH2", "ok": True, "configured": True, "mode": "ACTIVE_REFRESHED"},
                 ],
             }
@@ -174,14 +175,17 @@ class EmpireTokenLifecycleTests(unittest.TestCase):
         self.assertEqual(ch1["mode"], "HTTP_400")
         self.assertIn("invalid_grant", ch1["detail"])
         self.assertIn("revoked", ch1["detail"])
+        self.assertEqual(ch1["oauth_error_id"], "4/e101_access_denied")
         self.assertNotIn("detail", saved["lanes"]["CH2"])
+        self.assertNotIn("oauth_error_id", saved["lanes"]["CH2"])
 
     def test_a_revoked_token_surfaces_its_own_mode_not_a_generic_failure(self) -> None:
         import urllib.error
 
         creds = json.dumps({"installed": {"client_id": "cid_x", "client_secret": "csec_y"}})
         body = json.dumps({"error": "invalid_grant",
-                           "error_description": "Token has been expired or revoked."}).encode()
+                           "error_description": "Token has been expired or revoked.",
+                           "error_id": "4/e101_access_denied"}).encode()
         err = urllib.error.HTTPError(
             "https://oauth2.googleapis.com/token", 400, "Bad Request", {}, None
         )
@@ -194,8 +198,29 @@ class EmpireTokenLifecycleTests(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertEqual(res["mode"], "HTTP_400")
         self.assertIn("invalid_grant", res["detail"])
+        self.assertEqual(res["oauth_error_id"], "4/e101_access_denied")
         for secret in ("cid_x", "csec_y", "rtok_z"):
             self.assertNotIn(secret, json.dumps(res))
+
+    def test_parsed_detail_maps_a_revoked_grant_to_its_precise_code(self) -> None:
+        detail = lifecycle.oauth_error_detail(
+            {"error": "invalid_grant",
+             "error_description": "Token has been expired or revoked.",
+             "error_id": "4/e101_access_denied"},
+            http_status=400,
+        )
+        self.assertIsNotNone(detail)
+        self.assertEqual(detail.code, "invalid_grant_token_revoked")
+        self.assertEqual(detail.http_status, 400)
+        self.assertEqual(detail.error_id, "4/e101_access_denied")
+
+        wrong_client = lifecycle.oauth_error_detail(
+            {"error": "invalid_grant",
+             "error_description": "Client is unknown."}, http_status=400)
+        self.assertEqual(wrong_client.code, "invalid_grant")
+
+        self.assertIsNone(lifecycle.oauth_error_detail("not a dict"))
+        self.assertIsNone(lifecycle.oauth_error_detail({}))
 
 
 if __name__ == "__main__":

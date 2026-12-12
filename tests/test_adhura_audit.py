@@ -13,7 +13,20 @@ ROOT = Path(__file__).resolve().parents[1]
 class AdhuraAuditTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.report = json.loads((ROOT / "reports" / "adhura-audit.json").read_text("utf-8"))
+        report_path = ROOT / "reports" / "adhura-audit.json"
+        if not report_path.exists():
+            # The report is gitignored: generate it here so the auditor's
+            # assertions run on a fresh checkout instead of erroring out.
+            proc = subprocess.run(
+                [sys.executable, "-B", "scripts/adhura_audit.py"],
+                cwd=ROOT, timeout=180, capture_output=True, text=True, check=False,
+            )
+            if proc.returncode != 0:
+                raise AssertionError(
+                    f"adhura-audit generation failed rc={proc.returncode}: "
+                    f"{(proc.stderr or '')[-500:]}"
+                )
+        cls.report = json.loads(report_path.read_text("utf-8"))
 
     def test_schema_and_question(self):
         self.assertEqual(self.report["schema"], "KHATTRI_ADHURA_AUDIT_V1")

@@ -294,6 +294,7 @@ class NeverRevokeAnAlreadyProvenGrantTests(unittest.TestCase):
                                                  "handle": portable.EXPECTED_HANDLE},
                                                 {"mode": "OK"})), \
              mock.patch.object(handoff, "receipt_already_stored", lambda *a, **k: True), \
+             mock.patch.object(handoff, "_creds", lambda: (CLIENT_ID, "secret")), \
              mock.patch.object(handoff.portable, "revoke",
                                lambda *a, **k: revoked.append(1) or True):
             import contextlib

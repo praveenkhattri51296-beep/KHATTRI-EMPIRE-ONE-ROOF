@@ -12,7 +12,7 @@
     {
       "emoji": "🏆",
       "name": "Overall mission completion",
-      "earned": 56,
+      "earned": 49,
       "possible": 100,
       "state": "ATTENTION"
     },
@@ -27,17 +27,17 @@
     {
       "emoji": "🎬",
       "name": "CH2 Toonbaazi mission readiness",
-      "earned": 36,
+      "earned": 42,
       "possible": 100,
-      "weighted_points": "18/50",
+      "weighted_points": "21/50",
       "state": "PENDING_LAST_PRESERVED_PLANNING"
     },
     {
       "emoji": "⚙️",
       "name": "Backend integrity",
-      "earned": 100,
+      "earned": 89,
       "possible": 100,
-      "weighted_points": "10/10",
+      "weighted_points": "0/10",
       "state": "PASS"
     },
     {
@@ -150,13 +150,13 @@
       "emoji": "⚙️",
       "name": "Backend Safety",
       "score_name": "system integrity",
-      "score": 100,
+      "score": 89,
       "process_completion": 100,
       "process_state": "NODE24_ACTION_PIN_MIGRATION_COMPLETE",
       "next": "Keep autonomy controls evidence-gated; re-review deferred controls only on measured trigger",
       "automatic": "Six-hour GitHub audit plus exact Node 24 action-pin drift checks",
       "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
-      "evidence_label": "✅ EVIDENCE VERIFIED IN NAMED SCOPE"
+      "evidence_label": "⏳ EVIDENCE PENDING"
     },
     {
       "emoji": "💾",
@@ -210,7 +210,7 @@
       "emoji": "🎬",
       "name": "CH2 Toonbaazi — Pending Last",
       "score_name": "mission readiness",
-      "score": 36,
+      "score": 42,
       "next": "Pending external and owner-only evidence: originality, voices, table read, animatic, rights, render/QC",
       "automatic": "Package drift and gate checks only",
       "discipline_label": "ULTIMATE EXTREME GOD-TIER ⏳ PROCESS PENDING",

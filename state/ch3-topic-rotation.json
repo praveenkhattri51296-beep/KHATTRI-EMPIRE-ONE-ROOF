@@ -1,7 +1,7 @@
 {
   "schema": "CH3_TOPIC_ROTATION_V1",
-  "edition_index": 15,
-  "last_url": "https://www.nasa.gov/aeronautics/aeronautics-stem/bga/historical-wind-tunnel-gallery/",
+  "edition_index": 16,
+  "last_url": "https://science.nasa.gov/image-article/apod-2026-december-12-phaethons-brood/",
   "used_urls": [
     "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/",
     "https://www.bbc.co.uk/news/articles/c6wy48yv4xw7o?at_medium=RSS&at_campaign=rss",
@@ -17,7 +17,8 @@
     "https://www.nasa.gov/news-release/nasa-invites-media-to-artemis-iii-short-stack-tanking-test/",
     "https://science.nasa.gov/image-article/apod-2026-december-10-toward-the-galactic-center-with-roman/",
     "https://science.nasa.gov/get-involved/citizen-science/1000-nasa-volunteers-have-co-authored-scientific-papers/",
-    "https://www.nasa.gov/aeronautics/aeronautics-stem/bga/historical-wind-tunnel-gallery/"
+    "https://www.nasa.gov/aeronautics/aeronautics-stem/bga/historical-wind-tunnel-gallery/",
+    "https://science.nasa.gov/image-article/apod-2026-december-12-phaethons-brood/"
   ],
-  "updated_at": "2026-12-11T23:36:53+00:00"
+  "updated_at": "2026-12-12T14:52:25+00:00"
 }

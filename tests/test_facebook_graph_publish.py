@@ -90,7 +90,16 @@ class FacebookGraphPublishTests(unittest.TestCase):
             patch.object(facebook_graph_publish.facebook_readiness_gate, "evaluate", return_value={"earned": 1, "possible": 2}),
             patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}),
             patch.object(facebook_graph_publish.facebook_posting_automation, "eligible_variants", return_value=[row]),
-            patch.object(facebook_graph_publish.ch2_render_technical_qc, "evaluate_channel_media_qc", return_value={"ok": True}),
+            patch.object(
+                facebook_graph_publish.ch2_render_technical_qc,
+                "evaluate_channel_media_qc",
+                return_value={
+                    "ok": True,
+                    "verdict": "PASS_CHANNEL_MEDIA_QC",
+                    "failures": [],
+                    "luxury": {"tier": "LUXURY", "ok": True},
+                },
+            ),
             patch.object(facebook_graph_publish.telegram_render_dedup, "load_state", return_value={}),
             patch.object(facebook_graph_publish.telegram_render_dedup, "record_sent_render"),
             patch.object(facebook_graph_publish.outbox, "record_intent", return_value={"intent_id": "intent-test"}),
@@ -133,6 +142,43 @@ class FacebookGraphPublishTests(unittest.TestCase):
             self.assertEqual(self._multipart_text_field(request, "title"), seo["seo_title"])
             self.assertEqual(self._multipart_text_field(request, "description"), self.page_copy)
             self.assertNotIn(seo["caption"].encode("utf-8"), request.data)
+            # The result must say the encoded file was measured, not just its manifest.
+            self.assertEqual(result["media_qc"]["measured_encoded_file"], True)
+            self.assertEqual(result["media_qc"]["verdict"], "PASS_CHANNEL_MEDIA_QC")
+
+    def test_publisher_measures_the_encoded_file_and_requires_luxury_by_default(self) -> None:
+        """A manifest cannot be flat; the file can be. Grade the file, at the last gate."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video, _manifest, row = self._variant(root)
+            seen = {}
+
+            def refuse(path, **kwargs):
+                seen["kwargs"] = kwargs
+                seen["path"] = Path(path)
+                return {"ok": False, "failures": ["single_picture_video:1<6"]}
+
+            with (
+                patch.object(facebook_graph_publish.facebook_readiness_gate, "evaluate", return_value={}),
+                patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}),
+                patch.object(facebook_graph_publish.facebook_posting_automation, "eligible_variants", return_value=[row]),
+                patch.object(facebook_graph_publish.facebook_posting_automation, "evaluate_asset", return_value={"ok": True, "failures": []}),
+                patch.object(facebook_graph_publish.telegram_render_dedup, "load_state", return_value={}),
+                patch.object(facebook_graph_publish.ch2_render_technical_qc, "evaluate_channel_media_qc", side_effect=refuse),
+                patch.dict(os.environ, {"FB_PUBLISH_AUTHORIZED": "true"}, clear=False),
+                patch.object(facebook_graph_publish.urllib.request, "urlopen") as mock_urlopen,
+            ):
+                with self.assertRaisesRegex(
+                    facebook_graph_publish.FacebookPublishRefused,
+                    "strict_media_qc_failed",
+                ):
+                    facebook_graph_publish.publish_video(video, root=root)
+
+            self.assertIs(seen["kwargs"]["require_luxury"], True)
+            self.assertEqual(seen["kwargs"]["min_distinct_pictures"], 6)
+            self.assertEqual(seen["kwargs"]["orientation"], "vertical")
+            self.assertEqual(seen["path"], video)
+            mock_urlopen.assert_not_called()
 
     def test_live_upload_requires_the_separate_owner_approved_page_binding(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

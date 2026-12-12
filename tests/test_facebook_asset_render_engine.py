@@ -82,11 +82,19 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
                 Path(command[-1]).write_bytes(b"new Facebook-reframed-captioned-video")
                 return SimpleNamespace(returncode=0, stderr="")
 
+            # The renderer no longer trusts its own paperwork: the encoded file is
+            # measured before a variant manifest is written. A fake two-line MP4
+            # cannot be measured, so the measured-QC module is stubbed to a real
+            # PASS here; the honest refusals are covered in the integration tests.
+            measured = {"ok": True, "verdict": "PASS_CHANNEL_MEDIA_QC",
+                        "failures": [], "luxury": {"tier": "LUXURY", "ok": True},
+                        "audio_stats": {}, "picture_variety": {"distinct_pictures": 6}}
             with (
                 patch.object(renderer.facebook_crosspost_engine, "eligible_source_assets", return_value=[source]),
                 patch.object(renderer, "_ffmpeg_exe", return_value="ffmpeg"),
                 patch.object(renderer, "_write_brand_overlay", side_effect=write_overlay),
                 patch.object(renderer.subprocess, "run", side_effect=fake_ffmpeg) as mock_run,
+                patch.object(renderer, "_measure_encoded_variant", return_value=measured),
             ):
                 result = renderer.render_facebook_variant(root=root)
 
@@ -244,6 +252,7 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
                 patch.object(renderer, "_ffmpeg_exe", return_value="ffmpeg"),
                 patch.object(renderer, "_write_brand_overlay", side_effect=lambda path: path.write_bytes(b"overlay")),
                 patch.object(renderer.subprocess, "run", side_effect=fake_ffmpeg),
+                patch.object(renderer, "_measure_encoded_variant", return_value={"ok": True, "failures": []}),
                 patch.object(renderer, "_atomic_write_json", side_effect=fail_first_post),
             ):
                 result = renderer.render_facebook_variant(root=root, output_path=out_path)
@@ -269,6 +278,56 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
             self.assertFalse(result["ok"])
             self.assertEqual(result["state"], "BLOCKED_UNSAFE_SOURCE_PATH")
             mock_run.assert_not_called()
+
+    def test_encoded_file_that_fails_media_qc_is_deleted_and_never_manifested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self._source(root)
+
+            def fake_ffmpeg(command, **kwargs):
+                Path(command[-1]).write_bytes(b"flat facebook-reframed-video")
+                return SimpleNamespace(returncode=0, stderr="")
+
+            refused = {"ok": False, "verdict": "FAIL_CHANNEL_MEDIA_QC",
+                       "failures": ["single_picture_video:1<6"]}
+            with (
+                patch.object(renderer.facebook_crosspost_engine, "eligible_source_assets", return_value=[source]),
+                patch.object(renderer, "_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(renderer, "_write_brand_overlay", side_effect=lambda p: p.write_bytes(b"overlay")),
+                patch.object(renderer.subprocess, "run", side_effect=fake_ffmpeg),
+                patch.object(renderer, "_measure_encoded_variant", return_value=refused),
+            ):
+                result = renderer.render_facebook_variant(root=root)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["state"], "MEDIA_QC_REJECTED")
+            self.assertFalse(result["rendered"])
+            self.assertEqual(result["failures"], ["single_picture_video:1<6"])
+            self.assertEqual(list((root / "facebook/production/variants").glob("*.mp4")), [])
+            self.assertFalse((root / "facebook/production/first-post-manifest.json").exists())
+
+    def test_luxury_tier_is_required_by_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self._source(root)
+            seen = {}
+
+            def fake_measure(path, *, require_luxury):
+                seen["require_luxury"] = require_luxury
+                return {"ok": False, "failures": ["luxury:too_few_distinct_pictures"]}
+
+            def fake_ffmpeg(command, **kwargs):
+                Path(command[-1]).write_bytes(b"video")
+                return SimpleNamespace(returncode=0, stderr="")
+
+            with (
+                patch.object(renderer.facebook_crosspost_engine, "eligible_source_assets", return_value=[source]),
+                patch.object(renderer, "_ffmpeg_exe", return_value="ffmpeg"),
+                patch.object(renderer, "_write_brand_overlay", side_effect=lambda p: p.write_bytes(b"overlay")),
+                patch.object(renderer.subprocess, "run", side_effect=fake_ffmpeg),
+                patch.object(renderer, "_measure_encoded_variant", side_effect=fake_measure),
+            ):
+                renderer.render_facebook_variant(root=root)
+            self.assertIs(seen["require_luxury"], True)
 
 
 if __name__ == "__main__":

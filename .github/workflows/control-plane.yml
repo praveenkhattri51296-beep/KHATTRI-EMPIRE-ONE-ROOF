@@ -361,7 +361,7 @@ jobs:
           # paths are registered here instead of in a separate change.
           BOOTSTRAP_PR = 599
           BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-          BOOTSTRAP_BASE = '893acf1b361f0944ff16c0d2770deb72828bfd94'
+          BOOTSTRAP_BASE = 'e71df4d07dab6cb759ea4e66228e5d67b6356de7'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
               '.github/workflows/control-plane.yml': ('100644', 'blob', 'c55b467576961452c27b559b279db8976c7a3013'),
               '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),

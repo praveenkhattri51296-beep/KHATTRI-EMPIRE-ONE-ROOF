@@ -34,6 +34,19 @@ SAMPLE_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+def _owner_open():
+    """Open the owner lock for cases about other gates.
+
+    The shipped LOCKED state is pinned by tests/test_owner_publish_lock.py.
+    """
+    from unittest import mock as _mock
+    from scripts import owner_publish_lock
+    return _mock.patch.object(
+        owner_publish_lock, "evaluate",
+        return_value={"authorized": True, "state": "OWNER_AUTHORIZED", "reason": None},
+    )
+
+
 class Ch3LiveFeedAndPublishTests(unittest.TestCase):
     def test_parse_rss_and_build_gate_passing_draft_with_rotation(self) -> None:
         items = ch3_live_feed.parse_rss_items(SAMPLE_RSS, "NASA Breaking")
@@ -201,7 +214,7 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 return {"ok": True, "render": {"actual_voice_id": "kokoro_onnx:am_michael"}}
 
             core_result = {"ok": True, "published": True, "video_id": "synthetic-only"}
-            with patch("scripts.ch3_asset_render_engine.produce_daily_short", side_effect=fake_render), \
+            with _owner_open(), patch("scripts.ch3_asset_render_engine.produce_daily_short", side_effect=fake_render), \
                  patch("scripts.empire_premium_grade_gate.evaluate", return_value={"ok": True, "breakdown": []}), \
                  patch("scripts.empire_premium_grade_gate.record_audit"), \
                  patch.object(ch3_youtube_publish, "_publish_video_core", return_value=core_result) as core:
@@ -236,7 +249,7 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 render_calls.append(1)
                 return {"ok": False, "reason": "synthetic-failure"}
 
-            with patch("scripts.ch3_asset_render_engine.produce_daily_short", side_effect=failed_render), \
+            with _owner_open(), patch("scripts.ch3_asset_render_engine.produce_daily_short", side_effect=failed_render), \
                  patch.object(ch3_youtube_publish, "_publish_video_core") as core:
                 with self.assertRaises(ch3_youtube_publish.Ch3PublishRefused):
                     ch3_youtube_publish.publish_video(draft_path, video_path, root=root)
@@ -320,7 +333,7 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 "CH3_EXPECTED_CHANNEL_ID": "UC_CH3",
                 "ONE_ROOF_OUTBOX_DIR": str(outbox_dir),
             }
-            with patch.dict(os.environ, env, clear=False), \
+            with _owner_open(), patch.dict(os.environ, env, clear=False), \
                  patch("scripts.ch3_youtube_publish.urllib.request.urlopen", side_effect=fake_urlopen):
                 out = ch3_youtube_publish.publish_video(
                     draft_path, video_path, dry_run=False, privacy="public", root=root, require_strict_qc=False

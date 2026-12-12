@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import owner_publish_lock  # noqa: E402
 from scripts import ch2_render_technical_qc  # noqa: E402
 from scripts import instagram_quality_gate  # noqa: E402
 from scripts import instagram_readiness_gate  # noqa: E402
@@ -104,6 +105,14 @@ def publish_reel(
     root: Path = ROOT,
     require_strict_qc: bool = True,
 ) -> dict[str, Any]:
+    # Owner lock first: no lane publishes while config/owner-publish-lock.json
+    # says LOCKED. Checked before credentials, before the file, before any call.
+    lock = owner_publish_lock.evaluate("instagram")
+    if lock.get("authorized") is not True:
+        raise InstagramPublishRefused(
+            "owner publish lock refuses Instagram: "
+            + str(lock.get("state")) + " (" + str(lock.get("reason")) + ")"
+        )
     readiness = instagram_readiness_gate.evaluate(root)
     public_url = (video_url or os.environ.get("IG_VIDEO_PUBLIC_URL", "")).strip()
     if dry_run:
@@ -152,8 +161,12 @@ def publish_reel(
         raise InstagramPublishRefused(f"persistent_dedup_blocked:{dedup.get('reason')}")
 
     if require_strict_qc:
+        # Measured on the encoded file, including the luxury tier. The generic
+        # floors alone are satisfied by one still pushed slowly, which is the
+        # exact Reel the owner does not want on the account.
         media_qc = ch2_render_technical_qc.evaluate_channel_media_qc(
-            video_path, orientation="vertical", min_duration_sec=10.0, max_duration_sec=180.0
+            video_path, orientation="vertical", min_duration_sec=10.0,
+            max_duration_sec=180.0, min_distinct_pictures=6, require_luxury=True,
         )
         if not media_qc.get("ok"):
             raise InstagramPublishRefused(f"strict_media_qc_failed:{media_qc.get('failures')}")

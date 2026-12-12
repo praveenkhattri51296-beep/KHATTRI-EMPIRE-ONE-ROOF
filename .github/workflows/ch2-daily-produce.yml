@@ -46,6 +46,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p runtime/ch2-autopilot/inbox
+          # A gated, safely-blocked run is a real state, not a failure. It is
+          # reported in the summary below and the artifact -- never as `exit 0`
+          # with nothing to show, which is how this lane stayed green and empty
+          # for five days while the premium gate refused every render.
           set +e
           python3 scripts/ch2_quality_gate_runner.py \
             --full-auto \
@@ -58,13 +62,31 @@ jobs:
           rc=$?
           set -e
           cat runtime/ch2-autopilot/d14-result.json
+          stage=$(python3 -c "import json; print(json.load(open('runtime/ch2-autopilot/d14-result.json')).get('stage',''))" || true)
+          {
+            echo "### CH2 D14"
+            echo ""
+            echo "- stage: \`\${stage:-unknown}\`"
+            echo "- exit_code: \`$rc\` (0 = a render candidate cleared every gate)"
+            echo "- publishing: **OFF** (no publisher is wired into this workflow)"
+          } >> "$GITHUB_STEP_SUMMARY"
           if [ "$rc" -ne 0 ]; then
-            stage=$(python3 -c "import json; print(json.load(open('runtime/ch2-autopilot/d14-result.json')).get('stage',''))" || true)
             if [ "$stage" = "pre_render_gates" ] || [ "$stage" = "neural_animation_preflight" ]; then
               echo "D14 safely blocked before rendering: required exact-take/rights/review/asset evidence is pending. Publishing remains OFF."
               exit 0
             fi
+            # A render that finished and was then refused is NOT a safe block.
+            # Failing or passing the run silently is what hid a premium gate
+            # that refused every episode for days; a refusal must be red.
+            if [ "$stage" = "premium_gate" ] || [ "$stage" = "strict_quality_gate_failed" ] || [ "$stage" = "post_render_dedup" ]; then
+              echo "::error::CH2 rendered a candidate and then refused it at stage=$stage. This is a quality failure, not a safe block."
+              exit 1
+            fi
             exit "$rc"
+          fi
+          if [ "$stage" != "render_candidate_ready" ] && [ "$stage" != "qc_passed_ready" ]; then
+            echo "::error::CH2 exited 0 without a render candidate (stage=$stage). That is not a green run."
+            exit 1
           fi
 
       - name: Upload D14 run evidence

@@ -30,6 +30,19 @@ from scripts import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _owner_open():
+    """Open the owner lock for cases about other gates.
+
+    The shipped LOCKED state is pinned by tests/test_owner_publish_lock.py.
+    """
+    from unittest import mock as _mock
+    from scripts import owner_publish_lock
+    return _mock.patch.object(
+        owner_publish_lock, "evaluate",
+        return_value={"authorized": True, "state": "OWNER_AUTHORIZED", "reason": None},
+    )
+
+
 class CrossChannelQualityAndDedupTests(unittest.TestCase):
     def test_ch3_live_feed_refuses_repeat_when_all_urls_exhausted(self) -> None:
         items = [
@@ -159,12 +172,12 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
             )
 
             # 1. Strict media QC refuses corrupt MP4 by default
-            with mock.patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "true"}, clear=False):
+            with _owner_open(), mock.patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "true"}, clear=False):
                 with self.assertRaises(ch3_youtube_publish.Ch3PublishRefused) as ctx_ch3:
                     ch3_youtube_publish.publish_video(ch3_draft, bad_video, root=root)
                 self.assertIn("strict_media_qc_failed", str(ctx_ch3.exception))
 
-            with mock.patch.dict(
+            with _owner_open(), mock.patch.dict(
                 os.environ,
                 {"IG_PUBLISH_AUTHORIZED": "true", "IG_GRAPH_ACCESS_TOKEN": "t", "IG_BUSINESS_ACCOUNT_ID": "id"},
                 clear=False,
@@ -185,7 +198,7 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                     ch3_youtube_publish.check_preflight(ch3_draft, bad_video, root=root)
                 self.assertIn("persistent_dedup_blocked", str(ctx_dup_ch3.exception))
 
-            with mock.patch.dict(
+            with _owner_open(), mock.patch.dict(
                 os.environ,
                 {"IG_PUBLISH_AUTHORIZED": "true", "IG_GRAPH_ACCESS_TOKEN": "t", "IG_BUSINESS_ACCOUNT_ID": "id"},
                 clear=False,
@@ -233,7 +246,8 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                     "caption_seo_state": "SEO_RECOMMENDATION_ONLY_RELEASE_COPY_PRESERVED",
                 },
             }
-            with mock.patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}), \
+            with _owner_open(), \
+                 mock.patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}), \
                  mock.patch.object(facebook_graph_publish.facebook_posting_automation, "eligible_variants", return_value=[fb_row]), \
                  mock.patch.dict(os.environ, {"FB_PUBLISH_AUTHORIZED": "true"}, clear=False):
                 with self.assertRaises(facebook_graph_publish.FacebookPublishRefused) as ctx_dup_fb:

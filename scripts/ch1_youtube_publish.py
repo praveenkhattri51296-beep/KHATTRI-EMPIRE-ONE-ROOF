@@ -44,6 +44,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import ch1_control_gate  # noqa: E402
 from scripts import ch1_telegram_publish_gate as approval_gate  # noqa: E402
+from scripts import owner_publish_lock  # noqa: E402
 from scripts import owner_voice_theme_heal as voice_theme_heal  # noqa: E402
 
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
@@ -180,6 +181,20 @@ def _upload_bytes(session_url: str, video_path: Path) -> dict:
 SLIDESHOW_MIN_MOTION = 0.75
 SLIDESHOW_MIN_SCENE_DIVERSITY = 1.2
 SLIDESHOW_MIN_CONTRAST = 10.0
+# A slideshow floor is not a quality floor. On 2026-12-12 the CH1 producer
+# published three videos whose own annotation read `kind=long distinct=2` and
+# `kind=short distinct=3`: two or three pictures, held for the whole runtime,
+# animated only by a camera push. They cleared media QC (motion 2.9, scene
+# diversity 13.2 on a single still) and the premium gate scored them 100/100.
+# The owner saw them on the channel and said so.
+#
+# So the upload boundary now counts *pictures per minute* -- the same honest
+# measurement CH1's luxury tier uses -- and refuses a render that does not show
+# new material often enough to be a video. Measured on the real 2026-12-12
+# output: 2 pictures over ~3 minutes is 0.7/min; a real explainer that changes
+# what is on screen every 15-20s is 3-4/min.
+MIN_PICTURES_PER_MINUTE_LONG = 2.0
+MIN_PICTURES_PER_MINUTE_SHORT = 3.0
 
 
 def upload_refusal_reason(video_path: Path | None) -> str | None:
@@ -225,7 +240,8 @@ def upload_refusal_reason(video_path: Path | None) -> str | None:
         return f"media QC could not run ({type(exc).__name__})"
 
     if report.get("ok"):
-        return None
+        return _picture_floor_refusal(media_qc, Path(video_path), orientation)
+
     motion = report.get("motion_and_depth") or {}
     failures = list(report.get("failures") or [])
 
@@ -237,6 +253,39 @@ def upload_refusal_reason(video_path: Path | None) -> str | None:
         return ("every scene looks the same: no visual change across the video "
                 f"(scene diversity {motion.get('scene_diversity_variance')})")
     return "media QC refused this render: " + "; ".join(str(f) for f in failures)
+
+
+def _picture_floor_refusal(media_qc: Any, video_path: Path, orientation: str) -> str | None:
+    """Refuse a render that clears the motion floors but shows no new pictures.
+
+    This is the gap the owner found on the channel: two stills, a slow push, and
+    a clean pass on every number the old gate looked at. Pictures per minute is
+    the measurement a camera move cannot fake.
+    """
+    minimum = (MIN_PICTURES_PER_MINUTE_SHORT if orientation == "vertical"
+               else MIN_PICTURES_PER_MINUTE_LONG)
+    try:
+        variety = media_qc.count_distinct_pictures(video_path)
+    except Exception:  # noqa: BLE001 - an unavailable measurement is a refusal
+        return "the picture count could not be measured, so quality cannot be proven"
+    if not isinstance(variety, dict) or variety.get("ok") is not True:
+        return (
+            "the picture count could not be measured "
+            f"({(variety or {}).get('reason') or 'unknown'}), so quality cannot be proven"
+        )
+    pictures = int(variety.get("distinct_pictures") or 0)
+    duration = float(variety.get("duration_seconds") or 0.0)
+    if duration <= 0:
+        return "the runtime could not be measured, so quality cannot be proven"
+    per_minute = pictures / (duration / 60.0)
+    if per_minute < minimum:
+        return (
+            "this render shows the same few pictures for its whole runtime "
+            f"({pictures} distinct picture(s) in {duration:.0f}s = "
+            f"{per_minute:.2f}/minute, floor {minimum:.1f}/minute) -- it is a "
+            "slideshow with a camera push, not a video"
+        )
+    return None
 
 
 def _orientation_from_probe(media_qc: Any, video_path: Path) -> str:
@@ -266,6 +315,14 @@ def _orientation_from_probe(media_qc: Any, video_path: Path) -> str:
 
 def publish(video_path: Path, *, title: str, description: str, tags: list[str],
             privacy_status: str = "private") -> dict:
+    # The owner's lock is the first thing consulted and the last word: no lane
+    # publishes while config/owner-publish-lock.json says LOCKED. This is checked
+    # before the file, before credentials, before any measurement.
+    lock = owner_publish_lock.evaluate("ch1")
+    if lock.get("authorized") is not True:
+        raise PublishRefused(
+            f"owner publish lock refuses CH1: {lock.get('state')} ({lock.get('reason')})"
+        )
     if not video_path.is_file():
         raise PublishRefused(f"video file not found: {video_path}")
     if not 0 < len(title) <= MAX_TITLE_LEN:

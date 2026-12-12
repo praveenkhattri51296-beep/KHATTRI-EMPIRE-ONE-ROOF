@@ -13,6 +13,22 @@ from unittest import mock
 
 from scripts import ch1_youtube_publish as pub
 from scripts import ch1_telegram_publish_gate as approval_gate
+from scripts import owner_publish_lock
+
+
+def _owner_open():
+    """Pretend the owner reopened CH1 -- the real lock is tested on its own.
+
+    ``config/owner-publish-lock.json`` ships LOCKED (the owner's standing
+    instruction). Every test below is about a *different* refusal path, so it
+    has to run with the lock opened explicitly rather than around it. Removing
+    this patch makes all of them fail at the lock, which is exactly the
+    behaviour ``OwnerPublishLockTests`` pins down.
+    """
+    return mock.patch.object(
+        owner_publish_lock, "evaluate",
+        return_value={"authorized": True, "state": "OWNER_AUTHORIZED", "reason": None},
+    )
 
 
 def _passing_gate():
@@ -54,6 +70,9 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         )
         bucket_ok.start()
         self.addCleanup(bucket_ok.stop)
+        opened = _owner_open()
+        opened.start()
+        self.addCleanup(opened.stop)
 
     def test_refuses_a_slideshow_even_when_every_other_gate_passes(self):
         """The guard must fire on its own, with the media answer REAL."""
@@ -421,6 +440,73 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class Ch1PictureFloorTests(unittest.TestCase):
+    """The measurement that would have stopped the 2026-12-12 publishes.
+
+    Those three videos cleared media QC and the premium gate at 100/100 while
+    their own annotation read ``kind=long distinct=2``. The upload boundary now
+    counts pictures per minute, so "it moved" is no longer enough.
+    """
+
+    @staticmethod
+    def _media(pictures, duration, *, ok=True, reason=None):
+        from types import SimpleNamespace
+
+        def count_distinct_pictures(_path):
+            if reason is not None:
+                return {"ok": None, "reason": reason}
+            return {"ok": True, "distinct_pictures": pictures, "duration_seconds": duration}
+
+        return SimpleNamespace(count_distinct_pictures=count_distinct_pictures)
+
+    def test_two_pictures_over_three_minutes_is_refused(self):
+        # Exactly the published shape: 2 pictures, ~180s = 0.67/min.
+        reason = pub._picture_floor_refusal(self._media(2, 180.0), Path("/x.mp4"), "landscape")
+        self.assertIsNotNone(reason)
+        self.assertIn("slideshow", reason)
+        self.assertIn("0.67/minute", reason)
+
+    def test_three_pictures_in_a_short_is_refused(self):
+        # 3 pictures in 120s = 1.5/min, under the 3.0 short floor.
+        reason = pub._picture_floor_refusal(self._media(3, 120.0), Path("/x.mp4"), "vertical")
+        self.assertIsNotNone(reason)
+        self.assertIn("1.50/minute", reason)
+
+    def test_a_real_explainer_passes(self):
+        # 12 pictures over 300s = 2.4/min, above the 2.0 long-form floor.
+        self.assertIsNone(pub._picture_floor_refusal(self._media(12, 300.0), Path("/x.mp4"), "landscape"))
+
+    def test_a_real_short_passes(self):
+        # 9 pictures over 60s = 9/min, above the 3.0 short floor.
+        self.assertIsNone(pub._picture_floor_refusal(self._media(9, 60.0), Path("/x.mp4"), "vertical"))
+
+    def test_unmeasurable_is_a_refusal(self):
+        for reason_text in ("no_frames_sampled", "ffmpeg_unavailable", "duration_unreadable"):
+            with self.subTest(reason=reason_text):
+                reason = pub._picture_floor_refusal(
+                    self._media(0, 0.0, reason=reason_text), Path("/x.mp4"), "landscape")
+                self.assertIsNotNone(reason)
+                self.assertIn("cannot be proven", reason)
+
+    def test_a_counter_that_raises_is_a_refusal(self):
+        from types import SimpleNamespace
+
+        def boom(_path):
+            raise RuntimeError("ffmpeg died")
+
+        reason = pub._picture_floor_refusal(
+            SimpleNamespace(count_distinct_pictures=boom), Path("/x.mp4"), "landscape")
+        self.assertIn("cannot be proven", reason)
+
+    def test_zero_duration_is_a_refusal_not_a_division_error(self):
+        reason = pub._picture_floor_refusal(self._media(5, 0.0), Path("/x.mp4"), "landscape")
+        self.assertIn("runtime could not be measured", reason)
+
+    def test_the_floors_are_documented_and_reachable(self):
+        self.assertGreater(pub.MIN_PICTURES_PER_MINUTE_SHORT, pub.MIN_PICTURES_PER_MINUTE_LONG)
+        self.assertGreater(pub.MIN_PICTURES_PER_MINUTE_LONG, 0)
+
+
 class VerticalDurationFloorTests(unittest.TestCase):
     """A short must not be measured against the long-form duration floor.
 
@@ -452,7 +538,14 @@ class VerticalDurationFloorTests(unittest.TestCase):
             }
 
         probe = {"streams": [{"codec_type": "video", "width": width, "height": height}]}
+        # These cases are about the duration floor. Now that a passing media QC
+        # also runs the picture floor, that floor is answered separately (and is
+        # pinned by Ch1PictureFloorTests below), so a duration result is not
+        # silently turned into a picture result.
         with mock.patch.object(media_qc, "_run_ffprobe", return_value=probe), \
+                mock.patch.object(media_qc, "count_distinct_pictures", return_value={
+                    "ok": True, "distinct_pictures": 12,
+                    "duration_seconds": duration}), \
                 mock.patch.object(media_qc, "evaluate_channel_media_qc", side_effect=evaluate):
             with tempfile.NamedTemporaryFile(suffix=".mp4") as handle:
                 handle.write(b"x" * 4096)

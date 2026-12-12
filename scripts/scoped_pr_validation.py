@@ -45,21 +45,18 @@ CONTROL_PATHS = frozenset({
 # Single-use bootstrap. Only this exact pull_request identity may update scoped
 # controls and the identity-bearing files listed below.
 #
-# Re-pinned for the quality-gate bootstrap. Ten real fixes were written, tested
-# and then refused by this lane with `changed path outside scoped inputs`,
-# because the paths they live in were never registered. The fixes are all of the
-# same kind: a gate that reported a number it then failed to act on, or an
-# orchestrator pinned to one episode forever. Registering the paths does not
-# relax any check -- no gate is removed, no assertion is loosened, and the
-# deny-by-default allowlist stays exactly as strict as it was.
-BOOTSTRAP_PR = 598
-BOOTSTRAP_BRANCH = 'arena/bootstrap-fb-qc'
-BOOTSTRAP_BASE = 'ed31413b3fdfd19a38f3a4ea28ab381d8cfd7c18'
+# Re-pinned for the owner-publish-lock bootstrap. Every lane was publishing while
+# the channel kits said default_enabled: false. The lock lands with the check
+# that reads it, the five publishers it gates, and the tests for both, so those
+# paths are registered here instead of in a separate change.
+BOOTSTRAP_PR = 599
+BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
+BOOTSTRAP_BASE = 'e71df4d07dab6cb759ea4e66228e5d67b6356de7'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    '.github/workflows/control-plane.yml': ('100644', 'blob', 'f6e04a5bd0dd4813a937c476dacbf2fb60c7ad15'),
+    '.github/workflows/control-plane.yml': ('100644', 'blob', 'c55b467576961452c27b559b279db8976c7a3013'),
     '.github/workflows/envcheck.yml': ('100644', 'blob', '075e1810ad5a3846fec69e3b1c6732a5b2716273'),
     '.github/workflows/upload.yml': ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    'scripts/scoped_pr_validation.py': ('100644', 'blob', '2952e6172d6d56d546b3a5696bb12cd9d68fdf85'),
+    'scripts/scoped_pr_validation.py': ('100644', 'blob', '5707cd33ceb60679f3f958a81b817ff6b05dc628'),
     'config/ci-secret-scan-requirements.txt': ('100644', 'blob', '2f560be501b5715b62449d83d832732cf7dcff32'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
@@ -262,6 +259,31 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'tests/test_facebook_graph_publish.py',
     'tests/test_facebook_asset_render_engine.py',
     'tests/test_facebook_asset_render_integration.py',
+    # Nothing published without the owner's GO. Registering the lock, the five
+    # publishers it gates, the workflows that read it and the tests for both does
+    # not relax any check -- the lock can only remove a refusal, and every lane's
+    # own gates still apply behind it.
+    'config/owner-publish-lock.json',
+    'scripts/owner_publish_lock.py',
+    'tests/test_owner_publish_lock.py',
+    'docs/OWNER-PUBLISH-LOCK.md',
+    'scripts/ch2_youtube_publish.py',
+    'scripts/ch3_youtube_publish.py',
+    'scripts/instagram_graph_publish.py',
+    'tests/test_ch2_youtube_publish.py',
+    'tests/test_ch3_youtube_publish.py',
+    'tests/test_instagram_graph_publish.py',
+    'tests/test_instagram_cinema_and_resumable.py',
+    'tests/test_one_roof_wiring_and_publishers.py',
+    '.github/workflows/ch1-daily-produce.yml',
+    '.github/workflows/ch1-publish-approved.yml',
+    '.github/workflows/ch3-daily-produce.yml',
+    '.github/workflows/instagram-daily-produce.yml',
+    'tests/test_cross_channel_quality_and_dedup.py',
+    # Same change: the CH2 lane's luxury tier lands on the render QC it runs and
+    # the workflow flag that turns it on for a real episode.
+    '.github/workflows/ch2-daily-produce.yml',
+    'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -662,6 +684,28 @@ SCOPED_PATHS = frozenset({
     # and these are the control-pinned files this batch must correct).
     'scripts/ch3_readiness_gate.py',
     'scripts/v1_delete_audit.py',
+    # Next: nothing published without the owner's GO. These are the publishers
+    # themselves, the lock that gates them, and the workflows that read it, so the
+    # check has to be able to land in the same reviewed change as the lock.
+    'config/owner-publish-lock.json',
+    'scripts/owner_publish_lock.py',
+    'tests/test_owner_publish_lock.py',
+    'docs/OWNER-PUBLISH-LOCK.md',
+    'scripts/ch2_youtube_publish.py',
+    'scripts/ch3_youtube_publish.py',
+    'scripts/instagram_graph_publish.py',
+    'tests/test_ch2_youtube_publish.py',
+    'tests/test_ch3_youtube_publish.py',
+    'tests/test_instagram_graph_publish.py',
+    'tests/test_instagram_cinema_and_resumable.py',
+    'tests/test_one_roof_wiring_and_publishers.py',
+    '.github/workflows/ch1-daily-produce.yml',
+    '.github/workflows/ch1-publish-approved.yml',
+    '.github/workflows/ch3-daily-produce.yml',
+    '.github/workflows/instagram-daily-produce.yml',
+    'tests/test_cross_channel_quality_and_dedup.py',
+    '.github/workflows/ch2-daily-produce.yml',
+    'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
 })
 # Names are used only for tree metadata and absence/alias checks, not for blob
 # reads. Unknown historical aliases cannot be ruled out by this list.

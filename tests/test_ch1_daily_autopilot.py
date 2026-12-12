@@ -448,6 +448,70 @@ class OrientationGuessTests(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertEqual(calls, ["landscape"])
 
+class Ch1LuxuryTierTests(unittest.TestCase):
+    """CH1's own luxury tier: measured pictures/minute, never an assumed pass."""
+
+    @staticmethod
+    def _qc(count=None, *, raises=False):
+        calls = {}
+
+        def count_distinct_pictures(video_path, *, samples=12):
+            calls["video_path"] = video_path
+            calls["samples"] = samples
+            if raises:
+                raise RuntimeError("ffmpeg exploded")
+            return count
+
+        return SimpleNamespace(count_distinct_pictures=count_distinct_pictures), calls
+
+    def test_a_real_explainer_pace_reaches_the_long_form_tier(self):
+        # 300s episode, 20 distinct pictures -> 4/minute, above the 2/minute floor.
+        qc, _calls = self._qc({"ok": True, "distinct_pictures": 20, "duration_seconds": 300.0})
+        report = autopilot._chapter_rhythm(qc, Path("/nonexistent.mp4"), 20, kind="long")
+        self.assertIs(report["ok"], True, report)
+        self.assertEqual(report["tier"], "LUXURY")
+        self.assertEqual(report["pictures_per_minute"], 4.0)
+        self.assertEqual(report["floor_pictures_per_minute"], 2.0)
+
+    def test_a_five_minute_wall_of_four_pictures_fails(self):
+        qc, _calls = self._qc({"ok": True, "distinct_pictures": 4, "duration_seconds": 300.0})
+        report = autopilot._chapter_rhythm(qc, Path("/nonexistent.mp4"), 4, kind="long")
+        self.assertIs(report["ok"], False, report)
+        self.assertEqual(report["tier"], "NOT_LUXURY")
+        self.assertIn("same_picture_wall", report["failure"])
+
+    def test_short_form_floor_is_stricter_than_long_form(self):
+        long_qc, _ = self._qc({"ok": True, "distinct_pictures": 20, "duration_seconds": 300.0})
+        short_qc, _ = self._qc({"ok": True, "distinct_pictures": 20, "duration_seconds": 300.0})
+        long_report = autopilot._chapter_rhythm(long_qc, Path("/x.mp4"), 20, kind="long")
+        short_report = autopilot._chapter_rhythm(short_qc, Path("/x.mp4"), 20, kind="short")
+        self.assertGreater(
+            short_report["floor_pictures_per_minute"],
+            long_report["floor_pictures_per_minute"],
+        )
+
+    def test_unmeasurable_is_never_a_pass(self):
+        cases = {
+            "counter_unavailable": SimpleNamespace(),
+            "raised": self._qc(raises=True)[0],
+            "reported_unmeasured": self._qc({"ok": None, "reason": "no_frames_sampled"})[0],
+            "duration_unreadable": self._qc(
+                {"ok": True, "distinct_pictures": 20, "duration_seconds": 0.0})[0],
+            "zero_distinct": self._qc({"ok": True, "distinct_pictures": 0, "duration_seconds": 60.0})[0],
+        }
+        for name, qc in cases.items():
+            with self.subTest(name=name):
+                report = autopilot._chapter_rhythm(qc, Path("/x.mp4"), 0 if name == "zero_distinct" else 5)
+                self.assertIsNone(report["ok"], report)
+                self.assertTrue(report.get("reason"), report)
+
+    def test_the_floor_is_documented_and_reachable(self):
+        """A gate nobody can pass is a bug -- assert the floor is a real number."""
+        qc, _ = self._qc({"ok": True, "distinct_pictures": 10, "duration_seconds": 300.0})
+        report = autopilot._chapter_rhythm(qc, Path("/x.mp4"), 10, kind="long")
+        self.assertEqual(report["floor_pictures_per_minute"], 2.0)
+        self.assertIs(report["ok"], True)
+
 
 class PublishApprovedTests(unittest.TestCase):
     def setUp(self):

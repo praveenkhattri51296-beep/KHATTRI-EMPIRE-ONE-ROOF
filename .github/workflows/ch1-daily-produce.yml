@@ -131,6 +131,22 @@ jobs:
               print("::notice::visual_validate fail:" + type(exc).__name__)
           PROBE
 
+      # The owner lock is consulted before anything is produced for publishing.
+      # While config/owner-publish-lock.json says LOCKED, rendering still runs
+      # (so quality work and review copies continue) but the request/approval
+      # path cannot arm an upload.
+      - name: Read the owner publish lock for CH1
+        id: owner_lock
+        run: |
+          set -euo pipefail
+          # No file write here: this step runs before anything creates runtime/.
+          if python3 scripts/owner_publish_lock.py ch1; then
+            echo "authorized=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "authorized=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CH1 publishing is locked by the owner; producing review copies only."
+          fi
+
       - name: Produce today's 1 long + 2 shorts and request Telegram approval (with self-heal retry)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

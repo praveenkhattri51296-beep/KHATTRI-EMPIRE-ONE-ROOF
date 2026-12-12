@@ -28,6 +28,17 @@ class _Response:
         return json.dumps(self.value).encode("utf-8")
 
 
+def _owner_open():
+    """Open the owner lock for these cases; the shipped LOCKED state is pinned by
+    tests/test_owner_publish_lock.py. Without this patch every case below stops
+    at the lock, which is exactly the behaviour that test file guarantees."""
+    from scripts import owner_publish_lock
+    return patch.object(
+        owner_publish_lock, "evaluate",
+        return_value={"authorized": True, "state": "OWNER_AUTHORIZED", "reason": None},
+    )
+
+
 class FacebookGraphPublishTests(unittest.TestCase):
     page_copy = (
         "Toonbaazi ki monsoon mystery mein Golu ko ek secret chunna hai. "
@@ -87,6 +98,7 @@ class FacebookGraphPublishTests(unittest.TestCase):
 
     def _publisher_patches(self, row):
         return (
+            _owner_open(),
             patch.object(facebook_graph_publish.facebook_readiness_gate, "evaluate", return_value={"earned": 1, "possible": 2}),
             patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}),
             patch.object(facebook_graph_publish.facebook_posting_automation, "eligible_variants", return_value=[row]),
@@ -159,6 +171,7 @@ class FacebookGraphPublishTests(unittest.TestCase):
                 return {"ok": False, "failures": ["single_picture_video:1<6"]}
 
             with (
+                _owner_open(),
                 patch.object(facebook_graph_publish.facebook_readiness_gate, "evaluate", return_value={}),
                 patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}),
                 patch.object(facebook_graph_publish.facebook_posting_automation, "eligible_variants", return_value=[row]),
@@ -189,6 +202,7 @@ class FacebookGraphPublishTests(unittest.TestCase):
             kit["publishing"]["owner_approved_page_binding"] = False
             kit_path.write_text(json.dumps(kit), encoding="utf-8")
             with (
+                _owner_open(),
                 patch.object(facebook_graph_publish.facebook_readiness_gate, "evaluate", return_value={}),
                 patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}),
                 patch.dict(os.environ, {"FB_PUBLISH_AUTHORIZED": "true"}, clear=False),
@@ -206,6 +220,7 @@ class FacebookGraphPublishTests(unittest.TestCase):
             root = Path(tmp)
             video, _manifest, row = self._variant(root, seo_from="Different CH2 copy")
             with (
+                _owner_open(),
                 patch.object(facebook_graph_publish.facebook_readiness_gate, "evaluate", return_value={}),
                 patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}),
                 patch.object(facebook_graph_publish.facebook_posting_automation, "eligible_variants", return_value=[row]),
@@ -225,6 +240,7 @@ class FacebookGraphPublishTests(unittest.TestCase):
             long_copy = "Toonbaazi released line. " * 100
             video, _manifest, row = self._variant(root, page_copy=long_copy)
             with (
+                _owner_open(),
                 patch.object(facebook_graph_publish.facebook_readiness_gate, "evaluate", return_value={}),
                 patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}),
                 patch.object(facebook_graph_publish.facebook_posting_automation, "eligible_variants", return_value=[row]),
@@ -242,6 +258,7 @@ class FacebookGraphPublishTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             with (
+                _owner_open(),
                 patch.object(facebook_graph_publish.facebook_readiness_gate, "evaluate", return_value={}),
                 patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 0}),
                 patch.object(facebook_graph_publish.facebook_posting_automation, "eligible_variants", return_value=[]),

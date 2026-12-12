@@ -1,0 +1,24 @@
+{
+  "schema": "OWNER_PUBLISH_LOCK_V1",
+  "version": 1,
+  "state": "LOCKED",
+  "locked_at_utc": "2026-12-12T06:20:00Z",
+  "locked_by": "owner instruction (in-conversation, 2026-12-12)",
+  "why": "The owner found low-quality videos published on CH1 today and yesterday. Automatically approving and publishing renders is no longer permitted on any platform until the owner explicitly reopens it, one lane at a time.",
+  "owner_instruction": "Bina mere alag GO ke kisi bhi platform par public publish mat karna.",
+  "rule": "No lane may publish while this file says LOCKED. A lane is reopened only by the owner editing this file in a reviewed pull request, one lane per change.",
+  "lanes": {
+    "ch1": {"authorized": false, "note": "was auto-approving every produced video and published 6 videos on 2026-12-12"},
+    "ch2": {"authorized": false, "note": "no publisher is wired; stays unwired"},
+    "ch3": {"authorized": false, "note": "was publishing a synthetic-tone render"},
+    "facebook": {"authorized": false, "note": "no Page binding approved"},
+    "instagram": {"authorized": false, "note": "owner cancelled the old content direction"}
+  },
+  "what_still_runs": [
+    "rendering and every quality gate",
+    "owner notifications (Telegram / Gmail) that a render is ready for review",
+    "the measured quality audit of what was already published",
+    "all tests, audits and 24/7 monitoring"
+  ],
+  "truth": "This file is a lock, not an authorization. It never grants publishing to anything."
+}

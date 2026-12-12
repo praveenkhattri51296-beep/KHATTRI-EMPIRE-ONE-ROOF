@@ -33,6 +33,20 @@ class _FakeResponse:
         return False
 
 
+def _owner_open():
+    """Open the owner lock for cases about a different gate.
+
+    The shipped LOCKED state is pinned by tests/test_owner_publish_lock.py;
+    without this every case here would stop at the lock instead of testing the
+    caption/SEO or resumable-upload behaviour it is named for.
+    """
+    from scripts import owner_publish_lock
+    return patch.object(
+        owner_publish_lock, "evaluate",
+        return_value={"authorized": True, "state": "OWNER_AUTHORIZED", "reason": None},
+    )
+
+
 class InstagramCinemaAndResumableTests(unittest.TestCase):
     def test_topic_bank_entries_all_pass_instagram_quality_gate(self) -> None:
         bank = json.loads((ROOT / "config" / "instagram-topic-bank.json").read_text(encoding="utf-8"))
@@ -313,7 +327,7 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
             )
 
             outbox_dir = Path(tempfile.mkdtemp(prefix="ig-outbox-test-"))
-            with patch.dict(
+            with _owner_open(), patch.dict(
                 os.environ,
                 {
                     "IG_PUBLISH_AUTHORIZED": "true",
@@ -351,7 +365,7 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                 encoding="utf-8",
             )
             video_path.write_bytes(b"synthetic test video")
-            with patch.object(instagram_readiness_gate, "evaluate", return_value={"ok": True}):
+            with _owner_open(), patch.object(instagram_readiness_gate, "evaluate", return_value={"ok": True}):
                 with self.assertRaisesRegex(
                     instagram_graph_publish.InstagramPublishRefused,
                     "caption/SEO package failed",

@@ -906,6 +906,32 @@ class ScopedMetadataTests(unittest.TestCase):
             'tests/test_facebook_asset_render_engine.py',
             'tests/test_facebook_asset_render_integration.py',
         }
+        expected_changes |= {
+            # Nothing published without the owner's GO. Registering the lock, the
+            # five publishers it gates, the workflows that read it and the tests
+            # for both does not relax any check -- the lock can only remove a
+            # refusal, and every lane's own gates still apply behind it.
+            'config/owner-publish-lock.json',
+            'scripts/owner_publish_lock.py',
+            'tests/test_owner_publish_lock.py',
+            'docs/OWNER-PUBLISH-LOCK.md',
+            'scripts/ch2_youtube_publish.py',
+            'scripts/ch3_youtube_publish.py',
+            'scripts/instagram_graph_publish.py',
+            'tests/test_ch2_youtube_publish.py',
+            'tests/test_ch3_youtube_publish.py',
+            'tests/test_instagram_graph_publish.py',
+            'tests/test_instagram_cinema_and_resumable.py',
+            'tests/test_one_roof_wiring_and_publishers.py',
+            '.github/workflows/ch1-daily-produce.yml',
+            '.github/workflows/ch1-publish-approved.yml',
+            '.github/workflows/ch3-daily-produce.yml',
+            '.github/workflows/instagram-daily-produce.yml',
+            'tests/test_cross_channel_quality_and_dedup.py',
+            # The same change lands the CH2 luxury tier on the render QC it runs.
+            '.github/workflows/ch2-daily-produce.yml',
+            'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
+        }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must
         # be served in pages here too; a single oversized page is itself refused.

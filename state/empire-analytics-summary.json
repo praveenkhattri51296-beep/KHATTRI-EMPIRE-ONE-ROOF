@@ -1,11 +1,11 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-11T23:00:31+00:00",
+  "updated_at_utc": "2026-12-12T05:01:08+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 35,
-  "total_video_views": 2142,
-  "total_likes": 23,
+  "tracked_videos": 36,
+  "total_video_views": 2268,
+  "total_likes": 24,
   "channels": {
     "CH1": {
       "status": "OK",
@@ -13,7 +13,7 @@
       "channel_views": 4200,
       "subscribers": 27,
       "top_video_title": "Trauma Bonding: The unpredictability keeps attention locked on the other person's mood #shorts",
-      "top_video_views": 186
+      "top_video_views": 224
     },
     "CH2": {
       "status": "OK",
@@ -33,15 +33,15 @@
     },
     "Instagram": {
       "status": "OK",
-      "tracked_videos": 7,
+      "tracked_videos": 8,
       "channel_views": 0,
       "subscribers": 0,
-      "top_video_title": "Why dedicated sound design, typography, and color DNA build unmistakable short-form brands",
+      "top_video_title": "How hybrid Free GPU + deterministic CPU fallback delivers 100% uptime with zero fixed serv",
       "top_video_views": 0
     }
   },
   "self_improve": {
-    "evaluated_count": 35,
+    "evaluated_count": 36,
     "masterpieces": 0,
     "underperformer_unlist_candidates": 6,
     "measured_for_quorum": 0,

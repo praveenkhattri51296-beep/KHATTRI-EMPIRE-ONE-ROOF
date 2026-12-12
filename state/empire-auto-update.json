@@ -1,14 +1,20 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-11T23:00:43+00:00",
+  "updated_at_utc": "2026-12-12T05:01:14+00:00",
   "ok": true,
+  "repository_ok": true,
+  "cloud_host": {
+    "state": "ATTESTED",
+    "ok": true,
+    "reason": null
+  },
   "empire_progress": {
     "production_avg_pct": 87,
     "infra_pct": 100,
     "overall_pct": 94,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "94% L4 AUTO-PRO \u2022 296 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "94% L4 AUTO-PRO \u2022 296 PASS \u2022 75/75 Sync \u2022 CI 11/11 \u2022 Cloud ATTESTED",
   "render_probe": {
     "ok": true,
     "skipped": false,
@@ -55,8 +61,8 @@
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 35,
-    "total_video_views": 2142
+    "tracked_videos": 36,
+    "total_video_views": 2268
   },
   "live_signal_count": 7,
   "top_live_signals": [
@@ -66,7 +72,11 @@
     },
     {
       "source": "BBC Technology",
-      "title": "Jensen Huang was unsure if he had security clearance. How is that possible?"
+      "title": "Ryanair reports data breach, affecting half a million passengers"
+    },
+    {
+      "source": "Hacker News",
+      "title": "Cosmopolitan v5.0"
     },
     {
       "source": "MIT News AI & Tech",
@@ -83,10 +93,6 @@
     {
       "source": "NASA Breaking",
       "title": "Basic Object Motion"
-    },
-    {
-      "source": "BBC Technology",
-      "title": "Ryanair reports data breach, affecting half a million passengers"
     }
   ],
   "honesty_boundaries": {

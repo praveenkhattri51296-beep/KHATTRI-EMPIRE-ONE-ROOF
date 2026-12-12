@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
@@ -250,6 +251,50 @@ class YouTubeUnlistExecutorTests(unittest.TestCase):
     def test_telegram_is_not_present_in_this_executor_lane(self):
         source = Path(unlist.__file__).read_text(encoding="utf-8").lower()
         self.assertNotIn("telegram", source)
+
+
+class HttpErrorIdentifierTests(unittest.TestCase):
+    """api_http_400 alone cannot say WHY YouTube refused; the reason can."""
+
+    @staticmethod
+    def _error(code: int, body: bytes) -> urllib.error.HTTPError:
+        err = urllib.error.HTTPError(
+            "https://www.googleapis.com/youtube/v3/videos", code, "Bad Request", {}, None
+        )
+        err.read = lambda *_a, **_k: body
+        return err
+
+    def test_camel_case_reason_is_carried_into_the_refusal(self):
+        body = json.dumps({
+            "error": {"code": 403, "message": "The request cannot be completed "
+                      "because you have exceeded your quota.",
+                      "errors": [{"reason": "quotaExceeded", "domain": "youtube.quota"}]}
+        }).encode()
+        self.assertEqual(
+            unlist._refusal_from_http_error(self._error(403, body)),
+            "api_http_403_quotaExceeded",
+        )
+
+    def test_unreadable_body_falls_back_to_the_status_code(self):
+        self.assertEqual(
+            unlist._refusal_from_http_error(self._error(500, b"not json at all")),
+            "api_http_500",
+        )
+
+    def test_body_without_a_reason_also_falls_back(self):
+        body = json.dumps({"error": {"code": 400, "message": "Invalid request"}}).encode()
+        self.assertEqual(
+            unlist._refusal_from_http_error(self._error(400, body)),
+            "api_http_400",
+        )
+
+    def test_hostile_reason_identifier_never_reaches_the_refusal(self):
+        body = json.dumps({"error": {"errors": [{"reason": "../../etc/passwd"}]}}).encode()
+        self.assertEqual(
+            unlist._refusal_from_http_error(self._error(403, body)),
+            "api_http_403",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

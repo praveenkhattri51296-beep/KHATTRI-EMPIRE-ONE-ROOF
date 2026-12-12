@@ -127,5 +127,72 @@ class AssembleVideoTests(unittest.TestCase):
             self.assertTrue(out_path.is_file() and out_path.stat().st_size > 0)
 
 
+class ProceduralNoirSceneTests(unittest.TestCase):
+    """Offline fallback frames must look like different pictures, not one plate.
+
+    The old renderer moved a single spotlight: bytes hashed differently while
+    an 8x8 luma comparison read min 1.5 (media-QC distinct-picture threshold
+    is 26.0) and the exposure spread across seven scenes was 0.5 -- the viewer
+    saw one picture and the evidence said seven. The archetype renderer must
+    clear floors well above that on every metric, deterministically.
+    """
+
+    @staticmethod
+    def _scenes(variation=4242, count=7):
+        return [assembler._procedural_noir_scene((960, 540), i, variation=variation)
+                for i in range(count)]
+
+    @staticmethod
+    def _qc8(img):
+        # The media-QC distinct-picture shape: 8x8 greyscale, mean |delta|.
+        return list(img.convert("L").resize((8, 8)).getdata())
+
+    def _qc_dist(self, a, b):
+        return sum(abs(x - y) for x, y in zip(self._qc8(a), self._qc8(b))) / 64
+
+    @staticmethod
+    def _block_means(img):
+        grid = img.convert("L").resize((32, 16))
+        data = list(grid.getdata())
+        return [sum(data[(by * 4 + dy) * 32 + bx * 4 + dx]
+                    for dy in range(4) for dx in range(4)) / 16
+                for by in range(4) for bx in range(8)]
+
+    def test_every_scene_is_a_different_picture(self):
+        scenes = self._scenes()
+        self.assertEqual(len({s.tobytes() for s in scenes}), 7)
+        worst = min(self._qc_dist(a, b)
+                    for i, a in enumerate(scenes) for b in scenes[i + 1:])
+        # old renderer: 1.5; media-QC counts pictures at > 26.0 on real
+        # footage -- fallbacks are refused by provenance before QC, so the
+        # bar here is "clearly different to the eye and to a coarse grid".
+        self.assertGreaterEqual(
+            worst, 5.0, f"closest scene pair only {worst:.1f} on the QC metric")
+
+    def test_scenes_spread_exposure_not_just_geometry(self):
+        lumas = [sum(self._qc8(s)) / 64 for s in self._scenes()]
+        # old renderer: 0.5 spread (every scene equally dark)
+        self.assertGreaterEqual(max(lumas) - min(lumas), 15.0)
+
+    def test_block_structure_differs_between_scenes(self):
+        scenes = self._scenes()
+        worst = min(
+            sum((x - y) ** 2 for x, y in zip(self._block_means(a),
+                                             self._block_means(b))) ** 0.5
+            for i, a in enumerate(scenes) for b in scenes[i + 1:])
+        # old renderer: 2.0 on the same coarse block grid
+        self.assertGreaterEqual(worst, 4.5, f"block distance only {worst:.1f}")
+
+    def test_render_is_deterministic(self):
+        first = assembler._procedural_noir_scene((960, 540), 3, variation=4242)
+        second = assembler._procedural_noir_scene((960, 540), 3, variation=4242)
+        self.assertEqual(first.tobytes(), second.tobytes())
+
+    def test_topics_get_different_geometry_for_the_same_scene(self):
+        topic_a = assembler._procedural_noir_scene((960, 540), 1, variation=4242)
+        topic_b = assembler._procedural_noir_scene((960, 540), 1, variation=999)
+        self.assertNotEqual(topic_a.tobytes(), topic_b.tobytes())
+
+
 if __name__ == "__main__":
     unittest.main()

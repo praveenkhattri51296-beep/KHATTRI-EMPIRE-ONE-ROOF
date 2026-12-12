@@ -5,7 +5,12 @@ from scripts.platform_policy_review_gate import evaluate
 ROOT=Path(__file__).resolve().parents[1];NOW=datetime(2026,11,11,tzinfo=timezone.utc)
 class PlatformPolicyReviewGateTests(unittest.TestCase):
  def test_missing_receipt_is_pending_not_pass(self):
-  report,fail=evaluate(ROOT,NOW);self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_OFFICIAL_POLICY_REVIEW');self.assertFalse(report['current_official_policy_passed']);self.assertFalse(report['publish_authorized'])
+  with tempfile.TemporaryDirectory() as temp:
+   root=Path(temp)
+   for rel in ('toonbaazi/production/platform-policy-review-contract.json','toonbaazi/production/episodes/tb-s01e01/active-selection.json'):
+    path=root/rel;path.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(ROOT/rel,path)
+   report,fail=evaluate(root,NOW)
+  self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_OFFICIAL_POLICY_REVIEW');self.assertFalse(report['current_official_policy_passed']);self.assertFalse(report['publish_authorized'])
  def test_receipt_schema_requires_exact_integer_version(self):
   for version in (True, 1.0, '1', None, 0, 2):
    with self.subTest(version=version), tempfile.TemporaryDirectory() as temp:

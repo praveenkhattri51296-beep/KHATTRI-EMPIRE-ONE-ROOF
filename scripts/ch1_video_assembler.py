@@ -90,9 +90,15 @@ def _load_font(size: int):
 def _procedural_noir_scene(size: tuple[int, int], scene_idx: int, variation: int = 0):
     """Rich multi-layered chiaroscuro fallback scene when offline or in tiny test mode.
 
-    `variation` (topic-derived) shifts the spotlight, accent hue, blind skew and
-    adds deterministic speckles so two different topics never share identical
-    fallback bytes — the render dedup guard requires visually distinct renders.
+    Structure, not just bytes, must vary: each ``scene_idx`` selects a
+    different composition archetype (window, skyline, light cone, doorway,
+    curtain gap, staircase, blind light bands), while ``variation``
+    (topic-derived) shifts hues, geometry and deterministic speckles. Each
+    archetype also carries its own exposure lift so the scenes separate on a
+    coarse 8x8 luma comparison (the media-QC distinct-picture metric), not
+    only at full resolution. Two scenes of one topic must read as different
+    pictures -- the dedup guard hashes bytes, but the viewer and the QC both
+    see structure and light, so those are what vary here.
     """
     from PIL import Image, ImageDraw
 
@@ -102,31 +108,140 @@ def _procedural_noir_scene(size: tuple[int, int], scene_idx: int, variation: int
         accent = tuple(
             min(255, max(0, c + (((variation >> (5 * i)) % 11) - 5))) for i, c in enumerate(ACCENT_COLOR)
         )
-    img = Image.new("RGB", (width, height), BG_TOP)
+    glow = tuple(accent)
+
+    # Per-archetype exposure lift on the base gradient: film-noir contrast
+    # (deep blacks next to blown highlights) is what lets a coarse 8x8 luma
+    # grid tell the scenes apart instead of reading them as one dark plate.
+    exposure = (1.6, 1.5, 2.2, 1.7, 1.4, 0.9, 2.0)[scene_idx % 7]
+    top = tuple(min(255, int(c * exposure)) for c in BG_TOP)
+    bottom = tuple(min(255, int(c * exposure)) for c in BG_BOTTOM)
+    img = Image.new("RGB", (width, height), top)
     draw = ImageDraw.Draw(img, "RGBA")
     steps = min(height, 64)
     for step in range(steps):
         t = step / max(steps - 1, 1)
-        col = tuple(int(BG_TOP[c] + (BG_BOTTOM[c] - BG_TOP[c]) * t) for c in range(3))
+        col = tuple(int(top[c] + (bottom[c] - top[c]) * t) for c in range(3))
         draw.rectangle((0, int(step * height / steps), width, int((step + 1) * height / steps) + 1), fill=col)
 
-    # Volumetric spotlight rays & atmospheric shadow depth
-    sx = int(width * (0.25 + 0.5 * (((scene_idx * 0.37) + ((variation % 89) / 89.0) * 0.22) % 1.0)))
-    sy = int(height * (0.28 + (((variation >> 7) % 13) / 13.0) * 0.10))
-    for ring in range(7, 0, -1):
-        rad = int(min(width, height) * 0.11 * ring)
-        draw.ellipse(
-            (sx - rad, sy - rad, sx + rad, sy + rad),
-            fill=(accent[0], accent[1], accent[2], max(6, 26 - ring * 3)),
-        )
-    # Subtle window-blind shadow diagonals (angle rotates with variation)
-    skew = ((variation >> 3) % 9) - 4 if variation else 0
-    for b_i in range(5):
-        by = int(height * (0.12 + b_i * 0.16))
-        draw.polygon(
-            [(0, by), (width, by - int(height * 0.08) + skew * 6), (width, by - int(height * 0.02) + skew * 6), (0, by + int(height * 0.06))],
-            fill=(0, 0, 0, 52),
-        )
+    # Deterministic per-scene/per-topic geometry stream.
+    state = (variation ^ ((scene_idx + 1) * 2654435761)) & 0xFFFFFFFF
+
+    def rand(mod: int) -> int:
+        nonlocal state
+        state = (1103515245 * state + 12345) & 0x7FFFFFFF
+        return state % max(mod, 1)
+
+    archetype = scene_idx % 7
+    if archetype == 0:
+        # Window with mullions and a pool of light on the floor.
+        pane_w = int(width * 0.30)
+        pane_h = int(height * 0.50)
+        wx0 = int(width * (0.10 + rand(4) * 0.05))
+        wy0 = int(height * 0.10)
+        wx1, wy1 = wx0 + pane_w, wy0 + pane_h
+        draw.rectangle((wx0, wy0, wx1, wy1), fill=(*glow, 120))
+        mx, my = (wx0 + wx1) // 2, (wy0 + wy1) // 2
+        bar = max(2, width // 300)
+        draw.rectangle((mx - bar, wy0, mx + bar, wy1), fill=(0, 0, 0, 210))
+        draw.rectangle((wx0, my - bar, wx1, my + bar), fill=(0, 0, 0, 210))
+        frame = max(4, width // 120)
+        draw.rectangle((wx0 - frame, wy0 - frame, wx1 + frame, wy1 + frame),
+                       outline=(0, 0, 0, 230), width=frame)
+        draw.polygon([(wx0, wy1), (wx1, wy1), (wx1 + width // 5, height), (wx0 - width // 8, height)],
+                     fill=(*glow, 44))
+    elif archetype == 1:
+        # Horizon: bright sky band and dim disc over a skyline silhouette.
+        band_top = int(height * 0.30)
+        for i in range(24):
+            t = i / 23
+            y0 = band_top + int((height * 0.42) * t)
+            draw.rectangle((0, y0, width, y0 + height // 40 + 1),
+                           fill=(*glow, int(70 * (1 - t))))
+        mx = int(width * (0.58 + rand(7) * 0.04))
+        my = int(height * 0.20)
+        r = int(min(width, height) * 0.11)
+        draw.ellipse((mx - r, my - r, mx + r, my + r), fill=(*glow, 150))
+        pts = [(0, height)]
+        x = 0
+        while x < width:
+            bw = width // 9 + rand(width // 12 + 1)
+            bh = int(height * (0.62 + rand(24) / 100.0))
+            pts.extend([(x, bh), (x + bw, bh)])
+            x += bw
+        pts.append((width, height))
+        draw.polygon(pts, fill=(0, 0, 0, 235))
+    elif archetype == 2:
+        # Angled light cone from one top corner landing in a floor pool.
+        from_left = rand(2) == 0
+        reach = int(width * (0.60 + rand(5) * 0.08))
+        far_x = reach if from_left else width - reach
+        near_x = int(width * 0.10) if from_left else width - int(width * 0.10)
+        draw.polygon([(0 if from_left else width, 0), (far_x, height), (near_x, height)],
+                     fill=(*glow, 78))
+        pool_c = (far_x + near_x) // 2
+        pw, ph = int(width * 0.26), int(height * 0.09)
+        draw.ellipse((pool_c - pw, height - ph, pool_c + pw, height + ph), fill=(*glow, 120))
+    elif archetype == 3:
+        # Arched doorway with light beyond and a spill on the floor.
+        dw = int(width * (0.20 + rand(4) * 0.04))
+        dx0 = int(width * (0.14 + rand(5) * 0.10))
+        dy1 = int(height * 0.76)
+        dy0 = int(height * 0.26)
+        draw.rectangle((dx0, dy0, dx0 + dw, dy1), fill=(*glow, 130))
+        draw.pieslice((dx0, dy0 - dw // 2, dx0 + dw, dy0 + dw // 2), 180, 360, fill=(*glow, 130))
+        border = max(4, width // 150)
+        draw.arc((dx0 - border, dy0 - dw // 2 - border, dx0 + dw + border, dy0 + dw // 2 + border),
+                 180, 360, fill=(0, 0, 0, 240), width=border)
+        draw.rectangle((dx0 - border, dy0, dx0, dy1), fill=(0, 0, 0, 240))
+        draw.rectangle((dx0 + dw, dy0, dx0 + dw + border, dy1), fill=(0, 0, 0, 240))
+        draw.polygon([(dx0, dy1), (dx0 + dw, dy1), (dx0 + dw + width // 6, height),
+                      (dx0 - width // 10, height)], fill=(*glow, 60))
+    elif archetype == 4:
+        # Curtain gap: two heavy panels with a wide bright slit between.
+        slit_w = max(16, width // 6)
+        slit_c = width // 2 + (rand(width // 5) - width // 10)
+        left_edge = slit_c - slit_w // 2
+        right_edge = slit_c + slit_w // 2
+        draw.rectangle((0, 0, left_edge, height), fill=(0, 0, 0, 215))
+        draw.rectangle((right_edge, 0, width, height), fill=(0, 0, 0, 215))
+        fold = max(3, width // 90)
+        for fx in range(0, left_edge, max(8, width // 24)):
+            draw.rectangle((fx, 0, fx + fold, height), fill=(0, 0, 0, 110))
+        for fx in range(right_edge, width, max(8, width // 24)):
+            draw.rectangle((fx, 0, fx + fold, height), fill=(0, 0, 0, 110))
+        draw.rectangle((left_edge, 0, right_edge, height), fill=(*glow, 165))
+    elif archetype == 5:
+        # Staircase: stepped silhouette with edge highlights (the dark scene).
+        steps_n = 5 + rand(3)
+        step_h = height // (steps_n + 2)
+        step_w = width // (steps_n + 3)
+        for i in range(steps_n):
+            x0 = i * step_w
+            y1 = height - i * step_h
+            draw.rectangle((x0, y1 - step_h, x0 + step_w + 1, height), fill=(0, 0, 0, 235))
+            draw.line((x0, y1 - step_h, x0 + step_w, y1 - step_h),
+                      fill=(*glow, 170), width=max(3, height // 180))
+        draw.rectangle((steps_n * step_w, 0, width, height), fill=(0, 0, 0, 200))
+        # wall wash so the dark scene still has a broad light field
+        draw.polygon([(0, 0), (int(width * 0.45), 0), (int(width * 0.25), height), (0, height)],
+                     fill=(*glow, 30))
+    else:
+        # Full-frame venetian blinds: alternating bright and dark bands.
+        slats = 7 + rand(4)
+        slat_h = height // slats
+        gap = max(3, slat_h // 3)
+        phase = rand(slat_h)
+        for i in range(slats + 1):
+            y0 = i * slat_h - phase
+            draw.rectangle((0, y0, width, y0 + slat_h - gap), fill=(0, 0, 0, 225))
+            draw.rectangle((0, y0 + slat_h - gap, width, y0 + slat_h),
+                           fill=(*glow, 150))
+        # one hot beam crossing the slats
+        bx = int(width * (0.2 + rand(6) * 0.1))
+        draw.polygon([(bx, 0), (bx + width // 7, 0), (bx + width // 3, height), (bx - width // 12, height)],
+                     fill=(*glow, 60))
+
     # Deterministic topic-specific speckles (cheap, ~60 ops) so bytes differ per topic
     if variation:
         rnd_seed = variation ^ (scene_idx * 2654435761)
@@ -139,7 +254,7 @@ def _procedural_noir_scene(size: tuple[int, int], scene_idx: int, variation: int
             state = (1103515245 * state + 12345) & 0x7FFFFFFF
             alpha = 8 + (state % 22)
             rad = 1 + (state % 3)
-            draw.ellipse((px, py, px + rad, py + rad), fill=(accent[0], accent[1], accent[2], alpha))
+            draw.ellipse((px, py, px + rad, py + rad), fill=(*glow, alpha))
     return img.convert("RGB")
 
 

@@ -72,10 +72,14 @@ class QwenVerifyTests(unittest.TestCase):
 
 
 class ChainTests(unittest.TestCase):
-    def test_fourth_brain_is_last_in_the_chain(self):
-        """The self-hosted Qwen tunnel stays last; hosted hops precede it."""
+    def test_self_hosted_hops_stay_at_the_end_of_the_chain(self):
+        """Every hosted hop precedes the self-hosted ones: the Qwen tunnel,
+        then the owner-hosted freellmapi gateway, which needs the owner to
+        have it running and therefore must never displace a hop that can
+        answer with a key alone (the order the owner asked for, pinned in
+        test_free_llm_adapter)."""
         chain = [p["id"] for p in adapter.PROVIDERS]
-        self.assertEqual(chain[-1], "qwen_local")
+        self.assertEqual(chain[-2:], ["qwen_local", "freellmapi"])
         self.assertEqual(chain[:3], ["gemini", "groq", "github_models"])
         self.assertIn("huggingface", chain)
 

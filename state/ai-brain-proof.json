@@ -1,8 +1,8 @@
 {
   "schema": "EMPIRE_AI_BRAIN_PROOF_V1",
-  "observed_at_utc": "2026-12-12T09:50:40.683049+00:00",
+  "observed_at_utc": "2026-12-12T10:40:20.586201+00:00",
   "question": "Reply with exactly one word: GREEN",
-  "latency_seconds": 6.65,
+  "latency_seconds": 34.28,
   "result": {
     "answered": true,
     "answer": "GREEN",
@@ -26,7 +26,7 @@
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY"
       ],
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.6-flash",
       "get_key_free": "https://aistudio.google.com/apikey"
     },
     {
@@ -74,6 +74,17 @@
       ],
       "model": "strata-engine/Qwen4-35B-A3B-Strata",
       "get_key_free": "https://colab.research.google.com/"
+    },
+    {
+      "id": "freellmapi",
+      "label": "FreeLLMAPI gateway (self-hosted, free providers)",
+      "state": "WIRED_NO_KEY",
+      "env_present": null,
+      "env_expected": [
+        "FREELLMAPI_URL"
+      ],
+      "model": "auto:balanced",
+      "get_key_free": "https://github.com/tashfeenahmed/freellmapi"
     }
   ],
   "free_chain": [

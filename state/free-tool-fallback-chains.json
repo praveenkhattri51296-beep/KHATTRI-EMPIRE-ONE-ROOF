@@ -38,6 +38,13 @@
           "label": "Qwen on free Kaggle/Colab T4 (own tunnel)",
           "note": "weights verified from HF at run time; tunnel is the owner's free T4",
           "state": "WIRED_NO_KEY"
+        },
+        {
+          "adapter": "scripts/free_llm_adapter.py",
+          "id": "freellmapi",
+          "label": "FreeLLMAPI gateway (own tunnel, 87 free providers)",
+          "note": "opt-in last hop; gateway holds its own provider keys, MIT, self-hosted",
+          "state": "WIRED_NO_KEY"
         }
       ],
       "live": "local_topic_bank",
@@ -160,7 +167,7 @@
   "chains_failover_tested": 3,
   "chains_total": 4,
   "chains_with_live_hop": 4,
-  "generated_at_utc": "2026-12-12T07:54:27+00:00",
+  "generated_at_utc": "2026-12-12T10:35:52+00:00",
   "paid_service_used": false,
   "percent": 75.0,
   "publish_authorized": false,

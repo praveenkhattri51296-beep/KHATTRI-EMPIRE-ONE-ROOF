@@ -58,8 +58,11 @@ class ProviderWiringTests(unittest.TestCase):
     def test_chain_order_is_the_one_the_owner_asked_for(self):
         # huggingface sits before the self-hosted Qwen tunnel because HF_TOKEN
         # is already present, so it answers without the owner hosting anything.
+        # freellmapi is last: it needs the owner to host the gateway, so it
+        # must never displace a hop that can answer with a key alone.
         self.assertEqual([p["id"] for p in adapter.PROVIDERS],
-                         ["gemini", "groq", "github_models", "huggingface", "qwen_local"])
+                         ["gemini", "groq", "github_models", "huggingface",
+                          "qwen_local", "freellmapi"])
 
     def test_no_adapter_requires_a_paid_plan_or_card(self):
         for provider in adapter.PROVIDERS:
@@ -404,3 +407,105 @@ class ModelCandidateTests(unittest.TestCase):
                                return_value={"choices": [{"message": {"content": "ok"}}]}):
             f._call_openai_style(provider, "k", "hi", "sys")
         self.assertEqual(provider["model"], "a/model-1")
+
+
+class FreeLlmApiHopTests(unittest.TestCase):
+    """The self-hosted FreeLLMAPI gateway is an opt-in last hop, not a default.
+
+    It must stay inert without FREELLMAPI_URL, authenticate with its own
+    unified key only, and never carry any other Empire credential to the
+    gateway host.
+    """
+
+    ENV = ("FREELLMAPI_URL", "FREELLMAPI_KEY", "FREE_LLM_FREELLMAPI_MODEL")
+
+    def setUp(self):
+        for provider in adapter.PROVIDERS:
+            for key in provider["env"]:
+                os.environ.pop(key, None)
+        os.environ.pop("FREELLMAPI_KEY", None)
+        os.environ.pop("FREE_LLM_FREELLMAPI_MODEL", None)
+
+    def tearDown(self):
+        for provider in adapter.PROVIDERS:
+            for key in provider["env"]:
+                os.environ.pop(key, None)
+        os.environ.pop("FREELLMAPI_KEY", None)
+        os.environ.pop("FREE_LLM_FREELLMAPI_MODEL", None)
+
+    @staticmethod
+    def _provider() -> dict:
+        return dict(next(p for p in adapter.PROVIDERS if p["id"] == "freellmapi"))
+
+    def test_hop_is_last_and_inert_without_a_url(self):
+        self.assertEqual(adapter.PROVIDERS[-1]["id"], "freellmapi")
+        states = {row["id"]: row for row in adapter.provider_states()}
+        self.assertEqual(states["freellmapi"]["state"], "WIRED_NO_KEY")
+
+    def test_default_model_is_auto_balanced(self):
+        # auto:balanced ranks the gateway's whole enabled pool, so the hop
+        # survives provider model renames the way the candidate lists do.
+        self.assertEqual(self._provider()["model"], "auto:balanced")
+
+    def test_posts_to_the_gateway_path_with_only_the_unified_key(self):
+        provider = self._provider()
+        seen: dict = {}
+
+        def fake_post(url, payload, headers):
+            seen.update(url=url, payload=payload, headers=headers)
+            return {"choices": [{"message": {"content": "routed"}}]}
+
+        os.environ["FREELLMAPI_KEY"] = "unified-secret"
+        with mock.patch.object(adapter, "_post_json", side_effect=fake_post):
+            text = adapter._call_freellmapi(provider, "http://127.0.0.1:3001/", "hi", "sys")
+        self.assertEqual(text, "routed")
+        self.assertEqual(seen["url"], "http://127.0.0.1:3001/v1/chat/completions")
+        self.assertEqual(seen["headers"].get("Authorization"), "Bearer unified-secret")
+        self.assertEqual(seen["payload"]["model"], "auto:balanced")
+
+    def test_no_unified_key_means_no_authorization_header(self):
+        seen: dict = {}
+
+        def fake_post(url, payload, headers):
+            seen.update(headers=headers)
+            return {"choices": [{"message": {"content": "ok"}}]}
+
+        with mock.patch.object(adapter, "_post_json", side_effect=fake_post):
+            adapter._call_freellmapi(self._provider(), "http://127.0.0.1:3001", "hi", "sys")
+        self.assertEqual(seen["headers"], {})
+
+    def test_no_empire_credential_travels_to_the_gateway(self):
+        sentinels = {
+            "GEMINI_API_KEY": "gem-sentinel",
+            "GROQ_API_KEY": "groq-sentinel",
+            "HF_TOKEN": "hf-sentinel",
+            "GITHUB_TOKEN": "gh-sentinel",
+        }
+        captured: dict = {}
+
+        def fake_post(url, payload, headers):
+            captured.update(url=url, payload=payload, headers=headers)
+            return {"choices": [{"message": {"content": "ok"}}]}
+
+        with mock.patch.dict(os.environ, sentinels):
+            with mock.patch.object(adapter, "_post_json", side_effect=fake_post):
+                adapter._call_freellmapi(self._provider(), "http://127.0.0.1:3001", "hi", "sys")
+        blob = json.dumps(captured)
+        for sentinel in sentinels.values():
+            self.assertNotIn(sentinel, blob)
+
+    def test_invalid_url_fails_closed(self):
+        with self.assertRaises(ValueError):
+            adapter._call_freellmapi(self._provider(), "not-a-url", "hi", "sys")
+
+    def test_gateway_rejection_falls_through_to_an_honest_trail(self):
+        os.environ["FREELLMAPI_URL"] = "http://127.0.0.1:3001"
+        with mock.patch.object(adapter, "_post_json",
+                               side_effect=OSError("http_401:unified key required")):
+            result = adapter.generate("hello")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "no_provider_answered")
+        last = result["trail"][-1]
+        self.assertEqual(last["id"], "freellmapi")
+        self.assertEqual(last["state"], "FAILED")
+        self.assertIn("http_401", last["reason"])

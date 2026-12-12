@@ -50,6 +50,9 @@ CHAINS: dict[str, dict] = {
             {"id": "qwen_local", "label": "Qwen on free Kaggle/Colab T4 (own tunnel)",
              "adapter": "scripts/qwen_local_brain.py", "env": ["QWEN_LOCAL_URL"],
              "note": "weights verified from HF at run time; tunnel is the owner's free T4"},
+            {"id": "freellmapi", "label": "FreeLLMAPI gateway (own tunnel, 87 free providers)",
+             "adapter": "scripts/free_llm_adapter.py", "env": ["FREELLMAPI_URL"],
+             "note": "opt-in last hop; gateway holds its own provider keys, MIT, self-hosted"},
         ],
     },
     "gpu_render": {

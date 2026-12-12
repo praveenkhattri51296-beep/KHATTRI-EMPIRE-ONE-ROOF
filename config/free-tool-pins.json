@@ -148,6 +148,17 @@
         "scripts/owner_voice_theme_heal.py"
       ],
       "licence": "generated from the owner's own text at render time"
+    },
+    {
+      "tool": "freellmapi",
+      "role": "optional last hop of scripts/free_llm_adapter.py and the brain chain: self-hosted OpenAI-compatible gateway over ~87 free-tier LLM providers with automatic failover",
+      "pin": "tashfeenahmed/freellmapi @ dc8228cd45f498ffe37f20920af480207cc3745e (reviewed 2026-12-12)",
+      "card_required": false,
+      "locked_in": [
+        "scripts/free_llm_adapter.py"
+      ],
+      "licence": "MIT",
+      "verified": "inert unless FREELLMAPI_URL is set; review found no telemetry, opt-in update check, AES-256-GCM local key storage and unified-key auth on /v1; upstream CI green; 2606 unit tests passed in sandbox (DB-dependent tests skipped: native better-sqlite3 prebuild blocked by sandbox egress, runs fully under upstream CI/Docker)"
     }
   ],
   "purpose": "Lifetime pin of every free tool this empire depends on: version, where it is locked, and whether a paid card is ever required.",

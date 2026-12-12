@@ -3,11 +3,14 @@
 
 Owner rule: a key alone is nothing. A provider is *wired* only when code that
 can actually call it exists in this repository. This module is that code for
-the three free text providers the owner asked for, in fallback order:
+the free text chain, in fallback order:
 
   gemini        Google AI Studio free tier   GEMINI_API_KEY    (or GOOGLE_API_KEY)
   groq          Groq free tier               GROQ_API_KEY
   github_models GitHub Models                GITHUB_TOKEN
+  huggingface   HF Inference Providers       HF_TOKEN          (already present)
+  qwen_local    owner's T4 tunnel            QWEN_LOCAL_URL    (URL, not a key)
+  freellmapi    owner's FreeLLMAPI gateway   FREELLMAPI_URL    (URL, not a key)
 
 Design constraints (all enforced here, not in prose):
   * standard library only — urllib.request, no SDK, no new dependency, no card
@@ -125,6 +128,24 @@ PROVIDERS: tuple[dict[str, Any], ...] = (
         "model": os.environ.get("QWEN_LOCAL_MODEL", "strata-engine/Qwen4-35B-A3B-Strata"),
         "url": "https://api.example.invalid/v1/chat/completions",  # replaced at call time
         "credit_url": "https://colab.research.google.com/",
+    },
+    {
+        # 6th hop: the owner's self-hosted FreeLLMAPI gateway (MIT,
+        # github.com/tashfeenahmed/freellmapi). One local OpenAI-compatible
+        # endpoint in front of ~87 free-tier providers with automatic
+        # failover. The gateway holds every provider key itself, so no Empire
+        # credential ever travels here — only the prompt and, when the owner
+        # sets FREELLMAPI_KEY, the unified gateway key. `auto:balanced` lets
+        # the router rank its whole enabled pool instead of pinning one model
+        # id that a provider may rename next month. Inert unless FREELLMAPI_URL
+        # is set, so the default chain behaves exactly as before.
+        "id": "freellmapi",
+        "label": "FreeLLMAPI gateway (self-hosted, free providers)",
+        "env": ("FREELLMAPI_URL",),
+        "env_kind": "url",
+        "model": os.environ.get("FREE_LLM_FREELLMAPI_MODEL", "auto:balanced"),
+        "url": "https://api.example.invalid/v1/chat/completions",  # replaced at call time
+        "credit_url": "https://github.com/tashfeenahmed/freellmapi",
     },
 )
 
@@ -275,12 +296,36 @@ def _call_qwen_local(provider: dict[str, Any], key: str, prompt: str, system: st
     return _extract_openai(_post_json(base + "/v1/chat/completions", payload, {}))
 
 
+def _call_freellmapi(provider: dict[str, Any], key: str, prompt: str, system: str) -> str:
+    """Talk to the owner's self-hosted FreeLLMAPI gateway (their own tunnel).
+
+    The gateway authenticates /v1 with its unified key; that key is read from
+    FREELLMAPI_KEY at call time and never logged. No other Empire credential
+    is in scope for this caller — the gateway holds its own provider keys.
+    """
+    base = (key or "").strip().rstrip("/")
+    if not (base.startswith("https://") or base.startswith("http://")):
+        raise ValueError("freellmapi_url_invalid")
+    headers: dict[str, str] = {}
+    gateway_key = os.environ.get("FREELLMAPI_KEY", "").strip()
+    if gateway_key:
+        headers["Authorization"] = "Bearer " + gateway_key
+    payload = {
+        "model": provider["model"],
+        "temperature": 0.7,
+        "max_tokens": MAX_TOKENS,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+    }
+    return _extract_openai(_post_json(base + "/v1/chat/completions", payload, headers))
+
+
 CALLERS: dict[str, Callable[[dict[str, Any], str, str, str], str]] = {
     "gemini": _call_gemini,
     "groq": _call_openai_style,
     "github_models": _call_openai_style,
     "huggingface": _call_openai_style,
     "qwen_local": _call_qwen_local,
+    "freellmapi": _call_freellmapi,
 }
 
 

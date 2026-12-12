@@ -274,8 +274,25 @@ def auto_approve_enabled() -> bool:
     Telegram-approval state -- e.g. a separate poller run that restored a
     different run's artifact but never had that run's local approval-gate
     state file) can still correctly treat every pending video as approved
-    when the owner has explicitly turned this switch on."""
-    return os.environ.get(AUTO_APPROVE_ENV, "").strip().lower() == "true"
+    when the owner has explicitly turned this switch on.
+
+    Yields to the owner publish lock. The switch is a GitHub Actions variable:
+    nobody can read its value from the code, it leaves no reviewable record, and
+    it was confirmed live as AUTOAPPROVE=true while the owner had said no public
+    publishing. So an on switch is not sufficient on its own -- the reviewed lock
+    file must also authorize this lane. While the lock is LOCKED this returns
+    False, is_approved() never promotes a pending record to approved, and
+    publish_approved() leaves every pending video pending. That is the intended
+    state: videos wait, they do not leak out.
+    """
+    if os.environ.get(AUTO_APPROVE_ENV, "").strip().lower() != "true":
+        return False
+    try:
+        from scripts import owner_publish_lock  # local: keeps import cost off cold paths
+        verdict = owner_publish_lock.evaluate("ch1")
+    except Exception:  # noqa: BLE001 - an unreadable lock is not an approval
+        return False
+    return verdict.get("authorized") is True
 
 
 def is_approved(video_sha256: str) -> bool:

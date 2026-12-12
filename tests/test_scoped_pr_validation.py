@@ -935,6 +935,13 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/publish_gate_drift_audit.py',
             'tests/test_publish_gate_drift_audit.py',
             'scripts/empire_auto_updater.py',
+            # The auto-approve switch must yield to the owner lock, and the
+            # exposure record must exist to answer "what went out".
+            'scripts/ch1_telegram_publish_gate.py',
+            'tests/test_ch1_telegram_publish_gate.py',
+            'tests/test_ch1_daily_autopilot.py',
+            'scripts/publish_exposure_audit.py',
+            'tests/test_publish_exposure_audit.py',
         }
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         # GitHub pages changed files at PAGE_SIZE, so a bootstrap over 100 paths must

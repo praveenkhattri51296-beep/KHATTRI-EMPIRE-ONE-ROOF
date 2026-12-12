@@ -289,6 +289,14 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     'scripts/publish_gate_drift_audit.py',
     'tests/test_publish_gate_drift_audit.py',
     'scripts/empire_auto_updater.py',
+    # Two more of the same kind: the auto-approve switch must yield to the owner
+    # lock, and the read-only exposure record must exist to answer "what went
+    # out" without guessing.
+    'scripts/ch1_telegram_publish_gate.py',
+    'tests/test_ch1_telegram_publish_gate.py',
+    'tests/test_ch1_daily_autopilot.py',
+    'scripts/publish_exposure_audit.py',
+    'tests/test_publish_exposure_audit.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -713,6 +721,10 @@ SCOPED_PATHS = frozenset({
     'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
     'scripts/publish_gate_drift_audit.py',
     'tests/test_publish_gate_drift_audit.py',
+    'scripts/ch1_telegram_publish_gate.py',
+    'tests/test_ch1_telegram_publish_gate.py',
+    'scripts/publish_exposure_audit.py',
+    'tests/test_publish_exposure_audit.py',
 })
 # Names are used only for tree metadata and absence/alias checks, not for blob
 # reads. Unknown historical aliases cannot be ruled out by this list.

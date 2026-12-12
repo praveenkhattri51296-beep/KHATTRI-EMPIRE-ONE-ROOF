@@ -54,8 +54,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  publish-approved:
+  # The owner's lock decides whether this job runs at all. A separate job can
+  # only read the lock if it has a checkout, so the read happens here in a
+  # throwaway gate job whose failure is the *skipped* status, never a red run on
+  # a ten-minute cron. While the lock says LOCKED this reports "locked by the
+  # owner" once per poll and does no other work; the publisher still re-checks
+  # the lock at the last moment, so this gate cannot be the only protection.
+  owner-lock:
     if: ${{ github.event_name == 'workflow_dispatch' || vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      authorized: ${{ steps.read.outputs.authorized }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            config/owner-publish-lock.json
+            scripts/owner_publish_lock.py
+          sparse-checkout-cone-mode: false
+      - id: read
+        run: |
+          set -euo pipefail
+          if python3 scripts/owner_publish_lock.py ch1; then
+            echo "authorized=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "authorized=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CH1 publishing is locked by the owner; this poll did nothing."
+            {
+              echo "### CH1 publish poller"
+              echo ""
+              echo "Locked by the owner. No upload was attempted and no approval was consumed."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish-approved:
+    needs: owner-lock
+    if: ${{ needs.owner-lock.outputs.authorized == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -65,14 +101,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-
-      # The owner's lock is the gate on this whole job. The publisher re-checks
-      # it at the last moment either way; failing here keeps a locked lane from
-      # half-publishing and reports LOCKED plainly instead of a red mystery.
-      - name: Refuse to publish while the owner lock is set
-        run: |
-          set -euo pipefail
-          python3 scripts/owner_publish_lock.py ch1 | tee runtime/owner-publish-lock-ch1.json
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:

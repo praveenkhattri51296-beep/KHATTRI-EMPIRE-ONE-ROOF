@@ -139,13 +139,13 @@ jobs:
         id: owner_lock
         run: |
           set -euo pipefail
-          if python3 scripts/owner_publish_lock.py ch1 > runtime/owner-publish-lock-ch1.json; then
+          # No file write here: this step runs before anything creates runtime/.
+          if python3 scripts/owner_publish_lock.py ch1; then
             echo "authorized=true" >> "$GITHUB_OUTPUT"
           else
             echo "authorized=false" >> "$GITHUB_OUTPUT"
             echo "::notice::CH1 publishing is locked by the owner; producing review copies only."
           fi
-          cat runtime/owner-publish-lock-ch1.json
 
       - name: Produce today's 1 long + 2 shorts and request Telegram approval (with self-heal retry)
         env:

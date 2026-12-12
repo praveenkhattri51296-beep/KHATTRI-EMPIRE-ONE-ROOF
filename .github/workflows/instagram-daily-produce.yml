@@ -48,12 +48,23 @@ jobs:
         with:
           persist-credentials: false
 
-      # The owner lock gates this lane. The publisher re-checks it at the last
-      # moment; failing here keeps a locked lane from half-publishing.
-      - name: Refuse to publish while the owner lock is set
+      # The owner lock is the first thing this lane reads. It is reported, not
+      # enforced here: the publisher re-checks the same file at the last moment,
+      # and failing this step would just be a red run on every schedule while
+      # the owner has publishing locked.
+      - name: Report the owner publish lock for instagram
         run: |
           set -euo pipefail
-          python3 scripts/owner_publish_lock.py instagram | tee runtime/owner-publish-lock-instagram.json
+          if python3 scripts/owner_publish_lock.py instagram; then
+            echo "::notice::instagram publishing is authorized by the owner lock."
+          else
+            echo "::notice::instagram publishing is locked by the owner; this run will produce but not publish."
+            {
+              echo "### instagram"
+              echo ""
+              echo "Publishing is locked by the owner. Production may continue; no publish call will succeed."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:

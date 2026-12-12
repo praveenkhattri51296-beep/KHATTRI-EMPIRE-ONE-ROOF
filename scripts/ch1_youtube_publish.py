@@ -138,6 +138,15 @@ def _parse_credentials(raw_credentials: str, raw_tokens: str) -> tuple[str, str,
 
 def _start_resumable_session(access_token: str, *, title: str, description: str,
                               tags: list[str], privacy_status: str) -> str:
+    # Defense in depth: publish() already refused while the owner lock is set, but
+    # this is the function that actually opens an upload session, so it refuses on
+    # its own too. A future caller that reaches this helper directly -- a repair
+    # path, a retry, a test harness -- cannot publish past a lock it never read.
+    _lock = owner_publish_lock.evaluate("ch1")
+    if _lock.get("authorized") is not True:
+        raise PublishRefused(
+            f"owner publish lock refuses CH1: {_lock.get('state')} ({_lock.get('reason')})"
+        )
     metadata = {
         "snippet": {"title": title, "description": description, "tags": tags[:500]},
         "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": False},

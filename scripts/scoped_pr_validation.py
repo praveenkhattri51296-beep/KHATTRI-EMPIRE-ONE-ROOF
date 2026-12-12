@@ -284,6 +284,11 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     # the workflow flag that turns it on for a real episode.
     '.github/workflows/ch2-daily-produce.yml',
     'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
+    # Drift audit: the check that a declared gate is an enforced gate. It also
+    # guards the upload helpers themselves, not only the public entry points.
+    'scripts/publish_gate_drift_audit.py',
+    'tests/test_publish_gate_drift_audit.py',
+    'scripts/empire_auto_updater.py',
 })
 
 SHA = re.compile(r'[0-9a-f]{40}\Z')
@@ -706,6 +711,8 @@ SCOPED_PATHS = frozenset({
     'tests/test_cross_channel_quality_and_dedup.py',
     '.github/workflows/ch2-daily-produce.yml',
     'tests/test_ch2_autonomy_dedup_and_strict_qc.py',
+    'scripts/publish_gate_drift_audit.py',
+    'tests/test_publish_gate_drift_audit.py',
 })
 # Names are used only for tree metadata and absence/alias checks, not for blob
 # reads. Unknown historical aliases cannot be ruled out by this list.

@@ -65,13 +65,31 @@ class RefusalTests(unittest.TestCase):
         self.assertNotIn("EAAG", source.replace("EAAG[A-Za-z0-9]+", ""))
 
     def test_it_refuses_before_anything_else_on_a_missing_draft(self):
-        """The first gates are readiness, then the draft. Both must refuse."""
+        """The first gates are the owner lock, readiness, then the draft.
+
+        While the owner lock is set (the shipped state) the lock is the refusal
+        and it comes first -- that is the point of the lock. With the owner's
+        GO in place the readiness/draft refusals take over, which is what this
+        test checks by opening the lock explicitly.
+        """
+        import os
+        from unittest import mock
+        from scripts import owner_publish_lock
+        opened = {"authorized": True, "state": "OWNER_AUTHORIZED", "reason": None}
+        with mock.patch.object(owner_publish_lock, "evaluate", return_value=opened), \
+                mock.patch.dict(os.environ, {"IG_PUBLISH_AUTHORIZED": "true"}, clear=False):
+            with self.assertRaises(ig.InstagramPublishRefused) as ctx:
+                ig.publish_reel(ROOT / "no-draft.json", ROOT / "no-video.mp4")
+        self.assertTrue("readiness" in str(ctx.exception) or "draft" in str(ctx.exception))
+
+    def test_the_owner_lock_refuses_instagram_first(self):
+        """With the shipped lock, nothing else is even consulted."""
         import os
         from unittest import mock
         with mock.patch.dict(os.environ, {"IG_PUBLISH_AUTHORIZED": "true"}, clear=False):
             with self.assertRaises(ig.InstagramPublishRefused) as ctx:
                 ig.publish_reel(ROOT / "no-draft.json", ROOT / "no-video.mp4")
-        self.assertTrue("readiness" in str(ctx.exception) or "draft" in str(ctx.exception))
+        self.assertIn("owner publish lock refuses Instagram", str(ctx.exception))
 
     def test_the_publish_switch_is_read_as_a_strict_string(self):
         import inspect

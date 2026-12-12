@@ -20,6 +20,18 @@ from scripts import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _owner_open():
+    """Open the owner lock for dry-run/refusal wiring checks.
+
+    The shipped LOCKED state is pinned by tests/test_owner_publish_lock.py.
+    """
+    from scripts import owner_publish_lock
+    return patch.object(
+        owner_publish_lock, "evaluate",
+        return_value={"authorized": True, "state": "OWNER_AUTHORIZED", "reason": None},
+    )
+
+
 class OneRoofWiringAndPublishersTests(unittest.TestCase):
     def test_ch2_neural_animate_plan_only_and_fallback(self) -> None:
         ep_dir = ROOT / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
@@ -42,35 +54,38 @@ class OneRoofWiringAndPublishersTests(unittest.TestCase):
     def test_ch3_publisher_dry_run_and_fail_closed_refusal(self) -> None:
         draft = ROOT / "ch3/production/drafts/CH3-DRAFT-001.json"
         video = ROOT / "ch3/production/rendered/CH3-DRAFT-001.mp4"
-        dry = ch3_youtube_publish.publish_video(draft, video, dry_run=True)
+        with _owner_open():
+            dry = ch3_youtube_publish.publish_video(draft, video, dry_run=True)
         self.assertTrue(dry["ok"])
         self.assertTrue(dry["dry_run"])
         self.assertFalse(dry["published"])
 
-        with patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "false"}, clear=False):
+        with _owner_open(), patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "false"}, clear=False):
             with self.assertRaises(ch3_youtube_publish.Ch3PublishRefused):
                 ch3_youtube_publish.publish_video(draft, video, dry_run=False)
 
     def test_instagram_publisher_dry_run_and_fail_closed_refusal(self) -> None:
         draft = ROOT / "instagram/production/drafts/IG-DRAFT-001.json"
         video = ROOT / "instagram/production/rendered/IG-DRAFT-001.mp4"
-        dry = instagram_graph_publish.publish_reel(draft, video, dry_run=True)
+        with _owner_open():
+            dry = instagram_graph_publish.publish_reel(draft, video, dry_run=True)
         self.assertTrue(dry["ok"])
         self.assertTrue(dry["dry_run"])
         self.assertFalse(dry["published"])
 
-        with patch.dict(os.environ, {"IG_PUBLISH_AUTHORIZED": "false"}, clear=False):
+        with _owner_open(), patch.dict(os.environ, {"IG_PUBLISH_AUTHORIZED": "false"}, clear=False):
             with self.assertRaises(instagram_graph_publish.InstagramPublishRefused):
                 instagram_graph_publish.publish_reel(draft, video, dry_run=False)
 
     def test_facebook_publisher_dry_run_and_fail_closed_refusal(self) -> None:
         video = ROOT / "facebook/production/variants/FB-NATIVE-001.mp4"
-        dry = facebook_graph_publish.publish_video(video, dry_run=True)
+        with _owner_open():
+            dry = facebook_graph_publish.publish_video(video, dry_run=True)
         self.assertTrue(dry["ok"])
         self.assertTrue(dry["dry_run"])
         self.assertFalse(dry["published"])
 
-        with patch.dict(os.environ, {"FB_PUBLISH_AUTHORIZED": "false"}, clear=False):
+        with _owner_open(), patch.dict(os.environ, {"FB_PUBLISH_AUTHORIZED": "false"}, clear=False):
             with self.assertRaises(facebook_graph_publish.FacebookPublishRefused):
                 facebook_graph_publish.publish_video(video, dry_run=False)
 

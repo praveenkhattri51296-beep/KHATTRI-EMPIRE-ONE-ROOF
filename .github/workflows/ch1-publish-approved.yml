@@ -66,6 +66,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # The owner's lock is the gate on this whole job. The publisher re-checks
+      # it at the last moment either way; failing here keeps a locked lane from
+      # half-publishing and reports LOCKED plainly instead of a red mystery.
+      - name: Refuse to publish while the owner lock is set
+        run: |
+          set -euo pipefail
+          python3 scripts/owner_publish_lock.py ch1 | tee runtime/owner-publish-lock-ch1.json
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"

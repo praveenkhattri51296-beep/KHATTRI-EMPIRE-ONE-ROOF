@@ -50,6 +50,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from scripts import owner_publish_lock  # noqa: E402
 from scripts import ch2_control_gate  # noqa: E402
 from scripts import ch2_telegram_publish_gate as approval_gate  # noqa: E402
 from scripts import empire_token_lifecycle as token_lifecycle  # noqa: E402
@@ -160,6 +161,14 @@ def _upload_bytes(session_url: str, video_path: Path) -> dict:
 
 def publish(video_path: Path, *, title: str, description: str, tags: list[str],
             privacy_status: str = "private") -> dict:
+    # Owner lock first: no lane publishes while config/owner-publish-lock.json
+    # says LOCKED. Checked before credentials, before the file, before any call.
+    lock = owner_publish_lock.evaluate("ch2")
+    if lock.get("authorized") is not True:
+        raise PublishRefused(
+            "owner publish lock refuses CH2: "
+            + str(lock.get("state")) + " (" + str(lock.get("reason")) + ")"
+        )
     if not video_path.is_file():
         raise PublishRefused(f"video file not found: {video_path}")
     if not 0 < len(title) <= MAX_TITLE_LEN:
@@ -215,6 +224,14 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Owner lock first: no lane publishes while config/owner-publish-lock.json
+    # says LOCKED. Checked before credentials, before the file, before any call.
+    lock = owner_publish_lock.evaluate("ch2")
+    if lock.get("authorized") is not True:
+        raise PublishRefused(
+            "owner publish lock refuses CH2: "
+            + str(lock.get("state")) + " (" + str(lock.get("reason")) + ")"
+        )
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
     parser.add_argument("--title", required=True)

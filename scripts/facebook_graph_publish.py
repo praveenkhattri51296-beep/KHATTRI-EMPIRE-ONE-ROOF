@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import owner_publish_lock  # noqa: E402
 from scripts import ch2_render_technical_qc  # noqa: E402
 from scripts import facebook_crosspost_engine  # noqa: E402
 from scripts import facebook_posting_automation  # noqa: E402
@@ -254,6 +255,14 @@ def publish_video(
     require_strict_qc: bool = True,
     require_luxury: bool = True,
 ) -> dict[str, Any]:
+    # Owner lock first: no lane publishes while config/owner-publish-lock.json
+    # says LOCKED. Checked before credentials, before the file, before any call.
+    lock = owner_publish_lock.evaluate("facebook")
+    if lock.get("authorized") is not True:
+        raise FacebookPublishRefused(
+            "owner publish lock refuses Facebook: "
+            + str(lock.get("state")) + " (" + str(lock.get("reason")) + ")"
+        )
     root = Path(root).resolve()
     readiness = facebook_readiness_gate.evaluate(root)
     crosspost = facebook_crosspost_engine.build_manifest(root)
